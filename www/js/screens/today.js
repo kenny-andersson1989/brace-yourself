@@ -172,7 +172,7 @@ export async function mounted() {
   const el = document.querySelector('[data-photo-status]');
   if (!s || !el) return;
   const mine = (await photos.all()).filter((p) => p.idx === s.curIdx);
-  el.textContent = mine.length ? `${mine.length} foton av skena ${s.curIdx + 1}` : `Inga foton av skena ${s.curIdx + 1} än`;
+  el.textContent = mine.length ? `${mine.length} ${mine.length === 1 ? 'foto' : 'foton'} av skena ${s.curIdx + 1}` : `Inga foton av skena ${s.curIdx + 1} än`;
 }
 
 register({
