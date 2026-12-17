@@ -1,0 +1,15 @@
+{
+  "appId": "se.skenkoll.app",
+  "appName": "Skenkoll",
+  "webDir": "www",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#030709",
+    "preferredContentMode": "mobile"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "presentationOptions": ["alert", "sound", "badge"]
+    }
+  }
+}

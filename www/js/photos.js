@@ -1,0 +1,117 @@
+// Fotodagboken. Bilderna sparas i IndexedDB på telefonen och lämnar den bara om du själv exporterar.
+
+const DB = 'skenkoll';
+const STORE = 'photos';
+let dbp = null;
+
+function db() {
+  if (!dbp) {
+    dbp = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB, 1);
+      req.onupgradeneeded = () => {
+        const s = req.result.createObjectStore(STORE, { keyPath: 'id' });
+        s.createIndex('idx', 'idx');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+  }
+  return dbp;
+}
+
+function tx(mode, fn) {
+  return db().then((d) => new Promise((resolve, reject) => {
+    const t = d.transaction(STORE, mode);
+    const res = fn(t.objectStore(STORE));
+    t.oncomplete = () => resolve(res?.result ?? res);
+    t.onerror = () => reject(t.error);
+  }));
+}
+
+// Alla foton, utan själva bilden (den hämtas med url()).
+let cache = null;
+export async function all() {
+  if (!cache) {
+    const rows = await tx('readonly', (s) => s.getAll());
+    cache = rows.map(({ blob, ...meta }) => ({ ...meta, size: blob?.size || 0 }));
+    cache.sort((a, b) => a.idx - b.idx || a.at - b.at);
+  }
+  return cache;
+}
+
+export async function add({ idx, angle, blob, date }) {
+  const photo = { id: Math.random().toString(36).slice(2) + Date.now().toString(36), idx, angle, date, at: Date.now(), blob };
+  await tx('readwrite', (s) => s.put(photo));
+  cache = null;
+  return photo.id;
+}
+
+export async function remove(id) {
+  await tx('readwrite', (s) => s.delete(id));
+  const u = urls.get(id);
+  if (u) { URL.revokeObjectURL(u); urls.delete(id); }
+  cache = null;
+}
+
+export async function blob(id) {
+  const row = await tx('readonly', (s) => s.get(id));
+  return row?.blob || null;
+}
+
+const urls = new Map();
+export async function url(id) {
+  if (!urls.has(id)) {
+    const b = await blob(id);
+    if (!b) return '';
+    urls.set(id, URL.createObjectURL(b));
+  }
+  return urls.get(id);
+}
+
+// Senaste fotot av en vinkel för den här skenan eller en tidigare (för spökbilden).
+export async function previous(angle, idx) {
+  const list = (await all()).filter((p) => p.angle === angle && p.idx <= idx);
+  return list[list.length - 1] || null;
+}
+
+export async function latestFor(angle, idx) {
+  const list = (await all()).filter((p) => p.angle === angle && p.idx === idx);
+  return list[list.length - 1] || null;
+}
+
+// För säkerhetskopian.
+export async function exportAll() {
+  return tx('readonly', (s) => s.getAll());
+}
+
+export async function importAll(rows) {
+  await tx('readwrite', (s) => { s.clear(); rows.forEach((r) => s.put(r)); });
+  cache = null;
+}
+
+export async function clearAll() {
+  await tx('readwrite', (s) => s.clear());
+  cache = null;
+}
+
+// Gör om en bild till JPEG med en största sida, så att den inte tar onödig plats.
+export async function shrink(source, max = 1440, quality = 0.85) {
+  const w = source.videoWidth || source.naturalWidth || source.width;
+  const h = source.videoHeight || source.naturalHeight || source.height;
+  const k = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * k);
+  c.height = Math.round(h * k);
+  const ctx = c.getContext('2d');
+  ctx.drawImage(source, 0, 0, c.width, c.height);
+  return new Promise((resolve) => c.toBlob(resolve, 'image/jpeg', quality));
+}
+
+export function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = reject;
+    img.src = src;
+  });
+}

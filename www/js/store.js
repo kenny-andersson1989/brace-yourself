@@ -1,0 +1,92 @@
+// Allt utom foton sparas som JSON i localStorage. Foton ligger i IndexedDB (photos.js).
+// Inget lämnar telefonen.
+
+const KEY = 'skenkoll.v1';
+
+export const ANGLES = [
+  { id: 'front', label: 'Framifrån' },
+  { id: 'left', label: 'Vänster' },
+  { id: 'right', label: 'Höger' },
+  { id: 'upper', label: 'Överkäke' },
+  { id: 'lower', label: 'Underkäke' },
+];
+
+export function defaults() {
+  return {
+    v: 1,
+    setupDone: false,
+    phases: [],            // [{ id, name, count, interval }]
+    changes: [],           // [{ idx, date, at, note? }] faktiska byten
+    extra: {},             // { [idx]: extra dagar (+/-) }
+    out: [],               // [{ s, e }] när skenan var ute
+    wearSince: null,       // ms, när bärtiden började räknas
+    notes: {},             // { [idx]: { sore: 1-5, fit: 'bra'|'tryck'|'glapp', text } }
+    chewies: {},           // { 'ÅÅÅÅ-MM-DD': antal }
+    appointments: [],      // [{ id, date, time, title, note }]
+    retainer: null,        // { since: 'ÅÅÅÅ-MM-DD', time: '21:30' }
+    settings: {
+      wearGoal: 22,        // timmar
+      changeTime: '20:00', // när bytet görs
+      cleanTimes: ['07:30', '21:30'],
+      outMinutes: 30,
+      chewieDays: 2,
+      chewieTimes: ['08:00', '13:00', '19:00'],
+      remind: {
+        change: true,      // dagen innan och samma dag
+        clean: true,       // morgon och kväll
+        outTooLong: true,  // skenan har varit ute för länge
+        chewies: true,     // första dagarna med ny skena
+        appointments: true,
+        retainer: true,
+      },
+    },
+  };
+}
+
+function merge(base, saved) {
+  const out = { ...base, ...saved };
+  out.settings = { ...base.settings, ...(saved.settings || {}) };
+  out.settings.remind = { ...base.settings.remind, ...((saved.settings || {}).remind || {}) };
+  return out;
+}
+
+export const fromSaved = (saved) => merge(defaults(), saved || {});
+
+export function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (!raw) return defaults();
+    return fromSaved(JSON.parse(raw));
+  } catch (e) {
+    console.error('Kunde inte läsa sparad data', e);
+    return defaults();
+  }
+}
+
+export function save(state) {
+  localStorage.setItem(KEY, JSON.stringify(state));
+}
+
+export function clear() {
+  localStorage.removeItem(KEY);
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+
+// Första inställningen. current = vilken skena man har nu (1-baserat), startedOn = när den sattes i.
+export function setup(state, { total, interval, current, startedOn, wearGoal, changeTime }) {
+  return {
+    ...state,
+    setupDone: true,
+    phases: [{ id: uid(), name: 'Behandling', count: total, interval }],
+    changes: [{ idx: current - 1, date: startedOn, at: Date.now() }],
+    extra: {},
+    // Vi utgår från att skenan suttit i sedan midnatt. Glömd tid ute kan läggas till i Loggen.
+    wearSince: state.wearSince || new Date(new Date().setHours(0, 0, 0, 0)).getTime(),
+    settings: { ...state.settings, wearGoal, changeTime },
+  };
+}
+
+export function addPhase(state, { name, count, interval }) {
+  return { ...state, phases: [...state.phases, { id: uid(), name, count, interval }] };
+}
