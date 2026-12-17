@@ -16,7 +16,7 @@ export function render() {
   const upcomingAppts = appts.filter((a) => a.date >= today);
 
   let lastPhase = null;
-  const rows = s.list.map((it) => {
+  const row = (it) => {
     const head = it.phaseId !== lastPhase && st.phases.length > 1
       ? `<div class="label" style="padding:16px 0 4px">${esc(it.phaseName)}</div>` : '';
     lastPhase = it.phaseId;
@@ -35,7 +35,13 @@ export function render() {
       <span class="n">${it.idx + 1}</span>
       <div style="flex:1;min-width:0"><div class="title" style="font-size:14px">Skena ${it.idx + 1}${extra}</div><div class="small muted num">${when}</div></div>
       ${right}</div>`;
-  }).join('');
+  };
+  // Klara skenor fälls ihop, så att nuvarande och kommande syns direkt.
+  const done = s.list.filter((it) => it.status === 'done');
+  const rest = s.list.filter((it) => it.status !== 'done');
+  const rows = (done.length
+    ? `<details><summary class="small muted" style="cursor:pointer;padding:10px 0">Visa ${done.length} klara ${done.length === 1 ? 'skena' : 'skenor'}</summary>${done.map(row).join('')}</details>`
+    : '') + rest.map(row).join('');
 
   return `
     <header class="between"><h1 class="h2">Schema</h1>
@@ -84,10 +90,6 @@ const apptRow = (a) => `<button class="item" data-act="appt-edit" data-id="${a.i
   <span style="flex:1;min-width:0"><span class="title" style="display:block;font-size:14px">${esc(a.title || 'Besök')}</span>
   <span class="small muted">${esc(fmtDay(a.date))}${a.time ? ' kl ' + esc(a.time) : ''}${a.note ? ' · ' + esc(a.note) : ''}</span></span>
   ${icon('chevron', 18)}</button>`;
-
-export function mounted({ first } = {}) {
-  if (first) document.getElementById('current-aligner')?.scrollIntoView({ block: 'center' });
-}
 
 function apptSheet(a = {}) {
   openSheet(`
