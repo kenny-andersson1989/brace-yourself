@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 APP=ios/App
-BUNDLE=se.skenkoll.app
+BUNDLE=se.braceyourself.app
 miss=""
 for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY APPLE_TEAM_ID CERTIFICATE_PRIVATE_KEY BUILD_NUMBER; do [ -n "${!v:-}" ] || miss="$miss $v"; done
 [ -z "$miss" ] || { echo "❌ Saknas:$miss"; exit 1; }

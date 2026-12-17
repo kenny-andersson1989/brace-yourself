@@ -25,7 +25,7 @@ export async function buildReport(state) {
   };
   const need = (h) => { if (y + h > 297 - M) { doc.addPage(); y = M; } };
 
-  text('Skenkoll', M, y + 4, { size: 20, bold: true });
+  text('Brace Yourself', M, y + 4, { size: 20, bold: true });
   text(`Rapport ${fmtFull(todayStr())}`, W - M, y + 4, { size: 10, color: GREY, align: 'right' });
   y += 14;
   doc.setDrawColor(...GREEN); doc.setLineWidth(0.8); doc.line(M, y, W - M, y); y += 9;
@@ -132,7 +132,7 @@ export async function buildReport(state) {
   const pages = doc.getNumberOfPages();
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
-    text('Skenkoll ersätter inte råd från din tandläkare.', M, 297 - 8, { size: 7, color: GREY });
+    text('Brace Yourself ersätter inte råd från din tandläkare.', M, 297 - 8, { size: 7, color: GREY });
     text(`${i} / ${pages}`, W - M, 297 - 8, { size: 7, color: GREY, align: 'right' });
   }
   return doc.output('blob');

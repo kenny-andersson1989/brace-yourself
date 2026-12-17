@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>sv</string>
 	<key>CFBundleDisplayName</key>
-	<string>Skenkoll</string>
+	<string>Brace Yourself</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -31,9 +31,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Skenkoll använder kameran för att ta foton av dina tänder, så att du kan följa dina framsteg. Bilderna sparas bara på din telefon.</string>
+	<string>Brace Yourself använder kameran för att ta foton av dina tänder, så att du kan följa dina framsteg. Bilderna sparas bara på din telefon.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Skenkoll behöver åtkomst för att du ska kunna välja ett foto av dina tänder.</string>
+	<string>Brace Yourself behöver åtkomst för att du ska kunna välja ett foto av dina tänder.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

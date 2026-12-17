@@ -71,9 +71,9 @@ export function render() {
     </section>
 
     <section class="card">
-      <span class="title">Om Skenkoll</span>
-      <p class="small soft">Skenkoll hjälper dig att följa schemat för genomskinliga tandskenor. Appen ersätter inte råd från din tandläkare eller tandreglerare: följ alltid deras instruktioner.</p>
-      <p class="small muted">Allt sparas bara på din telefon. Ingen inloggning, ingen spårning. Skenkoll har ingen koppling till någon tillverkare av tandskenor.</p>
+      <span class="title">Om Brace Yourself</span>
+      <p class="small soft">Brace Yourself hjälper dig att följa schemat för genomskinliga tandskenor. Appen ersätter inte råd från din tandläkare eller tandreglerare: följ alltid deras instruktioner.</p>
+      <p class="small muted">Allt sparas bara på din telefon. Ingen inloggning, ingen spårning. Appen har ingen koppling till någon tillverkare av tandskenor.</p>
       <button class="btn danger block" data-act="reset">Radera allt och börja om</button>
     </section>`;
 }
@@ -119,7 +119,7 @@ export async function onRestore(el) {
   if (!f) return;
   try {
     const data = JSON.parse(await f.text());
-    if (!data || data.app !== 'skenkoll' || !data.state) throw new Error('fel fil');
+    if (!data || data.app !== 'braceyourself' || !data.state) throw new Error('fel fil');
     const ok = await confirmSheet({ title: 'Läsa in säkerhetskopian?', text: `Från ${data.savedAt?.slice(0, 10) || 'okänt datum'}, med ${data.photos?.length || 0} foton. Allt som finns i appen nu ersätts.`, ok: 'Läs in', danger: true });
     if (!ok) return;
     const rows = await Promise.all((data.photos || []).map(async ({ data: url, ...p }) => ({ ...p, blob: await (await fetch(url)).blob() })));
@@ -139,7 +139,7 @@ register({
     perm = p;
     if (p === 'granted') { reschedule(ctx.state); toast('Påminnelser är påslagna'); }
     else {
-      toast('Slå på notiser för Skenkoll i iPhonens Inställningar');
+      toast('Slå på notiser för Brace Yourself i iPhonens Inställningar');
       try { await plugin('App')?.openUrl?.({ url: 'app-settings:' }); } catch { /* finns inte alltid */ }
     }
     ctx.render();
@@ -181,7 +181,7 @@ register({
     toast('Skapar rapporten…');
     try {
       const blob = await buildReport(ctx.state);
-      await shareFile(`Skenkoll-rapport-${todayStr()}.pdf`, blob, 'Rapport från Skenkoll');
+      await shareFile(`Brace-Yourself-rapport-${todayStr()}.pdf`, blob, 'Rapport från Brace Yourself');
     } catch (e) {
       console.error(e);
       if (!/cancel/i.test(String(e?.message))) toast('Rapporten kunde inte skapas');
@@ -192,8 +192,8 @@ register({
     try {
       const rows = await photos.exportAll();
       const list = await Promise.all(rows.map(async ({ blob, ...r }) => ({ ...r, data: 'data:image/jpeg;base64,' + (await blobToBase64(blob)) })));
-      const json = JSON.stringify({ app: 'skenkoll', version: 1, savedAt: new Date().toISOString(), state: ctx.state, photos: list });
-      await shareFile(`Skenkoll-sakerhetskopia-${todayStr()}.json`, new Blob([json], { type: 'application/json' }), 'Säkerhetskopia från Skenkoll');
+      const json = JSON.stringify({ app: 'braceyourself', version: 1, savedAt: new Date().toISOString(), state: ctx.state, photos: list });
+      await shareFile(`Brace-Yourself-sakerhetskopia-${todayStr()}.json`, new Blob([json], { type: 'application/json' }), 'Säkerhetskopia från Brace Yourself');
     } catch (e) {
       console.error(e);
       if (!/cancel/i.test(String(e?.message))) toast('Säkerhetskopian kunde inte sparas');

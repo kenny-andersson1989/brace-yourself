@@ -1,7 +1,7 @@
 // Allt utom foton sparas som JSON i localStorage. Foton ligger i IndexedDB (photos.js).
 // Inget lämnar telefonen.
 
-const KEY = 'skenkoll.v1';
+const KEY = 'braceyourself.v1';
 
 export const ANGLES = [
   { id: 'front', label: 'Framifrån' },

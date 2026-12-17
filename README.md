@@ -1,4 +1,4 @@
-# Skenkoll
+# Brace Yourself
 
 iPhone-app för den som har genomskinliga tandskenor. Den håller koll på schemat, påminner i tid,
 räknar bärtiden och sparar foton av tänderna inför varje ny skena.

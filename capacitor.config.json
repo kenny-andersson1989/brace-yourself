@@ -1,6 +1,6 @@
 {
-  "appId": "se.skenkoll.app",
-  "appName": "Skenkoll",
+  "appId": "se.braceyourself.app",
+  "appName": "Brace Yourself",
   "webDir": "www",
   "ios": {
     "contentInset": "never",

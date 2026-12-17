@@ -1,6 +1,6 @@
 // Fotodagboken. Bilderna sparas i IndexedDB på telefonen och lämnar den bara om du själv exporterar.
 
-const DB = 'skenkoll';
+const DB = 'braceyourself';
 const STORE = 'photos';
 let dbp = null;
 

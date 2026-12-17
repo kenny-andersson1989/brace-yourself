@@ -1,18 +1,18 @@
-# Skenkoll i App Store
+# Brace Yourself i App Store
 
 ## Första gången
 
-1. **Bundle ID:** skapa `se.skenkoll.app` under developer.apple.com → Certificates, IDs & Profiles → Identifiers.
+1. **Bundle ID:** skapa `se.braceyourself.app` under developer.apple.com → Certificates, IDs & Profiles → Identifiers.
    Inga extra funktioner behöver bockas i, eftersom påminnelserna skapas i telefonen.
-2. **App Store Connect:** Appar → + → Ny app. Plattform iOS, namn *Skenkoll*, språk svenska,
-   bundle ID `se.skenkoll.app`.
+2. **App Store Connect:** Appar → + → Ny app. Plattform iOS, namn *Brace Yourself*, språk svenska,
+   bundle ID `se.braceyourself.app`.
 3. **Codemagic:** lägg till repot som en ny app. Gruppen `appstore` med nycklarna från Bildagboken
    kan användas igen (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY, APPLE_TEAM_ID, CERTIFICATE_PRIVATE_KEY).
 4. Starta ett bygge (workflow *iPhone-appen till TestFlight*). Efter 5–15 minuter syns det i TestFlight.
 
 ## Texter att klistra in
 
-- **Namn:** Skenkoll
+- **Namn:** Brace Yourself
 - **Undertitel (max 30 tecken):** Schema och bärtid för skenor
 - **Kategori:** Primär: Hälsa och fitness. Sekundär: Verktyg
 - **Åldersgräns:** svara Nej/Inga på alla frågor → 4+
@@ -21,7 +21,7 @@
 Se när nästa skena ska i, få påminnelser i tid och följ bärtiden. Fota tänderna inför varje byte och se hur de flyttar sig.
 
 **Beskrivning:**
-Skenkoll håller ordning på din behandling med genomskinliga tandskenor.
+Brace Yourself håller ordning på din behandling med genomskinliga tandskenor.
 
 SCHEMAT RÄKNAS UT ÅT DIG
 • Skriv in antal skenor och hur ofta du byter, så får du alla datum
@@ -47,7 +47,7 @@ TILL TANDLÄKAREN
 • PDF med schema, bärtid, anteckningar och foton
 
 Allt sparas bara på din telefon. Ingen inloggning, ingen reklam.
-Skenkoll ersätter inte råd från din tandläkare och har ingen koppling till någon tillverkare av tandskenor.
+Appen ersätter inte råd från din tandläkare och har ingen koppling till någon tillverkare av tandskenor.
 
 **Nyckelord (max 100 tecken):**
 tandskena,skenor,tandreglering,bärtid,påminnelse,tänder,retainer,aligner,ortodonti,framsteg

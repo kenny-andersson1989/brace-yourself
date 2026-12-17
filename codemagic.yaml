@@ -1,5 +1,5 @@
 # iPhone-appen byggs hos Codemagic och skickas till App Store Connect (TestFlight).
-# Starta ett bygge under Codemagic → Skenkoll → Start new build.
+# Starta ett bygge under Codemagic → Brace Yourself → Start new build.
 # Nycklarna ligger i Codemagic under Environment variables, gruppen "appstore" (samma som för Bildagboken går bra).
 workflows:
   iphone:
