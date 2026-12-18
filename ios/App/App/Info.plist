@@ -30,6 +30,12 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Brace Yourself lägger in dina bytesdagar och besök i en egen kalender och flyttar dem när schemat ändras.</string>
+	<key>NSCalendarsUsageDescription</key>
+	<string>Brace Yourself lägger in dina bytesdagar och besök i en egen kalender och flyttar dem när schemat ändras.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Brace Yourself använder kameran för att ta foton av dina tänder, så att du kan följa dina framsteg. Bilderna sparas bara på din telefon.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

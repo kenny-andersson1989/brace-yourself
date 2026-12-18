@@ -2,8 +2,14 @@
 
 ## Första gången
 
-1. **Bundle ID:** skapa `se.braceyourself.app` under developer.apple.com → Certificates, IDs & Profiles → Identifiers.
-   Inga extra funktioner behöver bockas i, eftersom påminnelserna skapas i telefonen.
+1. **Id:n hos Apple** (developer.apple.com → Certificates, Identifiers & Profiles → Identifiers). Widgeten delar
+   data med appen genom en App Group, och den måste finnas innan bygget:
+   1. **+** → **App Groups** → Continue. Description `Brace Yourself`, Identifier `group.se.braceyourself.app` → Register.
+   2. **+** → **App IDs** → **App** → Continue. Description `Brace Yourself`, Bundle ID **Explicit** `se.braceyourself.app`.
+      Bocka i **App Groups** → **Configure** → välj `group.se.braceyourself.app` → Continue → **Register**.
+   3. **+** → **App IDs** → **App** → Continue. Description `Brace Yourself Widget`, Bundle ID **Explicit**
+      `se.braceyourself.app.widget`. Bocka i **App Groups** → **Configure** → välj samma grupp → Continue → **Register**.
+   Finns `se.braceyourself.app` redan: öppna den, bocka i App Groups, välj gruppen och tryck **Save**.
 2. **App Store Connect:** Appar → + → Ny app. Plattform iOS, namn *Brace Yourself*, språk svenska,
    bundle ID `se.braceyourself.app`.
 3. **Codemagic:** lägg till repot som en ny app. Gruppen `appstore` med nycklarna från Bildagboken
@@ -36,12 +42,19 @@ PÅMINNELSER I TID
 
 BÄRTID
 • Ett tryck när du tar ut skenan och ett när du sätter i den
-• Se dagens bärtid, veckans kurva och ditt snitt
+• Se dagens bärtid, veckans kurva och ditt snitt per skena
+• Tiden syns på låsskärmen, i Dynamic Island och på Apple Watch medan skenan är ute
+
+SNABBT OCH ENKELT
+• Widget för hemskärmen och låsskärmen, med knapp för att ta ut och sätta i skenan
+• Säg ”Ta ut skenan i Brace Yourself” till Siri, eller lägg det på Åtgärdsknappen
+• Bytesdagar och besök direkt i iPhonens kalender
 
 SE DINA FRAMSTEG
 • Fota tänderna från fem vinklar inför varje ny skena
 • Spökbilden från förra fotot hjälper dig att hålla samma vinkel
 • Jämför före och efter, eller spela upp hela behandlingen
+• Spara en film av hur tänderna har flyttat sig
 
 TILL TANDLÄKAREN
 • PDF med schema, bärtid, anteckningar och foton

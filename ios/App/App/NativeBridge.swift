@@ -1,0 +1,163 @@
+// Appens egna tillägg till Capacitor: data till widgeten och snabbvalen (WidgetData)
+// och bytesdagar och besök i iPhonens kalender (CalendarSync). Webbappen anropar dem från www/js/device.js.
+import UIKit
+import Capacitor
+import WidgetKit
+import EventKit
+
+// Tar emot det widgeten ska visa och lämnar tillbaka det som gjorts i widgeten, med Siri eller snabbvalen.
+@objc(WidgetDataPlugin)
+public class WidgetDataPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "WidgetDataPlugin"
+    public let jsName = "WidgetData"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "take", returnType: CAPPluginReturnPromise),
+    ]
+    private var observer: NSObjectProtocol?
+
+    override public func load() {
+        // Siri eller ett snabbval medan appen är öppen: säg till webbappen att hämta händelserna.
+        observer = NotificationCenter.default.addObserver(forName: braceEventsNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.notifyListeners("events", data: [:])
+        }
+    }
+
+    @objc func set(_ call: CAPPluginCall) {
+        let json = call.getString("json") ?? ""
+        if json.isEmpty { BraceStore.defaults?.removeObject(forKey: "widget") } else { BraceStore.saveJSON(json) }
+        WidgetCenter.shared.reloadAllTimelines()
+        DispatchQueue.main.async {
+            QuickActions.update()
+            WearActivity.sync()
+        }
+        call.resolve()
+    }
+
+    @objc func take(_ call: CAPPluginCall) {
+        call.resolve(["events": BraceStore.takeEvents()])
+    }
+}
+
+// Snabbvalen när man håller fingret på appikonen.
+enum QuickActions {
+    static func update() {
+        guard let p = BraceStore.load() else { UIApplication.shared.shortcutItems = []; return }
+        let out = p.out != nil
+        UIApplication.shared.shortcutItems = [
+            UIApplicationShortcutItem(type: out ? "in" : "out", localizedTitle: out ? "Sätt i skenan" : "Ta ut skenan",
+                                      localizedSubtitle: nil,
+                                      icon: UIApplicationShortcutIcon(systemImageName: out ? "checkmark.circle" : "timer"),
+                                      userInfo: nil),
+            UIApplicationShortcutItem(type: "photos", localizedTitle: "Ta foton", localizedSubtitle: nil,
+                                      icon: UIApplicationShortcutIcon(systemImageName: "camera"), userInfo: nil),
+        ]
+    }
+
+    static func handle(_ item: UIApplicationShortcutItem) -> Bool {
+        switch item.type {
+        case "out": _ = BraceStore.setOut(true)
+        case "in": _ = BraceStore.setOut(false)
+        case "photos": BraceStore.pushEvent(["t": "tab", "v": "foton"])
+        default: return false
+        }
+        WearActivity.sync()
+        update()
+        return true
+    }
+}
+
+// Bytesdagar och besök i en egen kalender som heter Brace Yourself. Vid varje ändring tas
+// de kommande händelserna bort och läggs in på nytt, så att kalendern följer med när schemat flyttas.
+@objc(CalendarSyncPlugin)
+public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "CalendarSyncPlugin"
+    public let jsName = "CalendarSync"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "sync", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
+    ]
+    private let store = EKEventStore()
+    private let key = "calendarId"
+
+    private func access(_ done: @escaping (Bool) -> Void) {
+        if #available(iOS 17.0, *) {
+            store.requestFullAccessToEvents { ok, _ in done(ok) }
+        } else {
+            store.requestAccess(to: .event) { ok, _ in done(ok) }
+        }
+    }
+
+    private func calendar(create: Bool) -> EKCalendar? {
+        if let id = UserDefaults.standard.string(forKey: key), let c = store.calendar(withIdentifier: id) { return c }
+        guard create else { return nil }
+        let local = store.sources.first { $0.sourceType == .local }
+        let icloud = store.sources.first { $0.sourceType == .calDAV && $0.title.lowercased().contains("icloud") }
+        for source in [icloud, store.defaultCalendarForNewEvents?.source, local].compactMap({ $0 }) {
+            let c = EKCalendar(for: .event, eventStore: store)
+            c.title = "Brace Yourself"
+            c.cgColor = UIColor(red: 0, green: 1, blue: 0.48, alpha: 1).cgColor
+            c.source = source
+            if (try? store.saveCalendar(c, commit: true)) != nil {
+                UserDefaults.standard.set(c.calendarIdentifier, forKey: key)
+                return c
+            }
+        }
+        return nil
+    }
+
+    private func num(_ v: Any?) -> Double? {
+        if let n = v as? NSNumber { return n.doubleValue }
+        return v as? Double
+    }
+
+    @objc func sync(_ call: CAPPluginCall) {
+        let events = call.getArray("events", JSObject.self) ?? []
+        access { ok in
+            DispatchQueue.main.async {
+                guard ok else { call.reject("Kalendern är inte tillåten.", "denied"); return }
+                guard let cal = self.calendar(create: true) else { call.reject("Kalendern gick inte att skapa.", "failed"); return }
+                let from = Date().addingTimeInterval(-2 * 86400)
+                let to = from.addingTimeInterval(3 * 365 * 86400)
+                let old = self.store.events(matching: self.store.predicateForEvents(withStart: from, end: to, calendars: [cal]))
+                do {
+                    for e in old { try self.store.remove(e, span: .thisEvent, commit: false) }
+                    for o in events {
+                        let ev = EKEvent(eventStore: self.store)
+                        ev.calendar = cal
+                        ev.title = (o["title"] as? String) ?? "Brace Yourself"
+                        let start = Date(timeIntervalSince1970: (self.num(o["start"]) ?? Date().timeIntervalSince1970 * 1000) / 1000)
+                        ev.startDate = start
+                        ev.endDate = Date(timeIntervalSince1970: (self.num(o["end"]) ?? start.timeIntervalSince1970 * 1000 + 3600000) / 1000)
+                        ev.isAllDay = (o["allDay"] as? Bool) ?? false
+                        if let n = o["notes"] as? String, !n.isEmpty { ev.notes = n }
+                        try self.store.save(ev, span: .thisEvent, commit: false)
+                    }
+                    try self.store.commit()
+                    call.resolve(["count": events.count])
+                } catch {
+                    self.store.reset()
+                    call.reject("Kalendern kunde inte uppdateras.", "failed")
+                }
+            }
+        }
+    }
+
+    @objc func remove(_ call: CAPPluginCall) {
+        access { ok in
+            DispatchQueue.main.async {
+                if ok, let cal = self.calendar(create: false) { try? self.store.removeCalendar(cal, commit: true) }
+                UserDefaults.standard.removeObject(forKey: self.key)
+                call.resolve()
+            }
+        }
+    }
+}
+
+// Samma vy som Capacitor, med appens egna tillägg inlagda.
+class BridgeViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(WidgetDataPlugin())
+        bridge?.registerPluginInstance(CalendarSyncPlugin())
+    }
+}

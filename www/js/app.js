@@ -1,8 +1,9 @@
 // Startpunkt: menyn, ritning av skärmar och gemensam hantering av klick och fält.
 
-import { ctx, set, go, actions, register } from './core.js';
+import { ctx, set, go, actions, register, syncAll } from './core.js';
+import { takeEvents, applyEvents, onEvents } from './device.js';
 import { icon, closeSheet, sheetOpen } from './ui.js';
-import { reschedule, onTap } from './notify.js';
+import { onTap } from './notify.js';
 import { plugin } from './native.js';
 import * as setupScreen from './screens/setup.js';
 import * as today from './screens/today.js';
@@ -66,7 +67,7 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset.bind) { setupScreen.bind(el); render(); }
-  if (el.dataset.remind || el.dataset.setting || el.dataset.clean != null || el.dataset.retainer != null) more.onSettingChange(el);
+  if (el.dataset.remind || el.dataset.setting || el.dataset.clean != null || el.dataset.retainer != null || el.dataset.calendar != null) more.onSettingChange(el);
   if (el.dataset.restore != null) more.onRestore(el);
 });
 
@@ -79,18 +80,30 @@ setInterval(() => {
   if (ctx.tab === 'idag' && ctx.state.setupDone && !sheetOpen() && !document.hidden && !document.querySelector('#overlay-root .overlay')) render();
 }, 30000);
 
-function resume() {
-  if (!ctx.state.setupDone) return;
-  if (!sheetOpen() && !document.querySelector('#overlay-root .overlay')) render();
-  reschedule(ctx.state);
+// Hämtar det som gjorts i widgeten, med Siri eller snabbvalen medan appen var stängd.
+async function drain() {
+  const events = await takeEvents();
+  if (!events.length) return false;
+  const { state, tab } = applyEvents(ctx.state, events);
+  if (state !== ctx.state) set(state, { silent: true });
+  if (tab) ctx.tab = tab;
+  return true;
 }
+
+async function resume() {
+  await drain();
+  if (!ctx.state.setupDone) { render(); return; }
+  if (!sheetOpen() && !document.querySelector('#overlay-root .overlay')) render();
+  syncAll();
+}
+onEvents(() => resume());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
 plugin('App')?.addListener('appStateChange', ({ isActive }) => { if (isActive) resume(); });
 
 onTap((tab) => go(tab));
 
 render();
-if (ctx.state.setupDone) reschedule(ctx.state);
+drain().then((changed) => { if (changed) render(); if (ctx.state.setupDone) syncAll(); });
 
 // Ta bort Capacitors startskärm när första skärmen är ritad.
 plugin('SplashScreen')?.hide?.();

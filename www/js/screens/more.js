@@ -9,6 +9,7 @@ import * as photos from '../photos.js';
 import * as store from '../store.js';
 import { todayStr } from '../dates.js';
 import { resetForm } from './setup.js';
+import { syncCalendar, removeCalendar } from '../device.js';
 
 let perm = null;
 
@@ -42,7 +43,7 @@ export function render() {
       ${permNote}
       <div>
         ${sw('change', 'Byte av skena', `Dagen innan kl 19 och på bytesdagen kl ${esc(s.changeTime)}`,
-          field('s-change', 'Tid för byte', `type="time" data-setting="changeTime" value="${esc(s.changeTime)}"`))}
+          field('s-change', 'Tid för byte', `type="time" data-setting="changeTime" value="${esc(s.changeTime)}"`) + '<p class="small muted" style="grid-column:1/-1;margin:0">Byt gärna på kvällen. En ny skena trycker mest de första timmarna, och då sover du.</p>')}
         ${sw('clean', 'Rengöring', `Kl ${esc(s.cleanTimes.join(' och '))}`,
           field('s-c1', 'Morgon', `type="time" data-clean="0" value="${esc(s.cleanTimes[0])}"`) + field('s-c2', 'Kväll', `type="time" data-clean="1" value="${esc(s.cleanTimes[1])}"`))}
         ${sw('chewies', 'Tuggkuddar', `De första ${s.chewieDays} dagarna med ny skena`,
@@ -50,6 +51,22 @@ export function render() {
         ${sw('appointments', 'Besök', 'Dagen innan och två timmar innan')}
         ${st.retainer ? sw('retainer', 'Retainer', `Varje kväll kl ${esc(st.retainer.time)}`,
           field('s-ret', 'Tid', `type="time" data-retainer value="${esc(st.retainer.time)}"`)) : ''}
+      </div>
+    </section>
+
+    <section class="card">
+      <span class="title">iPhonen</span>
+      <div>
+        <div class="rem"><label class="switch"><span><span class="title" style="display:block;font-size:14px">Visa i kalendern</span><span class="small muted">${isNative() ? 'Bytesdagar och besök i en egen kalender som heter Brace Yourself. Den uppdateras när schemat flyttas.' : 'Finns i iPhone-appen.'}</span></span>
+          <input type="checkbox" data-calendar ${s.calendar ? 'checked' : ''} ${isNative() ? '' : 'disabled'}></label></div>
+      </div>
+      <div class="list">
+        ${[
+          ['grid', 'Widget', 'Håll fingret på hemskärmen, tryck på + och välj Brace Yourself. Från widgeten kan du ta ut och sätta i skenan. Den finns också för låsskärmen.'],
+          ['timer', 'Timer på låsskärmen', 'När skenan är ute syns tiden på låsskärmen, i Dynamic Island och på Apple Watch.'],
+          ['mic', 'Siri och Genvägar', 'Säg ”Ta ut skenan i Brace Yourself” eller ”Sätt i skenan i Brace Yourself”. Du kan också lägga det på Åtgärdsknappen.'],
+          ['tooth', 'Snabbval', 'Håll fingret på appikonen för att ta ut eller sätta i skenan direkt.'],
+        ].map(([ic, t, d]) => `<div class="item" style="cursor:default"><span class="badge">${icon(ic, 18)}</span><span style="flex:1"><span class="title" style="display:block;font-size:14px">${t}</span><span class="small muted">${d}</span></span></div>`).join('')}
       </div>
     </section>
 
@@ -99,6 +116,23 @@ export function onSettingChange(el) {
       c[Number(el.dataset.clean)] = el.value;
       return { ...st, settings: { ...st.settings, cleanTimes: c } };
     });
+    return;
+  }
+  if (el.dataset.calendar != null) {
+    const on = el.checked;
+    set((st) => ({ ...st, settings: { ...st.settings, calendar: on } }), { silent: true });
+    if (on) {
+      syncCalendar(ctx.state, { force: true }).then((r) => {
+        if (r.ok) toast('Bytesdagar och besök finns nu i kalendern');
+        else {
+          set((st) => ({ ...st, settings: { ...st.settings, calendar: false } }));
+          toast(r.denied ? 'Tillåt kalendern för Brace Yourself i iPhonens Inställningar' : 'Kalendern kunde inte uppdateras');
+        }
+      });
+    } else {
+      removeCalendar();
+      toast('Kalendern Brace Yourself är borttagen');
+    }
     return;
   }
   if (el.dataset.retainer != null && el.value) {

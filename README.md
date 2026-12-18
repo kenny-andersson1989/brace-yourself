@@ -14,8 +14,12 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 - **Bärtid:** knapp för att ta ut och sätta i skenan, dagens bärtid, tid ute mot målet, veckokurva och
   snitt. Glömd tid ute kan läggas till i efterhand.
 - **Fotodagbok:** fem vinklar per skena, med en spökbild av förra fotot i kameran så att vinkeln blir lika.
-  Jämförelse före/efter med reglage och bildspel genom hela behandlingen.
-- **Logg:** ömhet 1–5, passform och anteckning per skena.
+  Fototips första gången, jämförelse före/efter med reglage, bildspel och en film att spara eller dela.
+- **Logg:** ömhet 1–5, passform och anteckning per skena, och snittbärtid för varje skena.
+- **Widget** för hemskärmen och låsskärmen, med knapp för att ta ut och sätta i skenan (iOS 17).
+- **Live Activity:** tiden skenan är ute syns på låsskärmen, i Dynamic Island och på Apple Watch.
+- **Siri, Genvägar och snabbval:** ta ut och sätta i skenan utan att öppna appen.
+- **Kalender:** bytesdagar och besök i en egen kalender i iPhonen, som flyttas med schemat.
 - **Tappad eller trasig skena:** gå tillbaka till förra eller vidare till nästa, och schemat räknas om.
 - **Besök:** tandläkarbesök i schemat, med påminnelse.
 - **Extra omgångar** (refinement) och **retainerfas**.
@@ -37,9 +41,20 @@ så den fungerar utan internet.
 | `www/js/capture.js` | Kameran med spökbild |
 | `www/js/report.js` | PDF-rapporten |
 | `www/js/store.js` | Sparad data och standardinställningar |
+| `www/js/device.js` | Data till widgeten, händelser från widget/Siri/snabbval, kalendern |
 | `www/js/screens/` | Skärmarna: Idag, Schema, Foton, Logg, Mer och första starten |
+| `ios/App/Shared/WearShared.swift` | Delas av appen och widgeten: App Group-lagringen, Live Activity och Siri-knapparna |
+| `ios/App/App/NativeBridge.swift` | Appens egna plugins: WidgetData, CalendarSync och snabbvalen |
+| `ios/App/App/Shortcuts.swift` | Fraserna för Siri |
+| `ios/App/BraceWidget/` | Widgeten och rutan på låsskärmen |
 
-Plugins: Local Notifications, Filesystem och Share (för PDF och säkerhetskopia), Haptics och App.
+Plugins: Local Notifications, Filesystem och Share (för PDF, film och säkerhetskopia), Haptics och App.
+
+### Widgeten och det som görs utanför appen
+
+Webbappen skickar en liten sammanfattning (skena, nästa byte, om skenan är ute) till App Group
+`group.se.braceyourself.app` varje gång något ändras. Widgeten, Siri och snabbvalen läser den. Tar man ut
+eller sätter i skenan därifrån sparas en händelse, som webbappen hämtar och lägger in nästa gång den öppnas.
 
 ## Prova i webbläsaren
 

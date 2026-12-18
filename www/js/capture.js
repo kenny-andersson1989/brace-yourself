@@ -3,11 +3,40 @@
 
 import { ANGLES } from './store.js';
 import * as photos from './photos.js';
-import { icon, esc, toast } from './ui.js';
+import { icon, esc, toast, openSheet, closeSheet } from './ui.js';
+import { ctx, set, register } from './core.js';
 import { todayStr } from './dates.js';
 import { haptic } from './native.js';
 
-export function openCapture({ idx, title, onDone, startAngle }) {
+const TIPS = [
+  ['bulb', 'Bra ljus', 'Stå vänd mot ett fönster eller tänd en lampa framför dig. Undvik blixt, den ger reflexer.'],
+  ['camera', 'Samma avstånd varje gång', 'Håll telefonen en armlängd bort och i höjd med munnen. Spökbilden av förra fotot hjälper dig att hamna rätt.'],
+  ['tooth', 'Skenan ute', 'Ta ut skenan innan du fotograferar, så syns tänderna och inte skenan.'],
+  ['grid', 'Fem vinklar', 'Framifrån, från båda sidorna och uppifrån och nerifrån. Hoppa gärna över de som är svåra, framifrån räcker långt.'],
+];
+
+export function photoGuide(onStart) {
+  openSheet(`
+    <h2 class="h2">Så blir fotona bra</h2>
+    <div class="list">${TIPS.map(([ic, t, d]) => `<div class="item" style="cursor:default"><span class="badge">${icon(ic, 18)}</span><span style="flex:1"><span class="title" style="display:block;font-size:14px">${t}</span><span class="small muted">${d}</span></span></div>`).join('')}</div>
+    <p class="small muted">Tips: en munvinkelhållare från apoteket gör att tänderna syns bättre.</p>
+    ${onStart ? '<button class="btn block" data-act="guide-start">Ta foton</button>' : '<button class="btn block" data-act="close-sheet">Uppfattat</button>'}`, { label: 'Fototips' });
+  pendingStart = onStart || null;
+}
+let pendingStart = null;
+register({
+  'guide-start': () => { closeSheet(); const f = pendingStart; pendingStart = null; f?.(); },
+  'photo-guide': () => photoGuide(),
+});
+
+// Första gången visas tipsen innan kameran öppnas.
+export function openCapture(opts) {
+  if (ctx.state.seen?.photoGuide) { startCapture(opts); return; }
+  set((st) => ({ ...st, seen: { ...(st.seen || {}), photoGuide: true } }), { silent: true });
+  photoGuide(() => startCapture(opts));
+}
+
+function startCapture({ idx, title, onDone, startAngle }) {
   const root = document.getElementById('overlay-root');
   document.body.classList.add('no-tabs');
   let angleI = Math.max(0, ANGLES.findIndex((a) => a.id === startAngle));

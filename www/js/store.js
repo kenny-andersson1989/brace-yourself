@@ -24,6 +24,7 @@ export function defaults() {
     chewies: {},           // { 'ÅÅÅÅ-MM-DD': antal }
     appointments: [],      // [{ id, date, time, title, note }]
     retainer: null,        // { since: 'ÅÅÅÅ-MM-DD', time: '21:30' }
+    seen: {},              // { photoGuide: true } när man sett en guide
     settings: {
       wearGoal: 22,        // timmar
       changeTime: '20:00', // när bytet görs
@@ -31,6 +32,7 @@ export function defaults() {
       outMinutes: 30,
       chewieDays: 2,
       chewieTimes: ['08:00', '13:00', '19:00'],
+      calendar: false,     // bytesdagar och besök i iPhonens kalender
       remind: {
         change: true,      // dagen innan och samma dag
         clean: true,       // morgon och kväll

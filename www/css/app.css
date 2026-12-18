@@ -180,3 +180,4 @@ svg text { font-family: var(--font); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.soremeter { display: inline-flex; gap: 3px; } .soremeter i { width: 14px; height: 6px; border-radius: 3px; background: #233033; } .soremeter i.on { background: var(--warn); }

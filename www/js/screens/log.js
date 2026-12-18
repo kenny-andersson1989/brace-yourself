@@ -24,7 +24,6 @@ export function render() {
   const avg30 = wear.average(st, 30);
   const todayStart = parseDate(todayStr()).getTime();
   const todays = st.out.map((o, i) => ({ ...o, i })).filter((o) => (o.e ?? Date.now()) >= todayStart).reverse();
-  const earlier = Object.entries(st.notes).filter(([k]) => Number(k) !== idx).sort((a, b) => b[0] - a[0]);
 
   return `
     <header class="between"><h1 class="h2">Logg</h1></header>
@@ -61,14 +60,33 @@ export function render() {
           return `<div style="gap:10px"><span class="small" style="width:82px;flex-shrink:0">${d.date === todayStr() ? 'Idag' : esc(fmtDay(d.date))}</span>
             <div class="bar" style="flex:1"><div style="width:${(pct * 100).toFixed(1)}%;${ok ? '' : 'background:var(--warn)'}"></div></div>
             <span class="num small" style="width:88px;flex-shrink:0;text-align:right">${fmtDuration(d.worn, { short: true })}</span></div>`;
-        }).join('') || '<p class="small muted">Ingen bärtid än.</p>'}
+        }).join('') || '<p class="small muted">Här visas bärtiden dag för dag när första hela dagen är slut. Tryck på Ta ut skenan på Idag varje gång du tar ut den.</p>'}
       </div>
     </section>
 
-    ${earlier.length ? `<section class="card"><span class="title">Tidigare skenor</span><div class="list">
-      ${earlier.map(([k, n]) => `<div style="align-items:flex-start"><span class="chip grey">Skena ${Number(k) + 1}</span>
-        <span class="small soft" style="flex:1">${[n.sore ? `Ömhet ${n.sore}/5` : '', n.fit ? FIT.find((f) => f.id === n.fit)?.label : '', n.text ? esc(n.text) : ''].filter(Boolean).join(' · ')}</span></div>`).join('')}
-    </div></section>` : ''}`;
+    ${perAligner(st, s)}`;
+}
+
+// Varje skena med snittbärtid, ömhet och passform, så att det syns om något blivit sämre.
+function perAligner(st, s) {
+  const today = todayStr();
+  const goal = st.settings.wearGoal * H;
+  const rows = s.list.filter((it) => it.start && it.status !== 'upcoming').reverse().map((it) => {
+    const end = it.status === 'current' ? today : it.end;
+    const avg = wear.averageBetween(st, it.start, end);
+    // Anteckningen för skenan man har nu står redan överst.
+    const n = it.status === 'current' ? {} : st.notes[it.idx] || {};
+    const fit = n.fit ? FIT.find((f) => f.id === n.fit)?.label : '';
+    if (avg == null && !n.sore && !fit && !n.text) return '';
+    return `<div class="col" style="gap:6px;align-items:stretch;padding:12px 0">
+      <div class="between"><span class="title" style="font-size:14px">Skena ${it.idx + 1}${it.status === 'current' ? ' <span class="chip">Nu</span>' : ''}</span>
+        <span class="num small" style="${avg != null && avg < goal ? 'color:var(--warn)' : ''}">${avg != null ? fmtDuration(avg, { short: true }) : 'Ingen bärtid'}</span></div>
+      ${n.sore || fit ? `<div class="row" style="gap:8px">${n.sore ? `<span class="soremeter" aria-label="Ömhet ${n.sore} av 5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= n.sore ? 'on' : ''}"></i>`).join('')}</span><span class="small muted">Ömhet ${n.sore}/5</span>` : ''}${fit ? `<span class="small muted">· ${esc(fit)}</span>` : ''}</div>` : ''}
+      ${n.text ? `<div class="small soft">${esc(n.text)}</div>` : ''}</div>`;
+  }).filter(Boolean);
+  if (!rows.length) return '';
+  return `<section class="card" style="gap:0"><div class="between" style="padding-bottom:2px"><span class="title">Per skena</span><span class="small muted">Snitt bärtid</span></div>
+    <div class="list">${rows.join('')}</div></section>`;
 }
 
 const updateNote = (patch) => {

@@ -16,7 +16,37 @@
 		504EC3121FED79650016851F /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 504EC3101FED79650016851F /* LaunchScreen.storyboard */; };
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
+		2FAA5748AE7105A02B2A2989 /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6FE746F0A53F474E95A86EF /* NativeBridge.swift */; };
+		0BE37CABE2C78DBED7176A65 /* Shortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A28C09AC472403E6DBF0628 /* Shortcuts.swift */; };
+		C479F654680F40E4E1B4A97B /* WearShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = F55C11B42ECB16DB3442CF02 /* WearShared.swift */; };
+		4E812313779E8EDC4A804F80 /* WearShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = F55C11B42ECB16DB3442CF02 /* WearShared.swift */; };
+		F05EBD5E60805A6B55A8CC5E /* BraceWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89ABF2FEAB134FB2197C667B /* BraceWidget.swift */; };
+		E440A0CD5A7F4B96688EBF22 /* BraceWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7FAFB05FA64B7EF0D495DF98 /* BraceWidget.appex */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E7FEF1C418035015E7D7DF4D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A2B475B4EE3B346ECE04B2D6;
+			remoteInfo = BraceWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		385317F2ABF3C10D621E0A51 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E440A0CD5A7F4B96688EBF22 /* BraceWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -30,6 +60,14 @@
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		F6FE746F0A53F474E95A86EF /* NativeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeBridge.swift; sourceTree = "<group>"; };
+		7A28C09AC472403E6DBF0628 /* Shortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Shortcuts.swift; sourceTree = "<group>"; };
+		30216659786325CEEC18C250 /* App.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App.entitlements; sourceTree = "<group>"; };
+		F55C11B42ECB16DB3442CF02 /* WearShared.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WearShared.swift; sourceTree = "<group>"; };
+		89ABF2FEAB134FB2197C667B /* BraceWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BraceWidget.swift; sourceTree = "<group>"; };
+		F4BF0E860EBC7EC274155EB6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		DB98DD2C795440171DFFD57D /* BraceWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BraceWidget.entitlements; sourceTree = "<group>"; };
+		7FAFB05FA64B7EF0D495DF98 /* BraceWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BraceWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -41,6 +79,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		E7A966BFA332695495C169A8 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -49,6 +94,8 @@
 			children = (
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				504EC3061FED79650016851F /* App */,
+				1292F9F8318D9FBE01295051 /* Shared */,
+				0BFEA067FDCC93627FA618F2 /* BraceWidget */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -57,6 +104,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				7FAFB05FA64B7EF0D495DF98 /* BraceWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -65,6 +113,9 @@
 			isa = PBXGroup;
 			children = (
 				9582B6822FE993A50072D4E8 /* SceneDelegate.swift */,
+				F6FE746F0A53F474E95A86EF /* NativeBridge.swift */,
+				7A28C09AC472403E6DBF0628 /* Shortcuts.swift */,
+				30216659786325CEEC18C250 /* App.entitlements */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
@@ -77,6 +128,24 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		1292F9F8318D9FBE01295051 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				F55C11B42ECB16DB3442CF02 /* WearShared.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		0BFEA067FDCC93627FA618F2 /* BraceWidget */ = {
+			isa = PBXGroup;
+			children = (
+				89ABF2FEAB134FB2197C667B /* BraceWidget.swift */,
+				F4BF0E860EBC7EC274155EB6 /* Info.plist */,
+				DB98DD2C795440171DFFD57D /* BraceWidget.entitlements */,
+			);
+			path = BraceWidget;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -87,10 +156,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				385317F2ABF3C10D621E0A51 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				DF860D61C4CB4C5242C030DA /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -99,6 +170,23 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A2B475B4EE3B346ECE04B2D6 /* BraceWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 254C4EBAD438820EB13E46F8 /* Build configuration list for PBXNativeTarget "BraceWidget" */;
+			buildPhases = (
+				0ACD9038BB89B0882631FFB7 /* Sources */,
+				E7A966BFA332695495C169A8 /* Frameworks */,
+				D355B8463C8CD0D21BC4084C /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BraceWidget;
+			productName = BraceWidget;
+			productReference = 7FAFB05FA64B7EF0D495DF98 /* BraceWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -118,10 +206,11 @@
 			};
 			buildConfigurationList = 504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */;
 			compatibilityVersion = "Xcode 8.0";
-			developmentRegion = en;
+			developmentRegion = sv;
 			hasScannedForEncodings = 0;
 			knownRegions = (
 				en,
+				sv,
 				Base,
 			);
 			mainGroup = 504EC2FB1FED79650016851F;
@@ -133,6 +222,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				A2B475B4EE3B346ECE04B2D6 /* BraceWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -151,6 +241,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D355B8463C8CD0D21BC4084C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -160,10 +257,31 @@
 			files = (
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
+				2FAA5748AE7105A02B2A2989 /* NativeBridge.swift in Sources */,
+				0BE37CABE2C78DBED7176A65 /* Shortcuts.swift in Sources */,
+				C479F654680F40E4E1B4A97B /* WearShared.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0ACD9038BB89B0882631FFB7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F05EBD5E60805A6B55A8CC5E /* BraceWidget.swift in Sources */,
+				4E812313779E8EDC4A804F80 /* WearShared.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		DF860D61C4CB4C5242C030DA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = BraceWidget;
+			target = A2B475B4EE3B346ECE04B2D6 /* BraceWidget */;
+			targetProxy = E7FEF1C418035015E7D7DF4D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -299,6 +417,7 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -321,6 +440,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				INFOPLIST_FILE = App/Info.plist;
@@ -335,6 +455,59 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		9B69C2E9F0EA085FCEE564F4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = BraceWidget/BraceWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BraceWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = se.braceyourself.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		84D218AF9FFBDED8B640D82A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = BraceWidget/BraceWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BraceWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = se.braceyourself.app.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
 			};
 			name = Release;
 		};
@@ -355,6 +528,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		254C4EBAD438820EB13E46F8 /* Build configuration list for PBXNativeTarget "BraceWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9B69C2E9F0EA085FCEE564F4 /* Debug */,
+				84D218AF9FFBDED8B640D82A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

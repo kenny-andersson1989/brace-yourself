@@ -101,7 +101,10 @@ function weekCard(st) {
   // Bara hela dagar: dagen som pågår visas i kortet ovanför och skulle annars se ut som ett ras.
   const days = wear.lastDays(st, 8).slice(0, 7);
   const vals = days.map((d) => (d.worn == null || d.partial ? null : d.worn / H));
-  if (vals.filter((v) => v != null).length < 2) return '';
+  if (vals.filter((v) => v != null).length < 2) {
+    return `<section class="card tight"><div class="row" style="gap:12px"><span class="badge">${icon('timer', 18)}</span>
+      <p class="small muted" style="margin:0">Kurvan över veckans bärtid visas när du har två hela dagar. Tryck på Ta ut skenan varje gång du tar ut den, så blir den rätt.</p></div></section>`;
+  }
   const avg = wear.average(st, 7);
   const labels = days.map((d, i) => (i === 6 ? 'Igår' : weekday(d.date)));
   return `<button class="card" data-act="go" data-tab="logg" style="gap:10px">

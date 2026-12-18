@@ -7,7 +7,7 @@ import { todayStr, fmtLong, addDays } from '../dates.js';
 import { requestPermission, reschedule } from '../notify.js';
 import { isNative } from '../native.js';
 
-const form = { total: 20, current: 1, startedOn: todayStr(), interval: 7, wearGoal: 22, changeTime: '20:00', step: 0 };
+const form = { total: 20, current: 1, startedOn: todayStr(), interval: 10, wearGoal: 22, changeTime: '20:00', step: 0 };
 
 export function render() {
   const f = form;
@@ -54,6 +54,7 @@ export function render() {
           <button type="button" aria-pressed="${!intervals.includes(f.interval)}" data-act="setup-custom">Annat</button>
         </div>
         ${!intervals.includes(f.interval) ? `<input class="input num" type="number" min="1" max="60" value="${f.interval}" data-bind="interval" aria-label="Antal dagar per skena">` : ''}
+        <span class="small muted">Vanligast är var 10:e dag. Följ det din tandläkare har sagt.</span>
       </div>
       <div class="field">
         <span class="label">Hur många timmar om dygnet ska skenan sitta i?</span>
@@ -64,7 +65,7 @@ export function render() {
       <div class="field">
         <label for="f-time">Vilken tid på dagen byter du helst?</label>
         <input class="input" id="f-time" type="time" value="${f.changeTime}" data-bind="changeTime">
-        <span class="small muted">Många byter på kvällen, så att skenan hinner sätta sig under natten.</span>
+        <span class="small muted">Byt gärna på kvällen. En ny skena trycker mest de första timmarna, och då sover du.</span>
       </div>
     </div>
     ${summary()}
@@ -116,5 +117,5 @@ export function bind(el) {
 }
 
 export function resetForm() {
-  Object.assign(form, { total: 20, current: 1, startedOn: todayStr(), interval: 7, wearGoal: 22, changeTime: '20:00', step: 0 });
+  Object.assign(form, { total: 20, current: 1, startedOn: todayStr(), interval: 10, wearGoal: 22, changeTime: '20:00', step: 0 });
 }

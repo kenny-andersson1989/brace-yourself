@@ -4,6 +4,7 @@ import * as store from './store.js';
 import { schedule } from './schedule.js';
 import { reschedule } from './notify.js';
 import { todayStr } from './dates.js';
+import { syncWidget, syncCalendar } from './device.js';
 
 export const ctx = {
   state: store.load(),
@@ -18,7 +19,14 @@ export function set(next, { silent = false } = {}) {
   store.save(ctx.state);
   if (!silent) ctx.render();
   clearTimeout(notifyTimer);
-  notifyTimer = setTimeout(() => reschedule(ctx.state), 400);
+  notifyTimer = setTimeout(() => syncAll(), 400);
+}
+
+// Påminnelser, widget och kalender följer med varje ändring.
+export function syncAll() {
+  reschedule(ctx.state);
+  syncWidget(ctx.state);
+  syncCalendar(ctx.state);
 }
 
 export function go(tab) {

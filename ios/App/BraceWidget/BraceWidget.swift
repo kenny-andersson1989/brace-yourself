@@ -1,0 +1,296 @@
+// Widgeten på hemskärmen och låsskärmen: skena, nästa byte och om skenan är ute, med en knapp för att
+// ta ut och sätta i den. Här finns också rutan för tid ute på låsskärmen och i Dynamic Island (Live Activity),
+// som också syns i Apple Watch Smart Stack. Datan kommer från appen via App Group (WearShared.swift).
+import WidgetKit
+import SwiftUI
+import AppIntents
+import ActivityKit
+
+private let green = Color(red: 0, green: 1, blue: 0.482)
+private let bg = Color(red: 0.012, green: 0.027, blue: 0.035)
+private let muted = Color(red: 0.55, green: 0.60, blue: 0.61)
+private let warn = Color(red: 1, green: 0.72, blue: 0.3)
+
+struct BraceEntry: TimelineEntry {
+    let date: Date
+    let data: BracePayload?
+}
+
+private let dayFormat: DateFormatter = {
+    let f = DateFormatter()
+    f.calendar = Calendar(identifier: .gregorian)
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "yyyy-MM-dd"
+    return f
+}()
+
+private func sample() -> BracePayload {
+    BracePayload(idx: 14, total: 32, next: dayFormat.string(from: Date().addingTimeInterval(4 * 86400)),
+                 inSince: (Date().timeIntervalSince1970 - 3 * 3600) * 1000, outMinutes: 30)
+}
+
+struct Provider: TimelineProvider {
+    func placeholder(in context: Context) -> BraceEntry { BraceEntry(date: Date(), data: sample()) }
+
+    func getSnapshot(in context: Context, completion: @escaping (BraceEntry) -> Void) {
+        completion(BraceEntry(date: Date(), data: context.isPreview ? (BraceStore.load() ?? sample()) : BraceStore.load()))
+    }
+
+    func getTimeline(in context: Context, completion: @escaping (Timeline<BraceEntry>) -> Void) {
+        // Dagarna till bytet räknas om vid midnatt, även om appen inte öppnas.
+        let cal = Calendar.current
+        let midnight = cal.startOfDay(for: cal.date(byAdding: .day, value: 1, to: Date()) ?? Date())
+        completion(Timeline(entries: [BraceEntry(date: Date(), data: BraceStore.load())], policy: .after(midnight)))
+    }
+}
+
+// MARK: - Texter
+
+private func daysUntil(_ s: String?, from now: Date) -> Int? {
+    guard let s = s, let d = dayFormat.date(from: s) else { return nil }
+    let cal = Calendar.current
+    return cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: d)).day
+}
+
+/// Stor rad och liten rad om nästa byte.
+private func changeText(_ p: BracePayload, _ now: Date) -> (String, String) {
+    if let t = p.retainer { return ("Retainer", "i natt kl \(t)") }
+    guard let n = daysUntil(p.next, from: now) else { return ("Sista", "skenan") }
+    if n <= 0 { return ("Byt idag", "till skena \(p.idx + 1)") }
+    if n == 1 { return ("Imorgon", "byt till skena \(p.idx + 1)") }
+    return ("\(n) dagar", "till skena \(p.idx + 1)")
+}
+
+private func shortChange(_ p: BracePayload, _ now: Date) -> String {
+    if p.retainer != nil { return "Retainer i natt" }
+    guard let n = daysUntil(p.next, from: now) else { return "Sista skenan" }
+    if n <= 0 { return "Byt idag" }
+    if n == 1 { return "Byt imorgon" }
+    return "Byt om \(n) d"
+}
+
+private func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
+
+private let clock: DateFormatter = {
+    let f = DateFormatter()
+    f.dateFormat = "HH:mm"
+    return f
+}()
+
+// MARK: - Vyer
+
+struct WearLine: View {
+    let p: BracePayload
+    var body: some View {
+        if let out = p.out {
+            HStack(spacing: 4) {
+                Image(systemName: "timer")
+                Text("Ute ")
+                Text(date(out), style: .timer).monospacedDigit()
+            }
+            .font(.caption.weight(.semibold))
+            .foregroundStyle(warn)
+        } else if let i = p.inSince {
+            HStack(spacing: 4) {
+                Circle().fill(green).frame(width: 6, height: 6)
+                Text("I sedan \(clock.string(from: date(i)))")
+            }
+            .font(.caption)
+            .foregroundStyle(muted)
+        }
+    }
+}
+
+struct ChangeBlock: View {
+    let p: BracePayload
+    let now: Date
+    var body: some View {
+        let (big, small) = changeText(p, now)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(p.retainer != nil ? "Retainerfas" : "Skena \(p.idx) / \(p.total)")
+                .font(.caption2.weight(.medium)).foregroundStyle(muted)
+            Spacer(minLength: 2)
+            Text(big).font(.system(size: 26, weight: .semibold)).foregroundStyle(.white)
+                .lineLimit(1).minimumScaleFactor(0.6)
+            Text(small).font(.caption).foregroundStyle(green)
+        }
+    }
+}
+
+struct ToggleButton: View {
+    let out: Bool
+    var body: some View {
+        Button(intent: ToggleWearIntent()) {
+            Label(out ? "Sätt i" : "Ta ut", systemImage: out ? "checkmark" : "timer")
+                .font(.caption.weight(.semibold))
+                .frame(maxWidth: .infinity)
+        }
+        .tint(out ? green : Color(red: 0.04, green: 0.19, blue: 0.21))
+        .foregroundStyle(out ? bg : green)
+    }
+}
+
+struct BraceWidgetView: View {
+    @Environment(\.widgetFamily) var family
+    let entry: BraceEntry
+
+    var body: some View {
+        content.containerBackground(for: .widget) { bg }
+    }
+
+    @ViewBuilder var content: some View {
+        if let p = entry.data {
+            switch family {
+            case .accessoryCircular:
+                ZStack {
+                    AccessoryWidgetBackground()
+                    if let out = p.out {
+                        VStack(spacing: 0) {
+                            Image(systemName: "timer").font(.caption2)
+                            Text(date(out), style: .timer).font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                                .multilineTextAlignment(.center)
+                        }
+                    } else if let n = daysUntil(p.next, from: entry.date), p.retainer == nil {
+                        VStack(spacing: -2) {
+                            Text("\(max(0, n))").font(.system(size: 22, weight: .semibold))
+                            Text(n == 1 ? "dag" : "dagar").font(.system(size: 9))
+                        }
+                    } else {
+                        Image(systemName: "mouth")
+                    }
+                }
+                .widgetAccentable()
+            case .accessoryRectangular:
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(p.retainer != nil ? "Retainerfas" : "Skena \(p.idx) av \(p.total)").font(.headline).widgetAccentable()
+                    Text(shortChange(p, entry.date)).font(.caption)
+                    if let out = p.out {
+                        (Text("Ute ") + Text(date(out), style: .timer)).font(.caption).monospacedDigit()
+                    }
+                }
+            case .accessoryInline:
+                if let out = p.out {
+                    Text("Skenan ute \(date(out), style: .timer)")
+                } else {
+                    Text(p.retainer != nil ? "Retainer i natt" : "Skena \(p.idx) · \(shortChange(p, entry.date))")
+                }
+            case .systemMedium:
+                HStack(spacing: 14) {
+                    ChangeBlock(p: p, now: entry.date)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(p.out != nil ? "Skenan är ute" : "Skenan sitter i")
+                            .font(.caption.weight(.medium)).foregroundStyle(.white)
+                        WearLine(p: p)
+                        Spacer(minLength: 0)
+                        if p.retainer == nil { ToggleButton(out: p.out != nil) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            default:
+                VStack(alignment: .leading, spacing: 6) {
+                    ChangeBlock(p: p, now: entry.date)
+                    WearLine(p: p)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 4) {
+                Image(systemName: "mouth").foregroundStyle(green)
+                Text("Öppna Brace Yourself och lägg in ditt schema.").font(.caption).foregroundStyle(.white)
+            }
+        }
+    }
+}
+
+struct BraceHomeWidget: Widget {
+    let kind = "BraceYourselfWidget"
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: Provider()) { entry in
+            BraceWidgetView(entry: entry)
+        }
+        .configurationDisplayName("Brace Yourself")
+        .description("Skenan du har nu, nästa byte och tiden skenan är ute.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+// MARK: - Tid ute (Live Activity)
+
+struct WearLockView: View {
+    let context: ActivityViewContext<WearActivityAttributes>
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Skenan är ute").font(.headline).foregroundStyle(.white)
+                    Text("Sätt i den senast \(clock.string(from: context.state.limit))").font(.caption).foregroundStyle(muted)
+                }
+                Spacer()
+                Text(context.state.since, style: .timer)
+                    .font(.system(size: 30, weight: .semibold)).monospacedDigit()
+                    .foregroundStyle(green).multilineTextAlignment(.trailing).frame(maxWidth: 130)
+            }
+            ProgressView(timerInterval: context.state.since...context.state.limit, countsDown: false) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+            .tint(green)
+            Button(intent: PutInIntent()) {
+                Label("Sätt i skenan", systemImage: "checkmark").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
+            }
+            .tint(green)
+            .foregroundStyle(bg)
+        }
+        .padding(16)
+    }
+}
+
+struct WearLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: WearActivityAttributes.self) { context in
+            WearLockView(context: context)
+                .activityBackgroundTint(bg)
+                .activitySystemActionForegroundColor(green)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    Label("Ute", systemImage: "timer").foregroundStyle(green).font(.subheadline.weight(.semibold))
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text(context.state.since, style: .timer).monospacedDigit().foregroundStyle(green)
+                        .multilineTextAlignment(.trailing).frame(maxWidth: 90)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    VStack(spacing: 8) {
+                        ProgressView(timerInterval: context.state.since...context.state.limit, countsDown: false) {
+                            EmptyView()
+                        } currentValueLabel: {
+                            EmptyView()
+                        }
+                        .tint(green)
+                        Button(intent: PutInIntent()) {
+                            Label("Sätt i skenan", systemImage: "checkmark").frame(maxWidth: .infinity)
+                        }
+                        .tint(green)
+                        .foregroundStyle(bg)
+                    }
+                }
+            } compactLeading: {
+                Image(systemName: "timer").foregroundStyle(green)
+            } compactTrailing: {
+                Text(context.state.since, style: .timer).monospacedDigit().foregroundStyle(green).frame(maxWidth: 52)
+            } minimal: {
+                Image(systemName: "timer").foregroundStyle(green)
+            }
+        }
+    }
+}
+
+@main
+struct BraceWidgets: WidgetBundle {
+    var body: some Widget {
+        BraceHomeWidget()
+        WearLiveActivity()
+    }
+}

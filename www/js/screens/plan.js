@@ -25,7 +25,6 @@ export function render() {
     if (it.status === 'current') when = `${fmtShort(it.start)} – ${fmtShort(it.end)}`;
     if (it.status === 'upcoming') when = `${fmtShort(it.start)} – ${fmtShort(it.end)}`;
     const extra = st.extra[it.idx] ? ` <span class="chip grey">${st.extra[it.idx] > 0 ? '+' : ''}${st.extra[it.idx]} d</span>` : '';
-    const note = st.notes[it.idx];
     // Besök som infaller medan skenan används visas på samma rad.
     const visits = it.start ? appts.filter((a) => a.date >= it.start && (!it.end || a.date < it.end)) : [];
     const visit = visits.map((a) => `<div class="small" style="color:var(--green)">${icon('calendar', 13)} ${esc(a.title || 'Besök')} ${esc(fmtShort(a.date))}</div>`).join('');
@@ -33,7 +32,7 @@ export function render() {
       ? `<span class="chip">Dag ${Math.min(s.dayOf, s.curLength)} av ${s.curLength}</span>`
       : it.status === 'upcoming' && it.idx === s.curIdx + 1
         ? `<span class="chip grey">${relDays(diffDays(today, it.start))}</span>`
-        : note?.sore ? `<span class="small muted">Ömhet ${note.sore}/5</span>` : '';
+        : '';
     return `${head}<div class="aligner ${it.status}" ${it.status === 'current' ? 'id="current-aligner"' : ''}>
       <span class="n">${it.idx + 1}</span>
       <div style="flex:1;min-width:0"><div class="title" style="font-size:14px">Skena ${it.idx + 1}${extra}</div><div class="small muted num">${when}</div>${visit}</div>

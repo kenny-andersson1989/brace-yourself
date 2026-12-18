@@ -1,0 +1,111 @@
+// Kopplingen till telefonen utanför webbvyn: widgeten, Live Activity, snabbvalen på appikonen,
+// Siri och Genvägar (allt via WidgetData i NativeBridge.swift) och iPhonens kalender (CalendarSync).
+// I en vanlig webbläsare finns inga av dem, och då gör funktionerna här ingenting.
+
+import { plugin } from './native.js';
+import { schedule } from './schedule.js';
+import * as wear from './wear.js';
+import { todayStr, at } from './dates.js';
+
+// Det widgeten, Live Activity och snabbvalen behöver. Läses av BracePayload i WearShared.swift.
+export function payload(state, now = Date.now()) {
+  if (!state.setupDone) return null;
+  const s = schedule(state, todayStr(new Date(now)));
+  if (!s) return null;
+  const o = wear.currentOut(state);
+  return {
+    v: 1,
+    idx: s.curIdx + 1,
+    total: s.total,
+    next: s.next ? s.next.start : null,
+    finish: s.finishDate,
+    changeTime: state.settings.changeTime,
+    out: o ? o.s : null,
+    inSince: o ? null : wear.inSince(state) || null,
+    outMinutes: state.settings.outMinutes,
+    retainer: state.retainer ? state.retainer.time : null,
+    at: now,
+  };
+}
+
+let lastJson = '';
+export async function syncWidget(state) {
+  const W = plugin('WidgetData');
+  if (!W) return;
+  const p = payload(state);
+  const json = p ? JSON.stringify({ ...p, at: 0 }) : '';
+  if (json === lastJson) return;
+  lastJson = json;
+  try { await W.set({ json: p ? JSON.stringify(p) : '' }); } catch (e) { console.warn('Widgeten kunde inte uppdateras', e); }
+}
+
+// Det som gjorts i widgeten, med Siri eller med snabbvalen medan appen var stängd: [{ t: 'out'|'in', at } | { t: 'tab', v }].
+export async function takeEvents() {
+  const W = plugin('WidgetData');
+  if (!W) return [];
+  try {
+    const res = await W.take();
+    return Array.isArray(res?.events) ? res.events : [];
+  } catch { return []; }
+}
+
+export function onEvents(cb) {
+  plugin('WidgetData')?.addListener?.('events', () => cb());
+}
+
+// Lägger in händelserna i appens data. Returnerar ny data och vilken flik som ska visas (om någon).
+export function applyEvents(state, events) {
+  let st = state;
+  let tab = null;
+  for (const e of events) {
+    if (e.t === 'out') st = wear.takeOut(st, Number(e.at) || Date.now());
+    else if (e.t === 'in') st = wear.putIn(st, Number(e.at) || Date.now());
+    else if (e.t === 'tab' && e.v) tab = String(e.v);
+  }
+  return { state: st, tab };
+}
+
+// Kalendern: bytesdagar, sista skenan och besök framåt i tiden, i en egen kalender som heter Brace Yourself.
+export function calendarEvents(state, now = Date.now()) {
+  const today = todayStr(new Date(now));
+  const s = schedule(state, today);
+  if (!s) return [];
+  const ev = [];
+  for (const it of s.list) {
+    if (it.status !== 'upcoming' || !it.start || it.start < today) continue;
+    const t = at(it.start, state.settings.changeTime).getTime();
+    ev.push({ id: `byte-${it.idx}`, title: `Byt till skena ${it.idx + 1}`, start: t, end: t + 15 * 60000, allDay: false, notes: 'Från Brace Yourself' });
+  }
+  if (s.finishDate >= today && !state.retainer) {
+    const t = at(s.finishDate, '09:00').getTime();
+    ev.push({ id: 'klar', title: 'Sista skenan klar', start: t, end: t + 3600000, allDay: true, notes: 'Från Brace Yourself' });
+  }
+  for (const a of state.appointments) {
+    if (a.date < today) continue;
+    const allDay = !a.time;
+    const t = at(a.date, a.time || '09:00').getTime();
+    ev.push({ id: `besok-${a.id}`, title: a.title || 'Besök', start: t, end: t + 3600000, allDay, notes: a.note || '' });
+  }
+  return ev;
+}
+
+let lastCal = '';
+export async function syncCalendar(state, { force = false } = {}) {
+  const C = plugin('CalendarSync');
+  if (!C || !state.settings.calendar) return { ok: false };
+  const events = calendarEvents(state);
+  const key = JSON.stringify(events);
+  if (!force && key === lastCal) return { ok: true };
+  try {
+    await C.sync({ events });
+    lastCal = key;
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, denied: /denied/i.test(String(e?.code || e?.message)) };
+  }
+}
+
+export async function removeCalendar() {
+  lastCal = '';
+  try { await plugin('CalendarSync')?.remove(); } catch { /* finns ingen kalender */ }
+}
