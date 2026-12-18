@@ -2,6 +2,8 @@
 
 import { ctx, set, go, actions, register, syncAll } from './core.js';
 import { takeEvents, applyEvents, onEvents } from './device.js';
+import { t } from './i18n.js';
+import { applyLook, onSystemModeChange } from './appearance.js';
 import { icon, closeSheet, sheetOpen } from './ui.js';
 import { onTap } from './notify.js';
 import { plugin } from './native.js';
@@ -41,7 +43,8 @@ function render({ scrollTop = false } = {}) {
   if (scrollTop || first) window.scrollTo(0, 0); else window.scrollTo(0, y);
   if (keepId) document.getElementById(keepId)?.focus({ preventScroll: true });
 
-  tabs.innerHTML = setup ? '' : TABS.map((t) => `<button data-act="tab" data-tab="${t.id}" ${t.id === tab.id ? 'aria-current="page"' : ''} aria-label="${t.label}">${icon(t.icon, 22)}<span>${t.label}</span></button>`).join('');
+  tabs.setAttribute('aria-label', t('Huvudmeny'));
+  tabs.innerHTML = setup ? '' : TABS.map((x) => `<button data-act="tab" data-tab="${x.id}" ${x.id === tab.id ? 'aria-current="page"' : ''} aria-label="${t(x.label)}">${icon(x.icon, 22)}<span>${t(x.label)}</span></button>`).join('');
   screen.mounted?.({ first });
 }
 ctx.render = render;
@@ -67,7 +70,10 @@ document.addEventListener('input', (e) => {
 document.addEventListener('change', (e) => {
   const el = e.target;
   if (el.dataset.bind) { setupScreen.bind(el); render(); }
-  if (el.dataset.remind || el.dataset.setting || el.dataset.clean != null || el.dataset.retainer != null || el.dataset.calendar != null) more.onSettingChange(el);
+  if (el.dataset.remind || el.dataset.setting || el.dataset.clean != null || el.dataset.retainer != null || el.dataset.calendar != null) {
+    more.onSettingChange(el);
+    today.refreshCleanSheet();
+  }
   if (el.dataset.restore != null) more.onRestore(el);
 });
 
@@ -102,6 +108,8 @@ plugin('App')?.addListener('appStateChange', ({ isActive }) => { if (isActive) r
 
 onTap((tab) => go(tab));
 
+applyLook(ctx.state.settings);
+onSystemModeChange(() => applyLook(ctx.state.settings));
 render();
 drain().then((changed) => { if (changed) render(); if (ctx.state.setupDone) syncAll(); });
 

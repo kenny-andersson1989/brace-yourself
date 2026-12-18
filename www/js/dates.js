@@ -33,24 +33,39 @@ export function at(dateStr, time) {
   return d;
 }
 
-const DAYS = ['sön', 'mån', 'tis', 'ons', 'tors', 'fre', 'lör'];
-const DAYS_LONG = ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'];
-const MONTHS = ['jan', 'feb', 'mars', 'apr', 'maj', 'juni', 'juli', 'aug', 'sep', 'okt', 'nov', 'dec'];
-const MONTHS_LONG = ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'];
+import { getLang } from './i18n.js';
 
-export const fmtShort = (s) => { const d = parseDate(s); return `${d.getDate()} ${MONTHS[d.getMonth()]}`; };
-export const fmtDay = (s) => { const d = parseDate(s); return `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`; };
-export const fmtLong = (s) => { const d = parseDate(s); return `${DAYS_LONG[d.getDay()]} ${d.getDate()} ${MONTHS_LONG[d.getMonth()]}`; };
-export const fmtFull = (s) => { const d = parseDate(s); return `${d.getDate()} ${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`; };
-export const weekday = (s) => DAYS[parseDate(s).getDay()];
+const NAMES = {
+  sv: {
+    days: ['sön', 'mån', 'tis', 'ons', 'tors', 'fre', 'lör'],
+    daysLong: ['söndag', 'måndag', 'tisdag', 'onsdag', 'torsdag', 'fredag', 'lördag'],
+    months: ['jan', 'feb', 'mars', 'apr', 'maj', 'juni', 'juli', 'aug', 'sep', 'okt', 'nov', 'dec'],
+    monthsLong: ['januari', 'februari', 'mars', 'april', 'maj', 'juni', 'juli', 'augusti', 'september', 'oktober', 'november', 'december'],
+  },
+  en: {
+    days: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    daysLong: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    months: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+    monthsLong: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  },
+};
+const N = () => NAMES[getLang()] || NAMES.sv;
+
+// Svenska: "tis 22 dec". Engelska: "Tue 22 Dec" (brittisk ordning, utan komma).
+export const fmtShort = (s) => { const d = parseDate(s); return `${d.getDate()} ${N().months[d.getMonth()]}`; };
+export const fmtDay = (s) => { const d = parseDate(s); return `${N().days[d.getDay()]} ${d.getDate()} ${N().months[d.getMonth()]}`; };
+export const fmtLong = (s) => { const d = parseDate(s); return `${N().daysLong[d.getDay()]} ${d.getDate()} ${N().monthsLong[d.getMonth()]}`; };
+export const fmtFull = (s) => { const d = parseDate(s); return `${d.getDate()} ${N().monthsLong[d.getMonth()]} ${d.getFullYear()}`; };
+export const weekday = (s) => N().days[parseDate(s).getDay()];
 
 // "idag", "imorgon", "om 3 dagar", "igår", "för 2 dagar sedan"
 export function relDays(n) {
-  if (n === 0) return 'idag';
-  if (n === 1) return 'imorgon';
-  if (n === -1) return 'igår';
-  if (n > 1) return `om ${n} dagar`;
-  return `för ${-n} dagar sedan`;
+  const en = getLang() === 'en';
+  if (n === 0) return en ? 'today' : 'idag';
+  if (n === 1) return en ? 'tomorrow' : 'imorgon';
+  if (n === -1) return en ? 'yesterday' : 'igår';
+  if (n > 1) return en ? `in ${n} days` : `om ${n} dagar`;
+  return en ? `${-n} days ago` : `för ${-n} dagar sedan`;
 }
 
 export function fmtDuration(ms, { short = false } = {}) {
@@ -58,9 +73,10 @@ export function fmtDuration(ms, { short = false } = {}) {
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
   // Kort form: alltid timmar och minuter, så att en längd aldrig ser ut som ett klockslag.
-  if (short) return h ? `${h} t ${pad(m)} min` : `${m} min`;
+  const hr = getLang() === 'en' ? 'h' : 't';
+  if (short) return h ? `${h} ${hr} ${pad(m)} min` : `${m} min`;
   if (h === 0) return `${m} min`;
-  return m ? `${h} t ${m} min` : `${h} t`;
+  return m ? `${h} ${hr} ${m} min` : `${h} ${hr}`;
 }
 
 export const fmtTime = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };

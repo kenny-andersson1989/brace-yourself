@@ -9,8 +9,10 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 
 - **Schema:** antal skenor, intervall och startdatum ger alla bytesdatum. Behåller man en skena längre,
   eller är bytet försenat, flyttas alla senare datum automatiskt.
-- **Påminnelser** (i telefonen): dagen innan och samma dag som bytet, rengöring morgon och kväll,
-  skenan ute för länge, tuggkuddar de första dagarna, tandläkarbesök och retainer på kvällen.
+- **Påminnelser** (i telefonen): dagen innan och samma dag som bytet, borsta tänderna och rengör skenan
+  morgon och kväll (tiderna ändras direkt från Idag), var 30:e minut medan skenan är ute (valbart
+  intervall), tuggkuddar de första dagarna, dagen innan och två timmar innan tandläkarbesök, och
+  retainer på kvällen.
 - **Bärtid:** knapp för att ta ut och sätta i skenan, dagens bärtid, tid ute mot målet, veckokurva och
   snitt. Glömd tid ute kan läggas till i efterhand.
 - **Fotodagbok:** fem vinklar per skena, med en spökbild av förra fotot i kameran så att vinkeln blir lika.
@@ -24,6 +26,8 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 - **Besök:** tandläkarbesök i schemat, med påminnelse.
 - **Extra omgångar** (refinement) och **retainerfas**.
 - **Rapport:** PDF med schema, bärtid per skena, anteckningar och foton att visa tandläkaren.
+- **Teman:** grön, blå, beige och röd, var och en i mörkt och ljust läge (eller som telefonen).
+- **Språk:** svenska och engelska, efter telefonen eller valt under Mer. Widgeten och Siri-svaren följer med.
 - **Säkerhetskopia:** en fil med allt, även foton, som kan sparas i Filer eller iCloud och läsas in igen.
 
 ## Så är den byggd
@@ -41,6 +45,8 @@ så den fungerar utan internet.
 | `www/js/capture.js` | Kameran med spökbild |
 | `www/js/report.js` | PDF-rapporten |
 | `www/js/store.js` | Sparad data och standardinställningar |
+| `www/js/i18n.js`, `www/js/lang/en.js` | Språk: svenskan står i koden med `t('…')`, engelskan slås upp i `en.js` |
+| `www/js/appearance.js` | Tema, mörkt/ljust läge och språk; färgerna finns i `app.css` |
 | `www/js/device.js` | Data till widgeten, händelser från widget/Siri/snabbval, kalendern |
 | `www/js/screens/` | Skärmarna: Idag, Schema, Foton, Logg, Mer och första starten |
 | `ios/App/Shared/WearShared.swift` | Delas av appen och widgeten: App Group-lagringen, Live Activity och Siri-knapparna |
@@ -48,7 +54,10 @@ så den fungerar utan internet.
 | `ios/App/App/Shortcuts.swift` | Fraserna för Siri |
 | `ios/App/BraceWidget/` | Widgeten och rutan på låsskärmen |
 
-Plugins: Local Notifications, Filesystem och Share (för PDF, film och säkerhetskopia), Haptics och App.
+Plugins: Local Notifications, Filesystem och Share (för PDF, film och säkerhetskopia), Haptics, Status Bar och App.
+
+Ny text skrivs på svenska inom `t('…')` (eller ``t`… ${x} …` `` med värden) och får en rad i
+`www/js/lang/en.js`. `npm test` larmar om en text saknar engelsk översättning.
 
 ### Widgeten och det som görs utanför appen
 

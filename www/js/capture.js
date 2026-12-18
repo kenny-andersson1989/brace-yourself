@@ -7,6 +7,10 @@ import { icon, esc, toast, openSheet, closeSheet } from './ui.js';
 import { ctx, set, register } from './core.js';
 import { todayStr } from './dates.js';
 import { haptic } from './native.js';
+import { t } from './i18n.js';
+
+// Vinklarnas namn sparas på svenska i ANGLES och översätts när de visas.
+export const angleLabel = (id) => t(ANGLES.find((a) => a.id === id)?.label || '');
 
 const TIPS = [
   ['bulb', 'Bra ljus', 'Stå vänd mot ett fönster eller tänd en lampa framför dig. Undvik blixt, den ger reflexer.'],
@@ -17,10 +21,10 @@ const TIPS = [
 
 export function photoGuide(onStart) {
   openSheet(`
-    <h2 class="h2">Så blir fotona bra</h2>
-    <div class="list">${TIPS.map(([ic, t, d]) => `<div class="item" style="cursor:default"><span class="badge">${icon(ic, 18)}</span><span style="flex:1"><span class="title" style="display:block;font-size:14px">${t}</span><span class="small muted">${d}</span></span></div>`).join('')}</div>
-    <p class="small muted">Tips: en munvinkelhållare från apoteket gör att tänderna syns bättre.</p>
-    ${onStart ? '<button class="btn block" data-act="guide-start">Ta foton</button>' : '<button class="btn block" data-act="close-sheet">Uppfattat</button>'}`, { label: 'Fototips' });
+    <h2 class="h2">${t('Så blir fotona bra')}</h2>
+    <div class="list">${TIPS.map(([ic, title, d]) => `<div class="item" style="cursor:default"><span class="badge">${icon(ic, 18)}</span><span style="flex:1"><span class="title" style="display:block;font-size:14px">${t(title)}</span><span class="small muted">${t(d)}</span></span></div>`).join('')}</div>
+    <p class="small muted">${t('Tips: en munvinkelhållare från apoteket gör att tänderna syns bättre.')}</p>
+    ${onStart ? `<button class="btn block" data-act="guide-start">${t('Ta foton')}</button>` : `<button class="btn block" data-act="close-sheet">${t('Uppfattat')}</button>`}`, { label: t('Fototips') });
   pendingStart = onStart || null;
 }
 let pendingStart = null;
@@ -51,34 +55,34 @@ function startCapture({ idx, title, onDone, startAngle }) {
   root.innerHTML = `
     <div class="overlay" role="dialog" aria-modal="true" aria-label="${esc(title)}">
       <div class="top">
-        <button class="iconbtn" data-c="close" aria-label="Stäng">${icon('close')}</button>
+        <button class="iconbtn" data-c="close" aria-label="${t('Stäng')}">${icon('close')}</button>
         <div style="text-align:center;min-width:0"><div class="title">${esc(title)}</div><div class="small muted" data-c="hint"></div></div>
-        <button class="iconbtn" data-c="flip" aria-label="Byt kamera">${icon('flip')}</button>
+        <button class="iconbtn" data-c="flip" aria-label="${t('Byt kamera')}">${icon('flip')}</button>
       </div>
       <div class="stage">
         <video playsinline autoplay muted></video>
         <img class="ghost hidden" alt="">
-        <img class="shot hidden" alt="Fotot du just tog">
+        <img class="shot hidden" alt="${t('Fotot du just tog')}">
         <div class="guide"></div>
         <div data-c="nocam" class="hidden" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center">
-          <span class="soft">Kameran kunde inte startas här. Välj eller ta en bild med telefonens kamera i stället.</span>
-          <label class="btn">${icon('camera', 18)} Välj bild<input type="file" accept="image/*" capture="user" class="sr-only" data-c="file"></label>
+          <span class="soft">${t('Kameran kunde inte startas här. Välj eller ta en bild med telefonens kamera i stället.')}</span>
+          <label class="btn">${icon('camera', 18)} ${t('Välj bild')}<input type="file" accept="image/*" capture="user" class="sr-only" data-c="file"></label>
         </div>
       </div>
       <div class="bottom">
-        <div class="angles" role="group" aria-label="Vinkel"></div>
+        <div class="angles" role="group" aria-label="${t('Vinkel')}"></div>
         <div data-c="ghostrow" class="row" style="gap:10px">
-          <button class="pill" data-c="ghost" aria-pressed="true">${icon('ghost', 16)} Spökbild</button>
-          <input type="range" min="10" max="70" value="35" aria-label="Spökbildens styrka" data-c="opacity" style="flex:1">
+          <button class="pill" data-c="ghost" aria-pressed="true">${icon('ghost', 16)} ${t('Spökbild')}</button>
+          <input type="range" min="10" max="70" value="35" aria-label="${t('Spökbildens styrka')}" data-c="opacity" style="flex:1">
         </div>
         <div class="between" data-c="shootrow">
-          <button class="btn ghost small" data-c="skip">Hoppa över</button>
-          <button class="shutter" data-c="shoot" aria-label="Ta foto"></button>
-          <button class="btn ghost small" data-c="done">Klar</button>
+          <button class="btn ghost small" data-c="skip">${t('Hoppa över')}</button>
+          <button class="shutter" data-c="shoot" aria-label="${t('Ta foto')}"></button>
+          <button class="btn ghost small" data-c="done">${t('Klar')}</button>
         </div>
         <div class="grid2 hidden" data-c="reviewrow">
-          <button class="btn ghost" data-c="retake">Ta om</button>
-          <button class="btn" data-c="use">${icon('check', 18, 2)} Använd</button>
+          <button class="btn ghost" data-c="retake">${t('Ta om')}</button>
+          <button class="btn" data-c="use">${icon('check', 18, 2)} ${t('Använd')}</button>
         </div>
       </div>
     </div>`;
@@ -102,19 +106,19 @@ function startCapture({ idx, title, onDone, startAngle }) {
     }
   }
   function stopCamera() {
-    stream?.getTracks().forEach((t) => t.stop());
+    stream?.getTracks().forEach((tr) => tr.stop());
     stream = null;
   }
 
   function drawAngles() {
-    $('.angles').innerHTML = ANGLES.map((a, i) => `<button aria-pressed="${i === angleI}" data-angle="${i}">${taken.has(a.id) ? icon('check', 14, 2.4) : ''}${a.label}</button>`).join('');
+    $('.angles').innerHTML = ANGLES.map((a, i) => `<button aria-pressed="${i === angleI}" data-angle="${i}">${taken.has(a.id) ? icon('check', 14, 2.4) : ''}${angleLabel(a.id)}</button>`).join('');
     $('.angles [aria-pressed="true"]')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
 
   async function loadGhost() {
     const a = ANGLES[angleI];
     const prev = await photos.previous(a.id, idx);
-    $('[data-c="hint"]').textContent = prev ? 'Passa in tänderna mot spökbilden' : `${a.label}: första fotot av den här vinkeln`;
+    $('[data-c="hint"]').textContent = prev ? t('Passa in tänderna mot spökbilden') : t`${angleLabel(a.id)}: första fotot av den här vinkeln`;
     $('[data-c="ghostrow"]').classList.toggle('hidden', !prev);
     if (prev) {
       ghost.src = await photos.url(prev.id);

@@ -5,10 +5,11 @@ import { schedule } from './schedule.js';
 import { addDays, at, todayStr, fmtDay } from './dates.js';
 import { currentOut } from './wear.js';
 import { plugin } from './native.js';
+import { t } from './i18n.js';
 
 const MAX = 60;
 
-// Ren funktion: vilka påminnelser som ska finnas, från och med nu.
+// Ren funktion: vilka påminnelser som ska finnas, från och med nu. kind används för att gruppera i listan.
 export function plan(state, now = new Date()) {
   if (!state.setupDone) return [];
   const s = state.settings;
@@ -16,24 +17,28 @@ export function plan(state, now = new Date()) {
   const today = todayStr(now);
   const sched = schedule(state, today);
   const items = [];
-  const add = (when, title, body, tab = 'idag') => {
-    if (when > now) items.push({ at: when, title, body, tab });
+  const add = (kind, when, title, body, tab = 'idag') => {
+    if (when > now) items.push({ kind, at: when, title, body, tab });
   };
 
   if (state.retainer) {
     if (r.retainer) {
       for (let i = 0; i < 14; i++) {
-        add(at(addDays(today, i), state.retainer.time), 'Retainer i natt', 'Sätt i din retainer innan du somnar.');
+        add('retainer', at(addDays(today, i), state.retainer.time), t('Retainer i natt'), t('Sätt i din retainer innan du somnar.'));
       }
     }
   } else if (sched) {
-    // Skenan har varit ute för länge.
+    // Skenan är ute: påminn var N:e minut tills den sitter i igen (högst tolv timmar).
     const o = currentOut(state);
     if (o && r.outTooLong) {
-      add(new Date(o.s + s.outMinutes * 60000), `Skenan har varit ute i ${s.outMinutes} min`,
-        'Borsta tänderna, skölj skenan och sätt i den igen.');
-      add(new Date(o.s + s.outMinutes * 2 * 60000), `Skenan har varit ute i ${s.outMinutes * 2} min`,
-        'Glöm inte att sätta i skenan. Bärtiden påverkar hur bra behandlingen går.');
+      const step = Math.max(5, s.outMinutes);
+      const count = Math.min(24, Math.floor((12 * 60) / step));
+      for (let k = 1; k <= count; k++) {
+        const mins = step * k;
+        const time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} ${t('t')}${mins % 60 ? ` ${mins % 60} min` : ''}`;
+        add('out', new Date(o.s + mins * 60000), t`Skenan har varit ute i ${time}`,
+          k === 1 ? t('Borsta tänderna, skölj skenan och sätt i den igen.') : t('Sätt i skenan igen. Bärtiden avgör hur bra behandlingen går.'));
+      }
     }
 
     // Byten: nästa två.
@@ -41,15 +46,15 @@ export function plan(state, now = new Date()) {
       const upcoming = sched.list.filter((it) => it.status === 'upcoming').slice(0, 2);
       upcoming.forEach((it, i) => {
         const day = it.start;
-        add(at(addDays(day, -1), '19:00'), `Imorgon byter du till skena ${it.idx + 1}`,
-          `Bytet är ${fmtDay(day)}. Ha nästa skena redo.`);
+        add('change', at(addDays(day, -1), '19:00'), t`Imorgon byter du till skena ${it.idx + 1}`,
+          t`Bytet är ${fmtDay(day)}. Ha nästa skena redo.`);
         let when = at(day, s.changeTime);
         if (i === 0 && when <= now) when = at(addDays(today, 1), s.changeTime); // försenat byte: påminn igen imorgon
-        add(when, i === 0 && sched.overdueDays ? `Bytet till skena ${it.idx + 1} väntar` : `Dags att byta till skena ${it.idx + 1}`,
-          'Ta foton på tänderna först, så syns dina framsteg.', 'foton');
+        add('change', when, i === 0 && sched.overdueDays ? t`Bytet till skena ${it.idx + 1} väntar` : t`Dags att byta till skena ${it.idx + 1}`,
+          t('Ta foton på tänderna först, så syns dina framsteg.'), 'foton');
       });
       if (!sched.next && !sched.finished) {
-        add(at(sched.current.plannedEnd, s.changeTime), 'Sista skenan är klar', 'Grattis! Prata med din tandläkare om nästa steg.');
+        add('change', at(sched.current.plannedEnd, s.changeTime), t('Sista skenan är klar'), t('Grattis! Prata med din tandläkare om nästa steg.'));
       }
     }
 
@@ -58,19 +63,20 @@ export function plan(state, now = new Date()) {
       const fresh = [sched.current, sched.next].filter(Boolean);
       for (const it of fresh) {
         for (let d = 0; d < s.chewieDays; d++) {
-          for (const t of s.chewieTimes) {
-            add(at(addDays(it.start, d), t), 'Tuggkuddar', 'Tugga några minuter så att den nya skenan sätter sig ordentligt.');
+          for (const tm of s.chewieTimes) {
+            add('chewies', at(addDays(it.start, d), tm), t('Tuggkuddar'), t('Tugga några minuter så att den nya skenan sätter sig ordentligt.'));
           }
         }
       }
     }
 
-    // Rengöring morgon och kväll.
+    // Tänder och skena morgon och kväll.
     if (r.clean) {
       for (let i = 0; i < 10; i++) {
-        s.cleanTimes.forEach((t, j) => {
-          add(at(addDays(today, i), t), j === 0 ? 'Rengör skenan' : 'Rengör skenan inför natten',
-            'Borsta skenan mjukt med kallt eller ljummet vatten. Inte varmt, då kan den slå sig.');
+        s.cleanTimes.forEach((tm, j) => {
+          add('clean', at(addDays(today, i), tm),
+            j === 0 ? t('God morgon! Borsta tänderna och rengör skenan') : t('Borsta tänderna och rengör skenan inför natten'),
+            t('Borsta skenan mjukt med kallt eller ljummet vatten. Inte varmt, då kan den slå sig.'));
         });
       }
     }
@@ -80,8 +86,9 @@ export function plan(state, now = new Date()) {
   if (r.appointments) {
     for (const a of state.appointments) {
       const when = at(a.date, a.time || '09:00');
-      add(at(addDays(a.date, -1), '18:00'), `Imorgon: ${a.title || 'tandläkarbesök'}`, a.time ? `Kl ${a.time}. Ta med dina skenor.` : 'Ta med dina skenor.', 'schema');
-      if (a.time) add(new Date(when - 2 * 3600000), a.title || 'Tandläkarbesök', `Kl ${a.time}. Ta med dina skenor.`, 'schema');
+      const what = a.title || t('Tandläkarbesök');
+      add('appointment', at(addDays(a.date, -1), '18:00'), t`Imorgon: ${what}`, a.time ? t`Kl ${a.time}. Ta med dina skenor.` : t('Ta med dina skenor.'), 'schema');
+      if (a.time) add('appointment', new Date(when - 2 * 3600000), what, t`Kl ${a.time}. Ta med dina skenor.`, 'schema');
     }
   }
 

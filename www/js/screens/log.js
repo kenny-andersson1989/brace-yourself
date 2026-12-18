@@ -4,6 +4,7 @@ import { ctx, set, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
 import { todayStr, fmtDay, fmtDuration, fmtTime, parseDate, addDays } from '../dates.js';
 import * as wear from '../wear.js';
+import { t } from '../i18n.js';
 
 const H = 3600000;
 const FIT = [
@@ -11,6 +12,7 @@ const FIT = [
   { id: 'tryck', label: 'Trycker' },
   { id: 'glapp', label: 'Glappar' },
 ];
+const fitLabel = (id) => t(FIT.find((f) => f.id === id)?.label || '');
 
 export function render() {
   const st = ctx.state;
@@ -26,41 +28,41 @@ export function render() {
   const todays = st.out.map((o, i) => ({ ...o, i })).filter((o) => (o.e ?? Date.now()) >= todayStart).reverse();
 
   return `
-    <header class="between"><h1 class="h2">Logg</h1></header>
+    <header class="between"><h1 class="h2">${t('Logg')}</h1></header>
 
     <section class="card">
-      <div class="between"><span class="title">Hur känns skena ${idx + 1}?</span>${note.text || note.sore ? `<span class="chip">Sparad</span>` : ''}</div>
-      <div class="field"><span class="label">Ömhet</span>
-        <div class="seg" role="group" aria-label="Ömhet från 1 till 5">${[1, 2, 3, 4, 5].map((n) => `<button aria-pressed="${note.sore === n}" data-act="note-sore" data-v="${n}" style="flex:1;padding:0">${n}</button>`).join('')}</div>
-        <div class="between small muted"><span>Ingen</span><span>Mycket</span></div></div>
-      <div class="field"><span class="label">Passform</span>
-        <div class="seg" role="group" aria-label="Passform">${FIT.map((f) => `<button aria-pressed="${note.fit === f.id}" data-act="note-fit" data-v="${f.id}">${f.label}</button>`).join('')}</div></div>
-      <div class="field"><label for="note-text">Anteckning</label>
-        <textarea class="input" id="note-text" data-note placeholder="T.ex. ömt vid framtänderna första dagen">${esc(note.text || '')}</textarea></div>
+      <div class="between"><span class="title">${t`Hur känns skena ${idx + 1}?`}</span>${note.text || note.sore ? `<span class="chip">${t('Sparad')}</span>` : ''}</div>
+      <div class="field"><span class="label">${t('Ömhet')}</span>
+        <div class="seg" role="group" aria-label="${t('Ömhet från 1 till 5')}">${[1, 2, 3, 4, 5].map((n) => `<button aria-pressed="${note.sore === n}" data-act="note-sore" data-v="${n}" style="flex:1;padding:0">${n}</button>`).join('')}</div>
+        <div class="between small muted"><span>${t('Ingen')}</span><span>${t('Mycket')}</span></div></div>
+      <div class="field"><span class="label">${t('Passform')}</span>
+        <div class="seg" role="group" aria-label="${t('Passform')}">${FIT.map((f) => `<button aria-pressed="${note.fit === f.id}" data-act="note-fit" data-v="${f.id}">${t(f.label)}</button>`).join('')}</div></div>
+      <div class="field"><label for="note-text">${t('Anteckning')}</label>
+        <textarea class="input" id="note-text" data-note placeholder="${t('T.ex. ömt vid framtänderna första dagen')}">${esc(note.text || '')}</textarea></div>
     </section>
 
     <section class="card">
-      <div class="between"><span class="title">Ute idag</span><button class="btn teal small" data-act="out-add">${icon('plus', 16)} Glömd tid ute</button></div>
+      <div class="between"><span class="title">${t('Ute idag')}</span><button class="btn teal small" data-act="out-add">${icon('plus', 16)} ${t('Glömd tid ute')}</button></div>
       ${todays.length ? `<div class="list">${todays.map((o) => `<button class="item" data-act="out-edit" data-i="${o.i}">
         <span class="badge">${icon('timer', 18)}</span>
-        <span style="flex:1" class="num">${fmtTime(o.s)} – ${o.e ? fmtTime(o.e) : 'nu'}</span>
-        <span class="small muted num">${fmtDuration((o.e ?? Date.now()) - o.s)}</span>${icon('chevron', 18)}</button>`).join('')}</div>` : '<p class="small muted">Skenan har inte varit ute idag.</p>'}
+        <span style="flex:1" class="num">${fmtTime(o.s)} – ${o.e ? fmtTime(o.e) : t('nu')}</span>
+        <span class="small muted num">${fmtDuration((o.e ?? Date.now()) - o.s)}</span>${icon('chevron', 18)}</button>`).join('')}</div>` : `<p class="small muted">${t('Skenan har inte varit ute idag.')}</p>`}
     </section>
 
     <section class="card">
-      <span class="title">Bärtid</span>
+      <span class="title">${t('Bärtid')}</span>
       <div class="grid2">
-        <div><div class="label">Snitt 7 dagar</div><div class="h2 num">${avg7 != null ? fmtDuration(avg7, { short: true }) : '–'}</div></div>
-        <div><div class="label">Snitt 30 dagar</div><div class="h2 num">${avg30 != null ? fmtDuration(avg30, { short: true }) : '–'}</div></div>
+        <div><div class="label">${t('Snitt 7 dagar')}</div><div class="h2 num">${avg7 != null ? fmtDuration(avg7, { short: true }) : '–'}</div></div>
+        <div><div class="label">${t('Snitt 30 dagar')}</div><div class="h2 num">${avg30 != null ? fmtDuration(avg30, { short: true }) : '–'}</div></div>
       </div>
       <div class="list">
         ${days.filter((d) => d.worn != null && d.date !== todayStr()).map((d) => {
           const pct = Math.min(1, d.worn / (d.partial ? d.span : 24 * H));
           const ok = d.partial || d.worn >= goal;
-          return `<div style="gap:10px"><span class="small" style="width:82px;flex-shrink:0">${d.date === todayStr() ? 'Idag' : esc(fmtDay(d.date))}</span>
+          return `<div style="gap:10px"><span class="small" style="width:82px;flex-shrink:0">${esc(fmtDay(d.date))}</span>
             <div class="bar" style="flex:1"><div style="width:${(pct * 100).toFixed(1)}%;${ok ? '' : 'background:var(--warn)'}"></div></div>
             <span class="num small" style="width:88px;flex-shrink:0;text-align:right">${fmtDuration(d.worn, { short: true })}</span></div>`;
-        }).join('') || '<p class="small muted">Här visas bärtiden dag för dag när första hela dagen är slut. Tryck på Ta ut skenan på Idag varje gång du tar ut den.</p>'}
+        }).join('') || `<p class="small muted">${t('Här visas bärtiden dag för dag när första hela dagen är slut. Tryck på Ta ut skenan på Idag varje gång du tar ut den.')}</p>`}
       </div>
     </section>
 
@@ -76,16 +78,16 @@ function perAligner(st, s) {
     const avg = wear.averageBetween(st, it.start, end);
     // Anteckningen för skenan man har nu står redan överst.
     const n = it.status === 'current' ? {} : st.notes[it.idx] || {};
-    const fit = n.fit ? FIT.find((f) => f.id === n.fit)?.label : '';
+    const fit = n.fit ? fitLabel(n.fit) : '';
     if (avg == null && !n.sore && !fit && !n.text) return '';
     return `<div class="col" style="gap:6px;align-items:stretch;padding:12px 0">
-      <div class="between"><span class="title" style="font-size:14px">Skena ${it.idx + 1}${it.status === 'current' ? ' <span class="chip">Nu</span>' : ''}</span>
-        <span class="num small" style="${avg != null && avg < goal ? 'color:var(--warn)' : ''}">${avg != null ? fmtDuration(avg, { short: true }) : 'Ingen bärtid'}</span></div>
-      ${n.sore || fit ? `<div class="row" style="gap:8px">${n.sore ? `<span class="soremeter" aria-label="Ömhet ${n.sore} av 5">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= n.sore ? 'on' : ''}"></i>`).join('')}</span><span class="small muted">Ömhet ${n.sore}/5</span>` : ''}${fit ? `<span class="small muted">· ${esc(fit)}</span>` : ''}</div>` : ''}
+      <div class="between"><span class="title" style="font-size:14px">${t`Skena ${it.idx + 1}`}${it.status === 'current' ? ` <span class="chip">${t('Nu')}</span>` : ''}</span>
+        <span class="num small" style="${avg != null && avg < goal ? 'color:var(--warn)' : ''}">${avg != null ? fmtDuration(avg, { short: true }) : t('Ingen bärtid')}</span></div>
+      ${n.sore || fit ? `<div class="row" style="gap:8px">${n.sore ? `<span class="soremeter" aria-label="${t`Ömhet ${n.sore} av 5`}">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= n.sore ? 'on' : ''}"></i>`).join('')}</span><span class="small muted">${t`Ömhet ${n.sore}/5`}</span>` : ''}${fit ? `<span class="small muted">· ${esc(fit)}</span>` : ''}</div>` : ''}
       ${n.text ? `<div class="small soft">${esc(n.text)}</div>` : ''}</div>`;
   }).filter(Boolean);
   if (!rows.length) return '';
-  return `<section class="card" style="gap:0"><div class="between" style="padding-bottom:2px"><span class="title">Per skena</span><span class="small muted">Snitt bärtid</span></div>
+  return `<section class="card" style="gap:0"><div class="between" style="padding-bottom:2px"><span class="title">${t('Per skena')}</span><span class="small muted">${t('Snitt bärtid')}</span></div>
     <div class="list">${rows.join('')}</div></section>`;
 }
 
@@ -103,15 +105,15 @@ export function onNoteInput(el) {
 function outSheet(o, i) {
   const today = todayStr();
   openSheet(`
-    <h2 class="h2">${o ? 'Ändra tid ute' : 'Lägg till glömd tid ute'}</h2>
-    <p class="soft">Glömde du trycka när du tog ut skenan? Lägg till tiden här så blir bärtiden rätt.</p>
-    <div class="field"><label for="o-day">Dag</label><input class="input" type="date" id="o-day" max="${today}" value="${o ? todayStr(new Date(o.s)) : today}"></div>
+    <h2 class="h2">${o ? t('Ändra tid ute') : t('Lägg till glömd tid ute')}</h2>
+    <p class="soft">${t('Glömde du trycka när du tog ut skenan? Lägg till tiden här så blir bärtiden rätt.')}</p>
+    <div class="field"><label for="o-day">${t('Dag')}</label><input class="input" type="date" id="o-day" max="${today}" value="${o ? todayStr(new Date(o.s)) : today}"></div>
     <div class="grid2">
-      <div class="field"><label for="o-from">Från</label><input class="input" type="time" id="o-from" value="${o ? fmtTime(o.s) : '12:00'}"></div>
-      <div class="field"><label for="o-to">Till</label><input class="input" type="time" id="o-to" value="${o?.e ? fmtTime(o.e) : '12:30'}"></div>
+      <div class="field"><label for="o-from">${t('Från')}</label><input class="input" type="time" id="o-from" value="${o ? fmtTime(o.s) : '12:00'}"></div>
+      <div class="field"><label for="o-to">${t('Till')}</label><input class="input" type="time" id="o-to" value="${o?.e ? fmtTime(o.e) : '12:30'}"></div>
     </div>
-    <button class="btn block" data-act="out-save" data-i="${i ?? ''}">Spara</button>
-    ${o ? `<button class="btn danger block" data-act="out-delete" data-i="${i}">Ta bort</button>` : ''}`, { label: 'Tid ute' });
+    <button class="btn block" data-act="out-save" data-i="${i ?? ''}">${t('Spara')}</button>
+    ${o ? `<button class="btn danger block" data-act="out-delete" data-i="${i}">${t('Ta bort')}</button>` : ''}`, { label: t('Tid ute') });
 }
 
 register({
@@ -123,13 +125,13 @@ register({
     const day = document.getElementById('o-day').value;
     const from = document.getElementById('o-from').value;
     const to = document.getElementById('o-to').value;
-    if (!day || !from || !to) { toast('Fyll i dag och tider'); return; }
+    if (!day || !from || !to) { toast(t('Fyll i dag och tider')); return; }
     const [fh, fm] = from.split(':').map(Number);
     const [th, tm] = to.split(':').map(Number);
     const s = parseDate(day); s.setHours(fh, fm, 0, 0);
     let e = parseDate(day); e.setHours(th, tm, 0, 0);
     if (e <= s) e = new Date(parseDate(addDays(day, 1)).getTime() + (th * 60 + tm) * 60000); // över midnatt
-    if (e.getTime() > Date.now()) { toast('Sluttiden kan inte vara senare än nu'); return; }
+    if (e.getTime() > Date.now()) { toast(t('Sluttiden kan inte vara senare än nu')); return; }
     const entry = { s: s.getTime(), e: e.getTime() };
     set((st) => {
       const out = st.out.slice();
@@ -142,11 +144,11 @@ register({
       return { ...st, out, wearSince: Math.min(st.wearSince || entry.s, entry.s) };
     });
     closeSheet();
-    toast('Sparat');
+    toast(t('Sparat'));
   },
   'out-delete': async ({ i }) => {
     closeSheet();
-    if (!(await confirmSheet({ title: 'Ta bort tiden?', ok: 'Ta bort', danger: true }))) return;
+    if (!(await confirmSheet({ title: t('Ta bort tiden?'), ok: t('Ta bort'), danger: true }))) return;
     set((st) => ({ ...st, out: st.out.filter((_, j) => j !== Number(i)) }));
   },
 });

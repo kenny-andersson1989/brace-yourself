@@ -20,8 +20,12 @@ struct BracePayload: Codable {
     var inSince: Double? = nil  // när skenan sattes i
     var outMinutes: Int? = nil
     var retainer: String? = nil // tid för retainern, i retainerfasen
+    var lang: String? = nil     // "sv" eller "en", samma språk som appen
     var at: Double? = nil
 }
+
+/// Svenska eller engelska efter språket appen senast använde.
+func L(_ sv: String, _ en: String) -> String { BraceStore.load()?.lang == "en" ? en : sv }
 
 enum SetOutResult { case notSetUp, changed, already }
 
@@ -113,11 +117,11 @@ struct TakeOutIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         switch BraceStore.setOut(true) {
-        case .notSetUp: return .result(dialog: "Öppna Brace Yourself och lägg in ditt schema först.")
-        case .already: return .result(dialog: "Skenan är redan ute. Tiden räknas.")
+        case .notSetUp: return .result(dialog: "\(L("Öppna Brace Yourself och lägg in ditt schema först.", "Open Brace Yourself and enter your schedule first."))")
+        case .already: return .result(dialog: "\(L("Skenan är redan ute. Tiden räknas.", "The aligner is already out. The time is counting."))")
         case .changed:
             WearActivity.sync()
-            return .result(dialog: "Skenan är ute. Tiden räknas.")
+            return .result(dialog: "\(L("Skenan är ute. Tiden räknas.", "The aligner is out. The time is counting."))")
         }
     }
 }
@@ -129,11 +133,11 @@ struct PutInIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         switch BraceStore.setOut(false) {
-        case .notSetUp: return .result(dialog: "Öppna Brace Yourself och lägg in ditt schema först.")
-        case .already: return .result(dialog: "Skenan sitter redan i.")
+        case .notSetUp: return .result(dialog: "\(L("Öppna Brace Yourself och lägg in ditt schema först.", "Open Brace Yourself and enter your schedule first."))")
+        case .already: return .result(dialog: "\(L("Skenan sitter redan i.", "The aligner is already in."))")
         case .changed:
             WearActivity.sync()
-            return .result(dialog: "Skenan sitter i. Bra jobbat!")
+            return .result(dialog: "\(L("Skenan sitter i. Bra jobbat!", "The aligner is in. Well done!"))")
         }
     }
 }

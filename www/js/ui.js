@@ -1,5 +1,7 @@
 // Gemensamma byggstenar för gränssnittet: ikoner, ark, toast och diagram.
 
+import { t } from './i18n.js';
+
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const P = {
@@ -52,7 +54,7 @@ export function toast(msg) {
 }
 
 // --- Ark nerifrån. html kan innehålla knappar med data-act; de hanteras av appens vanliga klickhanterare. ---
-export function openSheet(html, { label = 'Dialog', onClose } = {}) {
+export function openSheet(html, { label = t('Dialog'), onClose } = {}) {
   const root = document.getElementById('sheet-root');
   root.innerHTML = `<div class="sheet-wrap" data-sheet-bg><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="grab"></div>${html}</div></div>`;
   const wrap = root.firstElementChild;
@@ -70,7 +72,7 @@ export function closeSheet() {
 }
 export const sheetOpen = () => !!document.querySelector('#sheet-root .sheet');
 
-export function confirmSheet({ title, text, ok = 'Ja', cancel = 'Avbryt', danger = false }) {
+export function confirmSheet({ title, text, ok = t('Ja'), cancel = t('Avbryt'), danger = false }) {
   return new Promise((resolve) => {
     let answered = false;
     const s = openSheet(`
@@ -90,8 +92,8 @@ export function ring(pct, { size = 120, stroke = 12, label = '', sub = '' } = {}
   const p = Math.max(0, Math.min(1, pct));
   return `<div style="position:relative;width:${size}px;height:${size}px;flex-shrink:0">
     <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true">
-      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#0A3035" stroke-width="${stroke}"/>
-      ${p > 0 ? `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#00FF7B" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>` : ''}
+      <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" style="stroke:var(--teal)" stroke-width="${stroke}"/>
+      ${p > 0 ? `<circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" style="stroke:var(--green)" stroke-width="${stroke}" stroke-linecap="round" stroke-dasharray="${(c * p).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/>` : ''}
     </svg>
     <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center">
       <span class="num" style="font-size:${Math.round(size / 4.6)}px;font-weight:500;line-height:1">${label}</span>
@@ -118,13 +120,13 @@ export function curve(values, { goal = 22, width = 326, height = 100, lo = 16, h
   }
   const last = pts[pts.length - 1];
   const fill = pts.length > 1 ? `${line} L${last[0].toFixed(1)} ${height} L${pts[0][0].toFixed(1)} ${height} Z` : '';
-  const desc = values.map((v, i) => `${labels[i] || ''} ${v == null ? 'saknas' : v.toFixed(1) + ' timmar'}`).join(', ');
-  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="none" role="img" aria-label="Bärtid per dag: ${esc(desc)}" style="display:block;overflow:visible">
-    <defs><linearGradient id="fyll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00FF7B" stop-opacity=".28"/><stop offset="1" stop-color="#00FF7B" stop-opacity="0"/></linearGradient></defs>
+  const desc = values.map((v, i) => `${labels[i] || ''} ${v == null ? t('saknas') : t`${v.toFixed(1)} timmar`}`).join(', ');
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="none" role="img" aria-label="${t('Bärtid per dag')}: ${esc(desc)}" style="display:block;overflow:visible">
+    <defs><linearGradient id="fyll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--green)" stop-opacity=".28"/><stop offset="1" style="stop-color:var(--green)" stop-opacity="0"/></linearGradient></defs>
     ${fill ? `<path d="${fill}" fill="url(#fyll)"/>` : ''}
-    <line x1="0" y1="${gy.toFixed(1)}" x2="${width}" y2="${gy.toFixed(1)}" stroke="#4E6064" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
-    ${line ? `<path d="${line}" fill="none" stroke="#00FF7B" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}
-    ${last ? `<line x1="${last[0].toFixed(1)}" y1="0" x2="${last[0].toFixed(1)}" y2="${height}" stroke="#4E6064" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : ''}
+    <line x1="0" y1="${gy.toFixed(1)}" x2="${width}" y2="${gy.toFixed(1)}" style="stroke:var(--muted)" stroke-opacity=".6" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
+    ${line ? `<path d="${line}" fill="none" style="stroke:var(--green)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}
+    ${last ? `<line x1="${last[0].toFixed(1)}" y1="0" x2="${last[0].toFixed(1)}" y2="${height}" style="stroke:var(--muted)" stroke-opacity=".6" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : ''}
   </svg>`;
 }
 
@@ -138,5 +140,5 @@ export function curveDot(values, { width = 326, height = 100, lo = 16, hi = 24 }
   const x = (pad + (i * (width - 2 * pad)) / Math.max(1, n - 1)) / width * 100;
   const v = values[i];
   const yy = height - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * (height - 14) - 4;
-  return `<span aria-hidden="true" style="position:absolute;left:calc(${x}% - 6px);top:${yy - 6}px;width:12px;height:12px;border-radius:50%;background:#030709;border:2px solid #00FF7B;box-sizing:border-box"></span>`;
+  return `<span aria-hidden="true" style="position:absolute;left:calc(${x}% - 6px);top:${yy - 6}px;width:12px;height:12px;border-radius:50%;background:var(--card);border:2px solid var(--green);box-sizing:border-box"></span>`;
 }

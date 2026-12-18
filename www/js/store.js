@@ -33,6 +33,9 @@ export function defaults() {
       chewieDays: 2,
       chewieTimes: ['08:00', '13:00', '19:00'],
       calendar: false,     // bytesdagar och besök i iPhonens kalender
+      theme: 'green',      // green | blue | beige | red
+      mode: 'auto',        // auto (som telefonen) | dark | light
+      lang: 'auto',        // auto (som telefonen) | sv | en
       remind: {
         change: true,      // dagen innan och samma dag
         clean: true,       // morgon och kväll

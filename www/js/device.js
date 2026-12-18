@@ -6,6 +6,7 @@ import { plugin } from './native.js';
 import { schedule } from './schedule.js';
 import * as wear from './wear.js';
 import { todayStr, at } from './dates.js';
+import { t, getLang } from './i18n.js';
 
 // Det widgeten, Live Activity och snabbvalen behöver. Läses av BracePayload i WearShared.swift.
 export function payload(state, now = Date.now()) {
@@ -24,6 +25,7 @@ export function payload(state, now = Date.now()) {
     inSince: o ? null : wear.inSince(state) || null,
     outMinutes: state.settings.outMinutes,
     retainer: state.retainer ? state.retainer.time : null,
+    lang: getLang(),
     at: now,
   };
 }
@@ -73,18 +75,18 @@ export function calendarEvents(state, now = Date.now()) {
   const ev = [];
   for (const it of s.list) {
     if (it.status !== 'upcoming' || !it.start || it.start < today) continue;
-    const t = at(it.start, state.settings.changeTime).getTime();
-    ev.push({ id: `byte-${it.idx}`, title: `Byt till skena ${it.idx + 1}`, start: t, end: t + 15 * 60000, allDay: false, notes: 'Från Brace Yourself' });
+    const ms = at(it.start, state.settings.changeTime).getTime();
+    ev.push({ id: `byte-${it.idx}`, title: t`Byt till skena ${it.idx + 1}`, start: ms, end: ms + 15 * 60000, allDay: false, notes: t('Från Brace Yourself') });
   }
   if (s.finishDate >= today && !state.retainer) {
-    const t = at(s.finishDate, '09:00').getTime();
-    ev.push({ id: 'klar', title: 'Sista skenan klar', start: t, end: t + 3600000, allDay: true, notes: 'Från Brace Yourself' });
+    const ms = at(s.finishDate, '09:00').getTime();
+    ev.push({ id: 'klar', title: t('Sista skenan klar'), start: ms, end: ms + 3600000, allDay: true, notes: t('Från Brace Yourself') });
   }
   for (const a of state.appointments) {
     if (a.date < today) continue;
     const allDay = !a.time;
-    const t = at(a.date, a.time || '09:00').getTime();
-    ev.push({ id: `besok-${a.id}`, title: a.title || 'Besök', start: t, end: t + 3600000, allDay, notes: a.note || '' });
+    const ms = at(a.date, a.time || '09:00').getTime();
+    ev.push({ id: `besok-${a.id}`, title: a.title || t('Tandläkarbesök'), start: ms, end: ms + 3600000, allDay, notes: a.note || '' });
   }
   return ev;
 }

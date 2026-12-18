@@ -54,19 +54,19 @@ private func daysUntil(_ s: String?, from now: Date) -> Int? {
 
 /// Stor rad och liten rad om nästa byte.
 private func changeText(_ p: BracePayload, _ now: Date) -> (String, String) {
-    if let t = p.retainer { return ("Retainer", "i natt kl \(t)") }
-    guard let n = daysUntil(p.next, from: now) else { return ("Sista", "skenan") }
-    if n <= 0 { return ("Byt idag", "till skena \(p.idx + 1)") }
-    if n == 1 { return ("Imorgon", "byt till skena \(p.idx + 1)") }
-    return ("\(n) dagar", "till skena \(p.idx + 1)")
+    if let t = p.retainer { return ("Retainer", L("i natt kl \(t)", "tonight at \(t)")) }
+    guard let n = daysUntil(p.next, from: now) else { return (L("Sista", "Last"), L("skenan", "aligner")) }
+    if n <= 0 { return (L("Byt idag", "Switch today"), L("till skena \(p.idx + 1)", "to aligner \(p.idx + 1)")) }
+    if n == 1 { return (L("Imorgon", "Tomorrow"), L("byt till skena \(p.idx + 1)", "switch to aligner \(p.idx + 1)")) }
+    return (L("\(n) dagar", "\(n) days"), L("till skena \(p.idx + 1)", "to aligner \(p.idx + 1)"))
 }
 
 private func shortChange(_ p: BracePayload, _ now: Date) -> String {
-    if p.retainer != nil { return "Retainer i natt" }
-    guard let n = daysUntil(p.next, from: now) else { return "Sista skenan" }
-    if n <= 0 { return "Byt idag" }
-    if n == 1 { return "Byt imorgon" }
-    return "Byt om \(n) d"
+    if p.retainer != nil { return L("Retainer i natt", "Retainer tonight") }
+    guard let n = daysUntil(p.next, from: now) else { return L("Sista skenan", "Last aligner") }
+    if n <= 0 { return L("Byt idag", "Switch today") }
+    if n == 1 { return L("Byt imorgon", "Switch tomorrow") }
+    return L("Byt om \(n) d", "Switch in \(n) d")
 }
 
 private func date(_ ms: Double) -> Date { Date(timeIntervalSince1970: ms / 1000) }
@@ -85,7 +85,7 @@ struct WearLine: View {
         if let out = p.out {
             HStack(spacing: 4) {
                 Image(systemName: "timer")
-                Text("Ute ")
+                Text(L("Ute ", "Out "))
                 Text(date(out), style: .timer).monospacedDigit()
             }
             .font(.caption.weight(.semibold))
@@ -93,7 +93,7 @@ struct WearLine: View {
         } else if let i = p.inSince {
             HStack(spacing: 4) {
                 Circle().fill(green).frame(width: 6, height: 6)
-                Text("I sedan \(clock.string(from: date(i)))")
+                Text(L("I sedan \(clock.string(from: date(i)))", "In since \(clock.string(from: date(i)))"))
             }
             .font(.caption)
             .foregroundStyle(muted)
@@ -107,7 +107,7 @@ struct ChangeBlock: View {
     var body: some View {
         let (big, small) = changeText(p, now)
         VStack(alignment: .leading, spacing: 2) {
-            Text(p.retainer != nil ? "Retainerfas" : "Skena \(p.idx) / \(p.total)")
+            Text(p.retainer != nil ? L("Retainerfas", "Retainer phase") : L("Skena \(p.idx) / \(p.total)", "Aligner \(p.idx) / \(p.total)"))
                 .font(.caption2.weight(.medium)).foregroundStyle(muted)
             Spacer(minLength: 2)
             Text(big).font(.system(size: 26, weight: .semibold)).foregroundStyle(.white)
@@ -153,7 +153,7 @@ struct BraceWidgetView: View {
                     } else if let n = daysUntil(p.next, from: entry.date), p.retainer == nil {
                         VStack(spacing: -2) {
                             Text("\(max(0, n))").font(.system(size: 22, weight: .semibold))
-                            Text(n == 1 ? "dag" : "dagar").font(.system(size: 9))
+                            Text(n == 1 ? L("dag", "day") : L("dagar", "days")).font(.system(size: 9))
                         }
                     } else {
                         Image(systemName: "mouth")
@@ -162,23 +162,23 @@ struct BraceWidgetView: View {
                 .widgetAccentable()
             case .accessoryRectangular:
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(p.retainer != nil ? "Retainerfas" : "Skena \(p.idx) av \(p.total)").font(.headline).widgetAccentable()
+                    Text(p.retainer != nil ? L("Retainerfas", "Retainer phase") : L("Skena \(p.idx) av \(p.total)", "Aligner \(p.idx) of \(p.total)")).font(.headline).widgetAccentable()
                     Text(shortChange(p, entry.date)).font(.caption)
                     if let out = p.out {
-                        (Text("Ute ") + Text(date(out), style: .timer)).font(.caption).monospacedDigit()
+                        (Text(L("Ute ", "Out ")) + Text(date(out), style: .timer)).font(.caption).monospacedDigit()
                     }
                 }
             case .accessoryInline:
                 if let out = p.out {
-                    Text("Skenan ute \(date(out), style: .timer)")
+                    Text(L("Skenan ute", "Aligner out") + " ") + Text(date(out), style: .timer)
                 } else {
-                    Text(p.retainer != nil ? "Retainer i natt" : "Skena \(p.idx) · \(shortChange(p, entry.date))")
+                    Text(p.retainer != nil ? L("Retainer i natt", "Retainer tonight") : L("Skena", "Aligner") + " \(p.idx) · \(shortChange(p, entry.date))")
                 }
             case .systemMedium:
                 HStack(spacing: 14) {
                     ChangeBlock(p: p, now: entry.date)
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(p.out != nil ? "Skenan är ute" : "Skenan sitter i")
+                        Text(p.out != nil ? L("Skenan är ute", "The aligner is out") : L("Skenan sitter i", "The aligner is in"))
                             .font(.caption.weight(.medium)).foregroundStyle(.white)
                         WearLine(p: p)
                         Spacer(minLength: 0)
@@ -196,7 +196,7 @@ struct BraceWidgetView: View {
         } else {
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: "mouth").foregroundStyle(green)
-                Text("Öppna Brace Yourself och lägg in ditt schema.").font(.caption).foregroundStyle(.white)
+                Text(L("Öppna Brace Yourself och lägg in ditt schema.", "Open Brace Yourself and enter your schedule.")).font(.caption).foregroundStyle(.white)
             }
         }
     }
@@ -222,8 +222,8 @@ struct WearLockView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Skenan är ute").font(.headline).foregroundStyle(.white)
-                    Text("Sätt i den senast \(clock.string(from: context.state.limit))").font(.caption).foregroundStyle(muted)
+                    Text(L("Skenan är ute", "The aligner is out")).font(.headline).foregroundStyle(.white)
+                    Text(L("Sätt i den senast \(clock.string(from: context.state.limit))", "Put it in by \(clock.string(from: context.state.limit))")).font(.caption).foregroundStyle(muted)
                 }
                 Spacer()
                 Text(context.state.since, style: .timer)
