@@ -9,6 +9,8 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 
 - **Schema:** antal skenor, intervall och startdatum ger alla bytesdatum. Behåller man en skena längre,
   eller är bytet försenat, flyttas alla senare datum automatiskt.
+- **Kalender** överst i Schema: varje dag grön när bärtidsmålet nåddes, gul när den inte gjorde det,
+  med bytesdagar, tandläkarbesök och antal dagar i rad. Tryck på en dag för bärtid, tider ute och händelser.
 - **Påminnelser** (i telefonen): dagen innan och samma dag som bytet, borsta tänderna och rengör skenan
   morgon och kväll (tiderna ändras direkt från Idag), var 30:e minut medan skenan är ute (valbart
   intervall), tuggkuddar de första dagarna, dagen innan och två timmar innan tandläkarbesök, och
@@ -40,6 +42,7 @@ så den fungerar utan internet.
 | --- | --- |
 | `www/js/schedule.js` | Räknar ut alla skenors datum, med förskjutning |
 | `www/js/wear.js` | Bärtid per dag utifrån när skenan varit ute |
+| `www/js/calendar.js` | Kalendern i Schema: hur varje dag gick, dagar i rad, byten och besök per dag |
 | `www/js/notify.js` | Vilka påminnelser som ska finnas, och schemaläggning i telefonen |
 | `www/js/photos.js` | Foton i IndexedDB |
 | `www/js/capture.js` | Kameran med spökbild |

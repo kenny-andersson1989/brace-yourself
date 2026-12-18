@@ -405,3 +405,29 @@ svg text { font-family: var(--font); }
 .themes button[aria-pressed="true"] { border-color: var(--green); color: var(--text); box-shadow: 0 0 0 1px var(--green) inset; }
 .swatch { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; border: 1px solid var(--edge-2); }
 .swatch i { width: 16px; height: 16px; border-radius: 50%; display: block; }
+
+/* Månadskalendern i Schema */
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-head span { text-align: center; font-size: 11px; color: var(--muted); }
+.cal-day { aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--edge-2); background: none; color: var(--soft); font-size: 13px;
+  position: relative; display: flex; align-items: center; justify-content: center; padding: 0; font-variant-numeric: tabular-nums; }
+.cal-day.met { background: var(--green); border-color: var(--green); color: var(--green-ink); font-weight: 600; }
+.cal-day.missed { background: var(--warn-bg); border-color: var(--warn-edge); color: var(--warn); font-weight: 500; }
+.cal-day.today { border: 2px solid var(--accent); color: var(--text); font-weight: 600; }
+.cal-day.is-today.met { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--green); }
+.cal-day.future, .cal-day.none { color: var(--muted); border-color: var(--edge); }
+.cal-day .mk { position: absolute; }
+.cal-day .mk.change { bottom: 4px; left: 50%; margin-left: -6px; }
+.cal-day .mk.appt { top: 1px; right: 1px; }
+.mk { display: inline-block; }
+.mk.change { width: 12px; height: 3px; border-radius: 2px; background: var(--accent); }
+.cal-day.met .mk.change { background: var(--green-ink); }
+.mk.appt { width: 8px; height: 8px; border-radius: 50%; background: var(--text); box-shadow: 0 0 0 2px var(--card); }
+.cal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.cal-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.cal-legend .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.cal-legend .dot.met { background: var(--green); }
+.cal-legend .dot.missed { background: var(--warn-bg); border: 1px solid var(--warn); }
+.cal-legend .mk.appt { box-shadow: none; }
+details.aligners summary::-webkit-details-marker { display: none; }
+details.aligners[open] summary svg { transform: rotate(90deg); }

@@ -102,12 +102,12 @@ export function onNoteInput(el) {
   set((st) => ({ ...st, notes: { ...st.notes, [idx]: { ...(st.notes[idx] || {}), text: el.value } } }), { silent: true });
 }
 
-function outSheet(o, i) {
+function outSheet(o, i, day) {
   const today = todayStr();
   openSheet(`
     <h2 class="h2">${o ? t('Ändra tid ute') : t('Lägg till glömd tid ute')}</h2>
     <p class="soft">${t('Glömde du trycka när du tog ut skenan? Lägg till tiden här så blir bärtiden rätt.')}</p>
-    <div class="field"><label for="o-day">${t('Dag')}</label><input class="input" type="date" id="o-day" max="${today}" value="${o ? todayStr(new Date(o.s)) : today}"></div>
+    <div class="field"><label for="o-day">${t('Dag')}</label><input class="input" type="date" id="o-day" max="${today}" value="${o ? todayStr(new Date(o.s)) : day || today}"></div>
     <div class="grid2">
       <div class="field"><label for="o-from">${t('Från')}</label><input class="input" type="time" id="o-from" value="${o ? fmtTime(o.s) : '12:00'}"></div>
       <div class="field"><label for="o-to">${t('Till')}</label><input class="input" type="time" id="o-to" value="${o?.e ? fmtTime(o.e) : '12:30'}"></div>
@@ -119,7 +119,7 @@ function outSheet(o, i) {
 register({
   'note-sore': ({ v }) => updateNote({ sore: Number(v) }),
   'note-fit': ({ v }) => updateNote({ fit: v }),
-  'out-add': () => outSheet(null),
+  'out-add': ({ day }) => outSheet(null, undefined, day),
   'out-edit': ({ i }) => outSheet(ctx.state.out[Number(i)], Number(i)),
   'out-save': ({ i }) => {
     const day = document.getElementById('o-day').value;

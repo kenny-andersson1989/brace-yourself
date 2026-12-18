@@ -1,8 +1,11 @@
-// Schema: nuvarande skena med åtgärder, besök, alla skenor med datum och behandlingens omgångar.
+// Schema: månadskalender med bärtid, byten och besök, nuvarande skena med åtgärder, besök,
+// alla skenor med datum och behandlingens omgångar.
 
 import { ctx, set, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
-import { todayStr, fmtShort, fmtDay, fmtFull, relDays, diffDays } from '../dates.js';
+import { todayStr, fmtShort, fmtDay, fmtFull, fmtLong, relDays, diffDays, fmtDuration, fmtTime, parseDate, addDays, monthName, weekdayNames } from '../dates.js';
+import { dayStatus, dayEvents, streak, monthGrid, monthSummary, monthOf } from '../calendar.js';
+import { getLang } from '../i18n.js';
 import { changeTo } from '../schedule.js';
 import { addPhase, uid } from '../store.js';
 import { haptic } from '../native.js';
@@ -48,10 +51,14 @@ export function render() {
   const rows = (done.length
     ? `<details><summary class="small muted" style="cursor:pointer;padding:10px 0">${t`Visa ${tn(done.length, 'klar skena', 'klara skenor')}`}</summary>${done.map(row).join('')}</details>`
     : '') + rest.map(row).join('');
+  const streakN = streak(st);
 
   const left = s.total - s.curIdx - 1;
   return `
-    <header class="between"><h1 class="h2">${t('Schema')}</h1></header>
+    <header class="between"><h1 class="h2">${t('Schema')}</h1>
+      ${streakN ? `<span class="chip">${icon('check', 14, 2.4)} ${t`${tn(streakN, 'dag', 'dagar')} i rad`}</span>` : ''}</header>
+
+    ${calendarCard(st, s)}
 
     <section class="card">
       <div class="between" style="align-items:flex-start">
@@ -75,8 +82,8 @@ export function render() {
     </section>
 
     <section class="card" style="gap:0">
-      <span class="title" style="padding-bottom:4px">${t('Alla skenor')}</span>
-      ${rows}
+      <details class="aligners" ${showAll ? 'open' : ''}><summary class="between" style="cursor:pointer;list-style:none"><span class="title">${t('Alla skenor')}</span><span class="small muted">${t`${s.total} st`} ${icon('chevron', 16)}</span></summary>
+      <div style="padding-top:4px">${rows}</div></details>
     </section>
 
     <section class="card">
@@ -89,6 +96,103 @@ export function render() {
       <button class="btn ghost block" data-act="phase-new">${icon('plus', 18)} ${t('Lägg till extra omgång')}</button>
       ${!st.retainer ? `<button class="btn ghost block" data-act="start-retainer">${icon('moon', 18)} ${t('Starta retainerfasen')}</button>` : ''}
     </section>`;
+}
+
+// Månadsvyn. view är den månad som visas; den börjar på innevarande månad.
+let view = null;
+let showAll = false;
+
+export function mounted() {
+  document.querySelector('details.aligners')?.addEventListener('toggle', (e) => { showAll = e.target.open; });
+}
+
+function calendarCard(st, s) {
+  const today = todayStr();
+  if (!view) view = monthOf(today);
+  const { y, m } = view;
+  const weekStart = getLang() === 'en' ? 0 : 1;
+  const names = weekdayNames();
+  const heads = [...names.slice(weekStart), ...names.slice(0, weekStart)];
+  const range = calRange(st, s);
+  const key = (yy, mm) => yy * 12 + mm;
+  const canPrev = key(y, m) > key(range.from.y, range.from.m);
+  const canNext = key(y, m) < key(range.to.y, range.to.m);
+  const cells = monthGrid(y, m, weekStart).map((d) => {
+    if (!d) return '<span></span>';
+    const ds = dayStatus(st, d);
+    const ev = dayEvents(st, s, d);
+    const cls = ['cal-day', ds.status, d === today ? 'is-today' : ''].join(' ');
+    const marks = (ev.change != null || ev.finish ? '<i class="mk change"></i>' : '') + (ev.appts.length ? '<i class="mk appt"></i>' : '');
+    const label = [fmtLong(d), statusLabel(ds.status), ev.change != null ? t`Byte till skena ${ev.change + 1}` : '', ev.appts.length ? t('Tandläkarbesök') : ''].filter(Boolean).join(', ');
+    return `<button class="${cls}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}"><span>${parseDate(d).getDate()}</span>${marks}</button>`;
+  }).join('');
+  const sum = monthSummary(st, y, m);
+  return `<section class="card">
+    <div class="between">
+      <button class="iconbtn" data-act="cal-move" data-d="-1" aria-label="${t('Föregående månad')}" ${canPrev ? '' : 'disabled'}><span style="display:inline-flex;transform:rotate(180deg)">${icon('chevron', 20)}</span></button>
+      <span class="title">${esc(monthName(m))} ${y}</span>
+      <button class="iconbtn" data-act="cal-move" data-d="1" aria-label="${t('Nästa månad')}" ${canNext ? '' : 'disabled'}>${icon('chevron', 20)}</button>
+    </div>
+    <div class="cal cal-head" aria-hidden="true">${heads.map((h) => `<span>${esc(h.slice(0, getLang() === 'en' ? 1 : 2))}</span>`).join('')}</div>
+    <div class="cal">${cells}</div>
+    <div class="cal-legend small muted">
+      <span><i class="dot met"></i>${t('Målet nått')}</span><span><i class="dot missed"></i>${t('Under målet')}</span>
+      <span><i class="mk change"></i>${t('Byte')}</span><span><i class="mk appt"></i>${t('Tandläkarbesök')}</span>
+    </div>
+    ${sum.counted ? `<p class="small soft">${t`${sum.met} av ${sum.counted} dagar nådde målet den här månaden.`}</p>` : ''}
+    ${(view.y !== monthOf(today).y || view.m !== monthOf(today).m) ? `<button class="btn ghost small" data-act="cal-today">${t('Till idag')}</button>` : ''}
+  </section>`;
+}
+
+const statusLabel = (s) => ({ met: t('Målet nått'), missed: t('Under målet'), today: t('Pågår') }[s] || '');
+
+// Från första skenans månad till månaden då sista skenan är klar.
+function calRange(st, s) {
+  const first = s.list.find((it) => it.start)?.start || todayStr();
+  const start = st.wearSince ? todayStr(new Date(Math.min(st.wearSince, parseDate(first).getTime()))) : first;
+  const end = s.finishDate > todayStr() ? s.finishDate : todayStr();
+  return { from: monthOf(start), to: monthOf(end) };
+}
+
+function daySheet(d) {
+  const st = ctx.state;
+  const s = ctx.sched;
+  const today = todayStr();
+  const ds = dayStatus(st, d);
+  const ev = dayEvents(st, s, d);
+  const it = ev.aligner;
+  const goal = st.settings.wearGoal * 3600000;
+  const dayStart = parseDate(d).getTime();
+  const dayEnd = parseDate(addDays(d, 1)).getTime();
+  const outs = st.out.map((o, i) => ({ ...o, i })).filter((o) => o.s < dayEnd && (o.e ?? Date.now()) > dayStart);
+
+  let wearHtml = '';
+  if (ds.retainer) {
+    wearHtml = `<div class="card tight"><span class="title" style="font-size:14px">${ds.status === 'met' ? t('Retainern var i under natten') : t('Ingen retainer markerad')}</span></div>`;
+  } else if (ds.worn != null) {
+    const pct = Math.min(1, ds.worn / goal);
+    wearHtml = `<div class="card tight">
+      <div class="between"><span class="label">${t('Bärtid')}</span><span class="small muted">${t`Mål ${st.settings.wearGoal} t`}</span></div>
+      <div class="big num">${fmtDuration(ds.worn)}</div>
+      <div class="bar"><div style="width:${(pct * 100).toFixed(1)}%;${ds.status === 'missed' ? 'background:var(--warn)' : ''}"></div></div>
+      ${outs.length ? `<div class="list">${outs.map((o) => `<button class="item" data-act="out-edit" data-i="${o.i}"><span style="flex:1" class="small">${t('Ute')} ${fmtTime(o.s)}–${o.e ? fmtTime(o.e) : t('nu')}</span><span class="small muted">${fmtDuration((o.e ?? Date.now()) - o.s, { short: true })}</span>${icon('chevron', 16)}</button>`).join('')}</div>` : `<span class="small muted">${t('Skenan var inte ute den här dagen.')}</span>`}
+      <button class="btn ghost small" data-act="out-add" data-day="${d}">${icon('plus', 16)} ${t('Lägg till glömd tid ute')}</button>
+    </div>`;
+  }
+
+  const events = [];
+  if (ev.change != null) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('tooth', 18)}</span><span style="flex:1" class="title">${d <= today ? t`Bytte till skena ${ev.change + 1}` : t`Byte till skena ${ev.change + 1}`}</span></div>`);
+  if (ev.finish) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('check', 18)}</span><span style="flex:1" class="title">${t('Sista skenan klar')}</span></div>`);
+  events.push(...ev.appts.map(apptRow));
+  const chew = st.chewies?.[d];
+  if (chew) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('chew', 18)}</span><span style="flex:1">${t('Tuggkuddar')}</span><span class="small muted">${chew}</span></div>`);
+
+  openSheet(`
+    <h2 class="h2">${esc(fmtLong(d))}</h2>
+    ${it ? `<span class="small muted">${t`Skena ${it.idx + 1}`}${it.end ? ` · ${t`dag ${diffDays(it.start, d) + 1} av ${diffDays(it.start, it.end)}`}` : ''}</span>` : ''}
+    ${wearHtml}
+    ${events.length ? `<div class="list">${events.join('')}</div>` : ''}
+    <button class="btn ghost block" data-act="appt-new" data-date="${d}">${icon('plus', 18)} ${t('Lägg till tandläkarbesök')}</button>`, { label: fmtLong(d) });
 }
 
 const apptRow = (a) => `<button class="item" data-act="appt-edit" data-id="${a.id}">
@@ -143,7 +247,14 @@ register({
     if (!(await confirmSheet({ title: t('Ta bort omgången?'), ok: t('Ta bort'), danger: true }))) return;
     set((st) => ({ ...st, phases: st.phases.filter((_, j) => j !== Number(i)) }));
   },
-  'appt-new': () => apptSheet(),
+  'appt-new': ({ date }) => apptSheet(date ? { date } : {}),
+  'cal-day': ({ d }) => daySheet(d),
+  'cal-move': ({ d }) => {
+    const n = new Date(view.y, view.m + Number(d), 1);
+    view = { y: n.getFullYear(), m: n.getMonth() };
+    ctx.render();
+  },
+  'cal-today': () => { view = null; ctx.render(); },
   'appt-edit': ({ id }) => apptSheet(ctx.state.appointments.find((a) => a.id === id)),
   'appt-save': ({ id }) => {
     const v = (k) => document.getElementById(k).value.trim();

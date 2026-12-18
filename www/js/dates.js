@@ -57,6 +57,8 @@ export const fmtDay = (s) => { const d = parseDate(s); return `${N().days[d.getD
 export const fmtLong = (s) => { const d = parseDate(s); return `${N().daysLong[d.getDay()]} ${d.getDate()} ${N().monthsLong[d.getMonth()]}`; };
 export const fmtFull = (s) => { const d = parseDate(s); return `${d.getDate()} ${N().monthsLong[d.getMonth()]} ${d.getFullYear()}`; };
 export const weekday = (s) => N().days[parseDate(s).getDay()];
+export const monthName = (m) => { const n = N().monthsLong[m]; return n[0].toUpperCase() + n.slice(1); };
+export const weekdayNames = () => N().days.map((d) => d[0].toUpperCase() + d.slice(1));
 
 // "idag", "imorgon", "om 3 dagar", "igår", "för 2 dagar sedan"
 export function relDays(n) {
