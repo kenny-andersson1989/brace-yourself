@@ -41,28 +41,28 @@ export function render() {
     </section>
 
     <section class="card">
-      <div class="between"><span class="title">Bärtid</span><button class="btn teal small" data-act="out-add">${icon('plus', 16)} Glömd tid ute</button></div>
+      <div class="between"><span class="title">Ute idag</span><button class="btn teal small" data-act="out-add">${icon('plus', 16)} Glömd tid ute</button></div>
+      ${todays.length ? `<div class="list">${todays.map((o) => `<button class="item" data-act="out-edit" data-i="${o.i}">
+        <span class="badge">${icon('timer', 18)}</span>
+        <span style="flex:1" class="num">${fmtTime(o.s)} – ${o.e ? fmtTime(o.e) : 'nu'}</span>
+        <span class="small muted num">${fmtDuration((o.e ?? Date.now()) - o.s)}</span>${icon('chevron', 18)}</button>`).join('')}</div>` : '<p class="small muted">Skenan har inte varit ute idag.</p>'}
+    </section>
+
+    <section class="card">
+      <span class="title">Bärtid</span>
       <div class="grid2">
         <div><div class="label">Snitt 7 dagar</div><div class="h2 num">${avg7 != null ? fmtDuration(avg7, { short: true }) : '–'}</div></div>
         <div><div class="label">Snitt 30 dagar</div><div class="h2 num">${avg30 != null ? fmtDuration(avg30, { short: true }) : '–'}</div></div>
       </div>
       <div class="list">
-        ${days.filter((d) => d.worn != null).map((d) => {
+        ${days.filter((d) => d.worn != null && d.date !== todayStr()).map((d) => {
           const pct = Math.min(1, d.worn / (d.partial ? d.span : 24 * H));
           const ok = d.partial || d.worn >= goal;
           return `<div style="gap:10px"><span class="small" style="width:82px;flex-shrink:0">${d.date === todayStr() ? 'Idag' : esc(fmtDay(d.date))}</span>
             <div class="bar" style="flex:1"><div style="width:${(pct * 100).toFixed(1)}%;${ok ? '' : 'background:var(--warn)'}"></div></div>
-            <span class="num small" style="width:44px;text-align:right">${fmtDuration(d.worn, { short: true })}</span></div>`;
+            <span class="num small" style="width:88px;flex-shrink:0;text-align:right">${fmtDuration(d.worn, { short: true })}</span></div>`;
         }).join('') || '<p class="small muted">Ingen bärtid än.</p>'}
       </div>
-    </section>
-
-    <section class="card">
-      <span class="title">Ute idag</span>
-      ${todays.length ? `<div class="list">${todays.map((o) => `<button class="item" data-act="out-edit" data-i="${o.i}">
-        <span class="badge">${icon('timer', 18)}</span>
-        <span style="flex:1" class="num">${fmtTime(o.s)} – ${o.e ? fmtTime(o.e) : 'nu'}</span>
-        <span class="small muted num">${fmtDuration((o.e ?? Date.now()) - o.s)}</span>${icon('chevron', 18)}</button>`).join('')}</div>` : '<p class="small muted">Skenan har inte varit ute idag.</p>'}
     </section>
 
     ${earlier.length ? `<section class="card"><span class="title">Tidigare skenor</span><div class="list">

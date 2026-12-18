@@ -57,7 +57,8 @@ export function fmtDuration(ms, { short = false } = {}) {
   const totalMin = Math.max(0, Math.round(ms / 60000));
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
-  if (short) return `${h}:${pad(m)}`;
+  // Kort form: alltid timmar och minuter, så att en längd aldrig ser ut som ett klockslag.
+  if (short) return h ? `${h} t ${pad(m)} min` : `${m} min`;
   if (h === 0) return `${m} min`;
   return m ? `${h} t ${m} min` : `${h} t`;
 }

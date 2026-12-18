@@ -1,4 +1,4 @@
-// Mer: påminnelser, behandlingens inställningar, rapport, säkerhetskopia och om appen.
+// Mer: bärtidsmål, påminnelser med sina tider, rapport, säkerhetskopia och om appen.
 
 import { ctx, set, go, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
@@ -16,8 +16,12 @@ export function render() {
   const st = ctx.state;
   const s = st.settings;
   const r = s.remind;
-  const sw = (key, title, sub) => `<label class="switch"><span><span class="title" style="display:block;font-size:14px">${title}</span><span class="small muted">${sub}</span></span>
-    <input type="checkbox" data-remind="${key}" ${r[key] ? 'checked' : ''}></label>`;
+  // Varje påminnelse visas med sina egna tider, så att allt om den finns på ett ställe.
+  const sw = (key, title, sub, fields = '') => `<div class="rem">
+    <label class="switch"><span><span class="title" style="display:block;font-size:14px">${title}</span><span class="small muted">${sub}</span></span>
+    <input type="checkbox" data-remind="${key}" ${r[key] ? 'checked' : ''}></label>
+    ${fields && r[key] ? `<div class="grid2">${fields}</div>` : ''}</div>`;
+  const field = (id, label, attrs) => `<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" ${attrs}></div>`;
   const permNote = !isNative()
     ? '<p class="small" style="color:var(--warn)">Påminnelser skickas bara i iPhone-appen.</p>'
     : perm && perm !== 'granted'
@@ -27,36 +31,25 @@ export function render() {
     <header class="between"><h1 class="h2">Mer</h1></header>
 
     <section class="card">
+      <span class="title">Bärtid</span>
+      <div class="grid2">${field('s-goal', 'Mål per dag, timmar', `type="number" min="12" max="24" class="input num" data-setting="wearGoal" value="${s.wearGoal}"`)}</div>
+      <div>${sw('outTooLong', 'Påminn när skenan är ute för länge', `Efter ${s.outMinutes} minuter, och igen efter ${s.outMinutes * 2}`,
+        field('s-out', 'Minuter', `type="number" min="5" max="180" class="input num" data-setting="outMinutes" value="${s.outMinutes}"`))}</div>
+    </section>
+
+    <section class="card">
       <span class="title">Påminnelser</span>
       ${permNote}
       <div>
-        ${sw('change', 'Byte av skena', `Dagen innan kl 19 och samma dag kl ${esc(s.changeTime)}`)}
-        ${sw('clean', 'Rengöring', `Kl ${esc(s.cleanTimes.join(' och '))}`)}
-        ${sw('outTooLong', 'Skenan är ute för länge', `Efter ${s.outMinutes} minuter`)}
-        ${sw('chewies', 'Tuggkuddar', `De första ${s.chewieDays} dagarna med ny skena`)}
+        ${sw('change', 'Byte av skena', `Dagen innan kl 19 och på bytesdagen kl ${esc(s.changeTime)}`,
+          field('s-change', 'Tid för byte', `type="time" data-setting="changeTime" value="${esc(s.changeTime)}"`))}
+        ${sw('clean', 'Rengöring', `Kl ${esc(s.cleanTimes.join(' och '))}`,
+          field('s-c1', 'Morgon', `type="time" data-clean="0" value="${esc(s.cleanTimes[0])}"`) + field('s-c2', 'Kväll', `type="time" data-clean="1" value="${esc(s.cleanTimes[1])}"`))}
+        ${sw('chewies', 'Tuggkuddar', `De första ${s.chewieDays} dagarna med ny skena`,
+          field('s-chew', 'Antal dagar', `type="number" min="0" max="7" class="input num" data-setting="chewieDays" value="${s.chewieDays}"`))}
         ${sw('appointments', 'Besök', 'Dagen innan och två timmar innan')}
-        ${st.retainer ? sw('retainer', 'Retainer', `Varje kväll kl ${esc(st.retainer.time)}`) : ''}
-      </div>
-    </section>
-
-    <section class="card">
-      <span class="title">Tider och mål</span>
-      <div class="grid2">
-        <div class="field"><label for="s-change">Byte av skena</label><input class="input" type="time" id="s-change" data-setting="changeTime" value="${esc(s.changeTime)}"></div>
-        <div class="field"><label for="s-goal">Bärtid, timmar</label><input class="input num" type="number" min="12" max="24" id="s-goal" data-setting="wearGoal" value="${s.wearGoal}"></div>
-        <div class="field"><label for="s-c1">Rengöring morgon</label><input class="input" type="time" id="s-c1" data-clean="0" value="${esc(s.cleanTimes[0])}"></div>
-        <div class="field"><label for="s-c2">Rengöring kväll</label><input class="input" type="time" id="s-c2" data-clean="1" value="${esc(s.cleanTimes[1])}"></div>
-        <div class="field"><label for="s-out">Ute för länge, min</label><input class="input num" type="number" min="5" max="180" id="s-out" data-setting="outMinutes" value="${s.outMinutes}"></div>
-        <div class="field"><label for="s-chew">Dagar med tuggkuddar</label><input class="input num" type="number" min="0" max="7" id="s-chew" data-setting="chewieDays" value="${s.chewieDays}"></div>
-        ${st.retainer ? `<div class="field"><label for="s-ret">Retainer, tid</label><input class="input" type="time" id="s-ret" data-retainer value="${esc(st.retainer.time)}"></div>` : ''}
-      </div>
-    </section>
-
-    <section class="card">
-      <span class="title">Behandling</span>
-      <div class="list">
-        ${st.phases.map((p, i) => `<button class="item" data-act="phase-edit" data-i="${i}"><span class="badge">${icon('tooth', 18)}</span>
-          <span style="flex:1"><span class="title" style="display:block;font-size:14px">${esc(p.name)}</span><span class="small muted">${p.count} skenor, ${p.interval} dagar per skena</span></span>${icon('chevron', 18)}</button>`).join('')}
+        ${st.retainer ? sw('retainer', 'Retainer', `Varje kväll kl ${esc(st.retainer.time)}`,
+          field('s-ret', 'Tid', `type="time" data-retainer value="${esc(st.retainer.time)}"`)) : ''}
       </div>
     </section>
 
@@ -88,7 +81,7 @@ export async function mounted() {
 export function onSettingChange(el) {
   if (el.dataset.remind) {
     const k = el.dataset.remind;
-    set((st) => ({ ...st, settings: { ...st.settings, remind: { ...st.settings.remind, [k]: el.checked } } }), { silent: true });
+    set((st) => ({ ...st, settings: { ...st.settings, remind: { ...st.settings.remind, [k]: el.checked } } }));
     return;
   }
   if (el.dataset.setting) {
@@ -143,38 +136,6 @@ register({
       try { await plugin('App')?.openUrl?.({ url: 'app-settings:' }); } catch { /* finns inte alltid */ }
     }
     ctx.render();
-  },
-  'phase-edit': ({ i }) => {
-    const p = ctx.state.phases[Number(i)];
-    openSheet(`
-      <h2 class="h2">${esc(p.name)}</h2>
-      <div class="field"><label for="pe-name">Namn</label><input class="input" id="pe-name" value="${esc(p.name)}"></div>
-      <div class="grid2">
-        <div class="field"><label for="pe-count">Antal skenor</label><input class="input num" type="number" id="pe-count" min="1" value="${p.count}"></div>
-        <div class="field"><label for="pe-int">Dagar per skena</label><input class="input num" type="number" id="pe-int" min="1" value="${p.interval}"></div>
-      </div>
-      <p class="small muted">Ändrar du dagar per skena räknas alla kommande byten om. Skenor du redan använt påverkas inte.</p>
-      <button class="btn block" data-act="phase-update" data-i="${i}">Spara</button>
-      ${ctx.state.phases.length > 1 && Number(i) > 0 ? `<button class="btn danger block" data-act="phase-remove" data-i="${i}">Ta bort omgången</button>` : ''}`, { label: p.name });
-  },
-  'phase-update': ({ i }) => {
-    const name = document.getElementById('pe-name').value.trim();
-    const count = Number(document.getElementById('pe-count').value);
-    const interval = Number(document.getElementById('pe-int').value);
-    if (!(count >= 1 && interval >= 1)) { toast('Kontrollera siffrorna'); return; }
-    const before = ctx.state.phases.slice(0, Number(i)).reduce((n, p) => n + p.count, 0);
-    const curIdx = ctx.sched?.curIdx ?? 0;
-    if (before + count <= curIdx) { toast(`Du använder redan skena ${curIdx + 1}`); return; }
-    set((st) => ({ ...st, phases: st.phases.map((p, j) => (j === Number(i) ? { ...p, name: name || p.name, count, interval } : p)) }));
-    closeSheet();
-    toast('Sparat');
-  },
-  'phase-remove': async ({ i }) => {
-    closeSheet();
-    const before = ctx.state.phases.slice(0, Number(i)).reduce((n, p) => n + p.count, 0);
-    if ((ctx.sched?.curIdx ?? 0) >= before) { toast('Du använder redan en skena i den här omgången'); return; }
-    if (!(await confirmSheet({ title: 'Ta bort omgången?', ok: 'Ta bort', danger: true }))) return;
-    set((st) => ({ ...st, phases: st.phases.filter((_, j) => j !== Number(i)) }));
   },
   report: async () => {
     if (!window.jspdf) { toast('Rapporten laddas, försök igen om en stund'); return; }

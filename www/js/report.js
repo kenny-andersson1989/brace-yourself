@@ -71,7 +71,7 @@ export async function buildReport(state) {
         it.start ? fmtShort(it.start) : '–',
         it.status === 'current' ? 'pågår' : it.end ? fmtShort(it.end) : '–',
         it.start && it.end && it.status !== 'upcoming' ? String(diffDays(it.start, it.status === 'current' ? todayStr() : it.end)) : '',
-        wear != null ? fmtDuration(wear, { short: true }) : '',
+        wear != null ? (wear / 3600000).toFixed(1).replace('.', ',') + ' t' : '',
         note.sore ? `${note.sore}/5` : '',
         [note.fit && { bra: 'Sitter bra', tryck: 'Trycker', glapp: 'Glappar' }[note.fit], note.text].filter(Boolean).join('. '),
       ];

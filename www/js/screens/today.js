@@ -98,12 +98,14 @@ function wearCard(st) {
 }
 
 function weekCard(st) {
-  const days = wear.lastDays(st, 7);
-  const vals = days.map((d) => (d.worn == null ? null : d.worn / H));
+  // Bara hela dagar: dagen som pågår visas i kortet ovanför och skulle annars se ut som ett ras.
+  const days = wear.lastDays(st, 8).slice(0, 7);
+  const vals = days.map((d) => (d.worn == null || d.partial ? null : d.worn / H));
+  if (vals.filter((v) => v != null).length < 2) return '';
   const avg = wear.average(st, 7);
-  const labels = days.map((d, i) => (i === 6 ? 'Idag' : weekday(d.date)));
-  return `<section class="card" style="gap:10px">
-    <div class="between"><span class="title">Bärtid, veckan</span>
+  const labels = days.map((d, i) => (i === 6 ? 'Igår' : weekday(d.date)));
+  return `<button class="card" data-act="go" data-tab="logg" style="gap:10px">
+    <div class="between"><span class="title">Bärtid, senaste veckan</span>
       ${avg != null ? `<span class="chip">Snitt ${fmtDuration(avg, { short: true })}</span>` : `<span class="chip grey">Mål ${st.settings.wearGoal} t</span>`}</div>
     <div style="position:relative">
       <span class="small muted" style="position:absolute;left:4px;top:${goalTop(st.settings.wearGoal) - 22}px">mål ${st.settings.wearGoal} t</span>
@@ -111,7 +113,7 @@ function weekCard(st) {
       ${curveDot(vals)}
     </div>
     <div class="between small muted" style="padding:0 2px">${labels.map((l, i) => `<span style="${i === 6 ? 'color:#fff' : ''}">${l[0].toUpperCase() + l.slice(1)}</span>`).join('')}</div>
-  </section>`;
+  </button>`;
 }
 const goalTop = (g) => 100 - ((g - 16) / 8) * 86 - 4;
 

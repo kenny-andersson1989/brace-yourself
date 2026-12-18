@@ -1,4 +1,4 @@
-// Schema: alla skenor med datum, åtgärder för nuvarande skena, besök och extra omgångar.
+// Schema: nuvarande skena med åtgärder, besök, alla skenor med datum och behandlingens omgångar.
 
 import { ctx, set, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
@@ -26,6 +26,9 @@ export function render() {
     if (it.status === 'upcoming') when = `${fmtShort(it.start)} – ${fmtShort(it.end)}`;
     const extra = st.extra[it.idx] ? ` <span class="chip grey">${st.extra[it.idx] > 0 ? '+' : ''}${st.extra[it.idx]} d</span>` : '';
     const note = st.notes[it.idx];
+    // Besök som infaller medan skenan används visas på samma rad.
+    const visits = it.start ? appts.filter((a) => a.date >= it.start && (!it.end || a.date < it.end)) : [];
+    const visit = visits.map((a) => `<div class="small" style="color:var(--green)">${icon('calendar', 13)} ${esc(a.title || 'Besök')} ${esc(fmtShort(a.date))}</div>`).join('');
     const right = it.status === 'current'
       ? `<span class="chip">Dag ${Math.min(s.dayOf, s.curLength)} av ${s.curLength}</span>`
       : it.status === 'upcoming' && it.idx === s.curIdx + 1
@@ -33,7 +36,7 @@ export function render() {
         : note?.sore ? `<span class="small muted">Ömhet ${note.sore}/5</span>` : '';
     return `${head}<div class="aligner ${it.status}" ${it.status === 'current' ? 'id="current-aligner"' : ''}>
       <span class="n">${it.idx + 1}</span>
-      <div style="flex:1;min-width:0"><div class="title" style="font-size:14px">Skena ${it.idx + 1}${extra}</div><div class="small muted num">${when}</div></div>
+      <div style="flex:1;min-width:0"><div class="title" style="font-size:14px">Skena ${it.idx + 1}${extra}</div><div class="small muted num">${when}</div>${visit}</div>
       ${right}</div>`;
   };
   // Klara skenor fälls ihop, så att nuvarande och kommande syns direkt.
@@ -43,21 +46,17 @@ export function render() {
     ? `<details><summary class="small muted" style="cursor:pointer;padding:10px 0">Visa ${done.length} klara ${done.length === 1 ? 'skena' : 'skenor'}</summary>${done.map(row).join('')}</details>`
     : '') + rest.map(row).join('');
 
+  const left = s.total - s.curIdx - 1;
   return `
-    <header class="between"><h1 class="h2">Schema</h1>
-      <button class="iconbtn" data-act="appt-new" aria-label="Lägg till besök">${icon('plus')}</button></header>
+    <header class="between"><h1 class="h2">Schema</h1></header>
 
     <section class="card">
-      <div class="between"><div><div class="label">Klart</div><div class="big num">${Math.round(s.progress * 100)} %</div></div>
-        <div style="text-align:right"><div class="label">Sista skenan klar</div><div class="title">${esc(fmtFull(s.finishDate))}</div></div></div>
+      <div class="between" style="align-items:flex-start">
+        <div><div class="label">Nu</div><div class="big num">Skena ${s.curIdx + 1}<span class="muted" style="font-weight:300"> / ${s.total}</span></div></div>
+        <div style="text-align:right"><div class="label">${s.next ? 'Nästa byte' : 'Sista skenan klar'}</div>
+          <div class="title">${esc(s.next ? fmtDay(s.current.end) : fmtDay(s.current.plannedEnd))}</div></div></div>
       <div class="bar"><div style="width:${(s.progress * 100).toFixed(1)}%"></div></div>
-      <div class="small muted">${s.total - s.curIdx - 1} skenor kvar efter den här, ${Math.max(0, diffDays(today, s.finishDate))} dagar.</div>
-    </section>
-
-    <section class="card">
-      <div class="row"><span class="badge">${icon('tooth', 18)}</span>
-        <div style="flex:1"><div class="title">Skena ${s.curIdx + 1}</div>
-        <div class="small muted">${s.next ? `Byte ${esc(fmtDay(s.current.end))}` : `Klar ${esc(fmtDay(s.current.plannedEnd))}`}</div></div></div>
+      <div class="small muted">${Math.round(s.progress * 100)} % klart. ${left ? `${left} ${left === 1 ? 'skena' : 'skenor'} kvar efter den här, klar ${esc(fmtFull(s.finishDate))}.` : 'Det här är sista skenan.'}</div>
       <div class="grid2">
         ${s.next ? '<button class="btn small" data-act="change-now">Byt nu</button>' : ''}
         <button class="btn ghost small" data-act="keep">Behåll längre</button>
@@ -78,7 +77,11 @@ export function render() {
     </section>
 
     <section class="card">
-      <span class="title">Fler skenor eller nästa fas</span>
+      <span class="title">Behandling</span>
+      <div class="list">
+        ${st.phases.map((p, i) => `<button class="item" data-act="phase-edit" data-i="${i}"><span class="badge">${icon('tooth', 18)}</span>
+          <span style="flex:1"><span class="title" style="display:block;font-size:14px">${esc(p.name)}</span><span class="small muted">${p.count} skenor, ${p.interval} dagar per skena</span></span>${icon('chevron', 18)}</button>`).join('')}
+      </div>
       <p class="small muted">Har tandläkaren gett dig en extra omgång skenor (refinement), lägg till den här så fortsätter schemat. När du är klar med skenorna kan du starta retainerfasen.</p>
       <button class="btn ghost block" data-act="phase-new">${icon('plus', 18)} Lägg till extra omgång</button>
       ${!st.retainer ? '<button class="btn ghost block" data-act="start-retainer">' + icon('moon', 18) + ' Starta retainerfasen</button>' : ''}
@@ -105,6 +108,38 @@ function apptSheet(a = {}) {
 }
 
 register({
+  'phase-edit': ({ i }) => {
+    const p = ctx.state.phases[Number(i)];
+    openSheet(`
+      <h2 class="h2">${esc(p.name)}</h2>
+      <div class="field"><label for="pe-name">Namn</label><input class="input" id="pe-name" value="${esc(p.name)}"></div>
+      <div class="grid2">
+        <div class="field"><label for="pe-count">Antal skenor</label><input class="input num" type="number" id="pe-count" min="1" value="${p.count}"></div>
+        <div class="field"><label for="pe-int">Dagar per skena</label><input class="input num" type="number" id="pe-int" min="1" value="${p.interval}"></div>
+      </div>
+      <p class="small muted">Ändrar du dagar per skena räknas alla kommande byten om. Skenor du redan använt påverkas inte.</p>
+      <button class="btn block" data-act="phase-update" data-i="${i}">Spara</button>
+      ${ctx.state.phases.length > 1 && Number(i) > 0 ? `<button class="btn danger block" data-act="phase-remove" data-i="${i}">Ta bort omgången</button>` : ''}`, { label: p.name });
+  },
+  'phase-update': ({ i }) => {
+    const name = document.getElementById('pe-name').value.trim();
+    const count = Number(document.getElementById('pe-count').value);
+    const interval = Number(document.getElementById('pe-int').value);
+    if (!(count >= 1 && interval >= 1)) { toast('Kontrollera siffrorna'); return; }
+    const before = ctx.state.phases.slice(0, Number(i)).reduce((n, p) => n + p.count, 0);
+    const curIdx = ctx.sched?.curIdx ?? 0;
+    if (before + count <= curIdx) { toast(`Du använder redan skena ${curIdx + 1}`); return; }
+    set((st) => ({ ...st, phases: st.phases.map((p, j) => (j === Number(i) ? { ...p, name: name || p.name, count, interval } : p)) }));
+    closeSheet();
+    toast('Sparat');
+  },
+  'phase-remove': async ({ i }) => {
+    closeSheet();
+    const before = ctx.state.phases.slice(0, Number(i)).reduce((n, p) => n + p.count, 0);
+    if ((ctx.sched?.curIdx ?? 0) >= before) { toast('Du använder redan en skena i den här omgången'); return; }
+    if (!(await confirmSheet({ title: 'Ta bort omgången?', ok: 'Ta bort', danger: true }))) return;
+    set((st) => ({ ...st, phases: st.phases.filter((_, j) => j !== Number(i)) }));
+  },
   'appt-new': () => apptSheet(),
   'appt-edit': ({ id }) => apptSheet(ctx.state.appointments.find((a) => a.id === id)),
   'appt-save': ({ id }) => {
