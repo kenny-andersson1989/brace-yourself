@@ -27,7 +27,9 @@ export function schedule(state, today = todayStr()) {
   for (const c of changes) started[c.idx] = c.date;
 
   const extra = state.extra || {};
-  const lengthOf = (i) => list[i].interval + (extra[i] || 0);
+  // Pausad behandling: nuvarande skena förlängs med de dagar pausen har pågått.
+  const pausedDays = state.pause ? Math.max(0, diffDays(state.pause.since, today)) : 0;
+  const lengthOf = (i) => list[i].interval + (extra[i] || 0) + (i === curIdx ? pausedDays : 0);
 
   // Tidigare skenor: start enligt historiken, slut när nästa byte gjordes.
   for (let i = 0; i < curIdx; i++) {
@@ -71,7 +73,8 @@ export function schedule(state, today = todayStr()) {
     curLength,
     daysToChange: isLast ? diffDays(today, curItem.plannedEnd) : diffDays(today, curItem.end),
     overdueDays,
-    changeDue: !isLast && diffDays(curItem.end, today) >= 0,
+    changeDue: !state.pause && !isLast && diffDays(curItem.end, today) >= 0,
+    paused: state.pause ? { since: state.pause.since, days: pausedDays } : null,
     finishDate: list[list.length - 1].end,
     finished,
     progress,
@@ -94,6 +97,20 @@ export function keepLonger(state, idx, days) {
   // En skena varar alltid minst en dag.
   extra[idx] = Math.max(1 - interval, (extra[idx] || 0) + days);
   return { ...state, extra };
+}
+
+// Pausa behandlingen (sjukdom, väntar på ny skena). Schemat står still tills pausen avslutas.
+export function pause(state, date = todayStr()) {
+  return state.pause ? state : { ...state, pause: { since: date } };
+}
+
+// Avsluta pausen: dagarna läggs på nuvarande skena, så att alla senare byten flyttas lika mycket.
+export function resume(state, today = todayStr()) {
+  if (!state.pause) return state;
+  const days = Math.max(0, diffDays(state.pause.since, today));
+  const sched = schedule({ ...state, pause: null }, today);
+  const next = { ...state, pause: null };
+  return sched && days ? keepLonger(next, sched.curIdx, days) : next;
 }
 
 // Behåll till ett visst datum: sätter de extra dagarna så att bytet hamnar på datumet.

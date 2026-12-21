@@ -3,14 +3,14 @@
 import { ctx, set, go, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
 import { permission, requestPermission, reschedule } from '../notify.js';
-import { isNative, shareFile, blobToBase64, plugin } from '../native.js';
+import { isNative, shareFile, blobToBase64, plugin, haptic } from '../native.js';
 import { buildReport } from '../report.js';
 import * as photos from '../photos.js';
 import * as store from '../store.js';
 import { todayStr } from '../dates.js';
 import { resetForm } from './setup.js';
 import { syncCalendar, removeCalendar } from '../device.js';
-import { t } from '../i18n.js';
+import { t, tn } from '../i18n.js';
 import { THEMES, applyLook, preview } from '../appearance.js';
 
 let perm = null;
@@ -38,15 +38,20 @@ export function render() {
     : perm && perm !== 'granted'
       ? `<div class="card tight warn"><p class="small">${t('Påminnelser är avstängda för appen.')}</p><button class="btn small" data-act="perm">${t('Slå på påminnelser')}</button></div>` : '';
   const om = s.outMinutes;
+  // Siffror ändras med minus och plus, som i iPhonens inställningar.
+  const num = (k, label, unit, min, max, step = 1) => `<div class="numrow"><span>${label}</span>
+    <div class="mini-stepper"><button data-act="setting-step" data-k="${k}" data-d="${-step}" data-min="${min}" data-max="${max}" aria-label="${t('Minska')}" ${s[k] <= min ? 'disabled' : ''}>−</button>
+    <span class="num">${s[k]}${unit ? ' ' + unit : ''}</span>
+    <button data-act="setting-step" data-k="${k}" data-d="${step}" data-min="${min}" data-max="${max}" aria-label="${t('Öka')}" ${s[k] >= max ? 'disabled' : ''}>+</button></div></div>`;
 
   return `
     <header class="top-bar"><h1 class="h2">${t('Mer')}</h1></header>
 
     <section class="card">
       <span class="title">${t('Bärtid')}</span>
-      <div class="grid2">${field('s-goal', t('Mål per dag, timmar'), `type="number" min="12" max="24" class="input num" data-setting="wearGoal" value="${s.wearGoal}"`)}</div>
+      ${num('wearGoal', t('Mål per dag'), t('t'), 12, 24)}
       <div>${sw('outTooLong', t('Påminn när skenan är ute'), t`Var ${om}:e minut tills du har satt i den igen`,
-        field('s-out', t('Minuter mellan påminnelserna'), `type="number" min="5" max="180" class="input num" data-setting="outMinutes" value="${om}"`))}</div>
+        num('outMinutes', t('Minuter mellan påminnelserna'), 'min', 10, 120, 5) + num('eatMinutes', t('När du äter, vänta'), 'min', 15, 120, 5))}</div>
     </section>
 
     <section class="card">
@@ -58,8 +63,9 @@ export function render() {
         ${sw('clean', t('Borsta tänderna och rengör skenan'), t`Morgon kl ${esc(s.cleanTimes[0])} och kväll kl ${esc(s.cleanTimes[1])}`,
           field('s-c1', t('Morgon'), `type="time" data-clean="0" value="${esc(s.cleanTimes[0])}"`) + field('s-c2', t('Kväll'), `type="time" data-clean="1" value="${esc(s.cleanTimes[1])}"`))}
         ${sw('chewies', t('Tuggkuddar'), t`De första ${s.chewieDays} dagarna med ny skena`,
-          field('s-chew', t('Antal dagar'), `type="number" min="0" max="7" class="input num" data-setting="chewieDays" value="${s.chewieDays}"`))}
+          num('chewieDays', t('Antal dagar'), '', 1, 7))}
         ${sw('appointments', t('Tandläkarbesök'), t('Dagen innan och två timmar innan besöket hos tandläkaren'))}
+        ${sw('reorder', t('Beställ nya skenor'), t`När ${tn(s.reorderAt, 'skena', 'skenor')} är kvar`, num('reorderAt', t('Skenor kvar'), '', 1, 10))}
         ${st.retainer ? sw('retainer', t('Retainer'), t`Varje kväll kl ${esc(st.retainer.time)}`,
           field('s-ret', t('Tid'), `type="time" data-retainer value="${esc(st.retainer.time)}"`)) : ''}
       </div>
@@ -177,6 +183,10 @@ export async function onRestore(el) {
 }
 
 register({
+  'setting-step': ({ k, d, min, max }) => {
+    haptic();
+    set((st) => ({ ...st, settings: { ...st.settings, [k]: Math.min(Number(max), Math.max(Number(min), st.settings[k] + Number(d))) } }));
+  },
   'iphone-tips': () => openSheet(`
     <h2 class="h2">${t('Widget, Siri och låsskärmen')}</h2>
     <div class="list">

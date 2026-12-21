@@ -56,15 +56,38 @@ export function toast(msg) {
 // --- Ark nerifrån. html kan innehålla knappar med data-act; de hanteras av appens vanliga klickhanterare. ---
 export function openSheet(html, { label = t('Dialog'), onClose } = {}) {
   const root = document.getElementById('sheet-root');
-  root.innerHTML = `<div class="sheet-wrap" data-sheet-bg><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(label)}"><div class="grab"></div>${html}</div></div>`;
+  root.innerHTML = `<div class="sheet-wrap" data-sheet-bg><div class="sheet" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(label)}"><div class="grab"></div>${html}</div></div>`;
   const wrap = root.firstElementChild;
   wrap.addEventListener('click', (e) => { if (e.target === wrap) closeSheet(); });
   sheetClose = onClose || null;
-  const first = wrap.querySelector('input, textarea, select, button:not([data-act="close-sheet"])');
-  setTimeout(() => first?.focus?.({ preventScroll: true }), 50);
-  return wrap.querySelector('.sheet');
+  // Arket får fokus, inte första fältet: på iPhone skulle tangentbordet annars dyka upp direkt.
+  const sheet = wrap.querySelector('.sheet');
+  setTimeout(() => sheet.focus({ preventScroll: true }), 50);
+  dragToClose(sheet);
+  return sheet;
 }
 let sheetClose = null;
+
+// Dra arket nedåt för att stänga det, som på iPhone. Bara när arket är skrollat högst upp.
+function dragToClose(sheet) {
+  let y0 = null, dy = 0;
+  sheet.addEventListener('touchstart', (e) => {
+    if (sheet.scrollTop > 0 || e.target.closest('input, textarea, select')) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0; sheet.style.transition = 'none';
+  }, { passive: true });
+  sheet.addEventListener('touchmove', (e) => {
+    if (y0 == null) return;
+    dy = Math.max(0, e.touches[0].clientY - y0);
+    if (dy > 0) sheet.style.transform = `translateY(${dy}px)`;
+  }, { passive: true });
+  sheet.addEventListener('touchend', () => {
+    if (y0 == null) return;
+    y0 = null;
+    sheet.style.transition = 'transform .2s';
+    if (dy > 110) { sheet.style.transform = 'translateY(100%)'; setTimeout(closeSheet, 180); }
+    else sheet.style.transform = '';
+  });
+}
 export function closeSheet() {
   document.getElementById('sheet-root').innerHTML = '';
   const f = sheetClose; sheetClose = null;
@@ -101,44 +124,3 @@ export function ring(pct, { size = 120, stroke = 12, label = '', sub = '' } = {}
     </div></div>`;
 }
 
-// Mjuk kurva för bärtiden. values i timmar (null = saknas), goal i timmar.
-export function curve(values, { goal = 22, width = 326, height = 100, lo = 16, hi = 24, labels = [] } = {}) {
-  const n = values.length;
-  const pad = 8;
-  const xs = values.map((_, i) => pad + (i * (width - 2 * pad)) / Math.max(1, n - 1));
-  const y = (v) => height - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * (height - 14) - 4;
-  const pts = values.map((v, i) => (v == null ? null : [xs[i], y(v)])).filter(Boolean);
-  const gy = y(goal);
-  let line = '';
-  if (pts.length) {
-    line = `M${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
-    for (let i = 1; i < pts.length; i++) {
-      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
-      const mx = (x0 + x1) / 2;
-      line += ` C${mx.toFixed(1)} ${y0.toFixed(1)} ${mx.toFixed(1)} ${y1.toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`;
-    }
-  }
-  const last = pts[pts.length - 1];
-  const fill = pts.length > 1 ? `${line} L${last[0].toFixed(1)} ${height} L${pts[0][0].toFixed(1)} ${height} Z` : '';
-  const desc = values.map((v, i) => `${labels[i] || ''} ${v == null ? t('saknas') : t`${v.toFixed(1)} timmar`}`).join(', ');
-  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="none" role="img" aria-label="${t('Bärtid per dag')}: ${esc(desc)}" style="display:block;overflow:visible">
-    <defs><linearGradient id="fyll" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--green)" stop-opacity=".28"/><stop offset="1" style="stop-color:var(--green)" stop-opacity="0"/></linearGradient></defs>
-    ${fill ? `<path d="${fill}" fill="url(#fyll)"/>` : ''}
-    <line x1="0" y1="${gy.toFixed(1)}" x2="${width}" y2="${gy.toFixed(1)}" style="stroke:var(--muted)" stroke-opacity=".6" stroke-width="1" stroke-dasharray="4 4" vector-effect="non-scaling-stroke"/>
-    ${line ? `<path d="${line}" fill="none" style="stroke:var(--green)" stroke-width="2" vector-effect="non-scaling-stroke"/>` : ''}
-    ${last ? `<line x1="${last[0].toFixed(1)}" y1="0" x2="${last[0].toFixed(1)}" y2="${height}" style="stroke:var(--muted)" stroke-opacity=".6" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : ''}
-  </svg>`;
-}
-
-// Den sista punkten ritas som HTML så att den förblir rund när diagrammet sträcks.
-export function curveDot(values, { width = 326, height = 100, lo = 16, hi = 24 } = {}) {
-  const n = values.length;
-  let i = n - 1;
-  while (i >= 0 && values[i] == null) i--;
-  if (i < 0) return '';
-  const pad = 8;
-  const x = (pad + (i * (width - 2 * pad)) / Math.max(1, n - 1)) / width * 100;
-  const v = values[i];
-  const yy = height - ((Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo)) * (height - 14) - 4;
-  return `<span aria-hidden="true" style="position:absolute;left:calc(${x}% - 6px);top:${yy - 6}px;width:12px;height:12px;border-radius:50%;background:var(--card);border:2px solid var(--green);box-sizing:border-box"></span>`;
-}

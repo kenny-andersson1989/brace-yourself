@@ -24,6 +24,8 @@ export function defaults() {
     chewies: {},           // { 'ÅÅÅÅ-MM-DD': antal }
     appointments: [],      // [{ id, date, time, title, note }]
     retainer: null,        // { since: 'ÅÅÅÅ-MM-DD', time: '21:30' }
+    pause: null,           // { since: 'ÅÅÅÅ-MM-DD' } när behandlingen är pausad
+    eatingUntil: null,     // ms, påminnelserna om skenan väntar tills dess
     seen: {},              // { photoGuide: true } när man sett en guide
     settings: {
       wearGoal: 22,        // timmar
@@ -32,6 +34,8 @@ export function defaults() {
       outMinutes: 30,
       chewieDays: 2,
       chewieTimes: ['08:00', '13:00', '19:00'],
+      reorderAt: 3,        // påminn om beställning när så här många skenor är kvar
+      eatMinutes: 45,      // hur länge påminnelserna väntar när man äter
       calendar: false,     // bytesdagar och besök i iPhonens kalender
       theme: 'green',      // green | blue | beige | red
       mode: 'auto',        // auto (som telefonen) | dark | light
@@ -43,6 +47,7 @@ export function defaults() {
         chewies: true,     // första dagarna med ny skena
         appointments: true,
         retainer: true,
+        reorder: true,     // beställ nya skenor i tid
       },
     },
   };

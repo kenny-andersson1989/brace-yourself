@@ -47,3 +47,14 @@ test('bytesdagar och besök syns på rätt dag', () => {
   assert.equal(dayEvents(st, s, addDays(todayStr(), 2)).appts.length, 1);
   assert.equal(dayEvents(st, s, todayStr()).aligner.idx, 2);
 });
+
+test('under målet: nära eller långt under, med andel av målet', () => {
+  const st = base();
+  outOn(st, addDays(todayStr(), -1), 3.5); // 20,5 t: 1,5 t kvar
+  outOn(st, addDays(todayStr(), -2), 6);   // 18 t: 4 t kvar
+  const near = dayStatus(st, addDays(todayStr(), -1));
+  const far = dayStatus(st, addDays(todayStr(), -2));
+  assert.equal(near.level, 'near');
+  assert.equal(far.level, 'far');
+  assert.ok(far.pct > 0.8 && far.pct < 0.83);
+});

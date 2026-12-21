@@ -35,3 +35,18 @@ test('rengöring morgon och kväll på de valda tiderna', () => {
   const times = new Set(c.map((n) => n.at.toTimeString().slice(0, 5)));
   assert.deepEqual([...times].sort(), ['06:45', '22:15']);
 });
+
+test('äter: påminnelserna väntar till måltiden är slut', () => {
+  const now = new Date();
+  const st = applyEvents(base(), [{ t: 'out', at: now.getTime() - 5 * 60000 }]).state;
+  st.eatingUntil = now.getTime() + 40 * 60000;
+  const out = plan(st, now).filter((n) => n.kind === 'out');
+  assert.ok(Math.abs(out[0].at - st.eatingUntil) < 60000);
+});
+
+test('beställ nya skenor när tre är kvar', () => {
+  const st = setup(defaults(), { total: 6, interval: 10, current: 1, startedOn: todayStr(), wearGoal: 22, changeTime: '20:00' });
+  const r = plan(st, new Date()).filter((n) => n.kind === 'reorder');
+  assert.equal(r.length, 1);
+  assert.equal(r[0].at.toDateString(), new Date(addDays(todayStr(), 20) + 'T10:00').toDateString());
+});

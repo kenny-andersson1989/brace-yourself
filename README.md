@@ -9,8 +9,10 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 
 - **Schema:** antal skenor, intervall och startdatum ger alla bytesdatum. Behåller man en skena längre,
   eller är bytet försenat, flyttas alla senare datum automatiskt.
-- **Kalender** överst i Schema: varje dag grön när bärtidsmålet nåddes, gul när den inte gjorde det,
-  med bytesdagar, tandläkarbesök och antal dagar i rad. Tryck på en dag för bärtid, tider ute och händelser.
+- **Kalender** överst i Schema: grön dag när bärtidsmålet nåddes, annars en ring som visar hur stor del
+  av målet som nåddes (gul nära, röd långt under). Ett band under dagarna visar varje skena. Bytesdagar,
+  tandläkarbesök och antal dagar i rad. Tryck på en dag för detaljer, håll och dra nästa bytesdag för att
+  flytta bytet, svep för att byta månad.
 - **Påminnelser** (i telefonen): dagen innan och samma dag som bytet, borsta tänderna och rengör skenan
   morgon och kväll (tiderna ändras direkt från Idag), var 30:e minut medan skenan är ute (valbart
   intervall), tuggkuddar de första dagarna, dagen innan och två timmar innan tandläkarbesök, och
@@ -24,6 +26,9 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 - **Live Activity:** tiden skenan är ute syns på låsskärmen, i Dynamic Island och på Apple Watch.
 - **Siri, Genvägar och snabbval:** ta ut och sätta i skenan utan att öppna appen.
 - **Kalender:** bytesdagar och besök i en egen kalender i iPhonen, som flyttas med schemat.
+- **Paus:** pausa behandlingen vid sjukdom eller när du väntar på skenor; schemat flyttas när du fortsätter.
+- **Äter:** en knapp när skenan är ute som skjuter upp påminnelserna under måltiden.
+- **Beställ nya skenor:** påminnelse när ett valt antal skenor är kvar.
 - **Tappad eller trasig skena:** gå tillbaka till förra eller vidare till nästa, och schemat räknas om.
 - **Besök:** tandläkarbesök i schemat, med påminnelse.
 - **Extra omgångar** (refinement) och **retainerfas**.

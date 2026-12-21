@@ -33,16 +33,19 @@ export function plan(state, now = new Date()) {
     if (o && r.outTooLong) {
       const step = Math.max(5, s.outMinutes);
       const count = Math.min(24, Math.floor((12 * 60) / step));
+      // Äter man skjuts påminnelserna fram till måltiden är slut.
+      const eatingUntil = state.eatingUntil && state.eatingUntil > o.s ? state.eatingUntil : 0;
+      const first = eatingUntil ? Math.ceil((eatingUntil - o.s) / 60000) : step;
       for (let k = 1; k <= count; k++) {
-        const mins = step * k;
+        const mins = first + step * (k - 1);
         const time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} ${t('t')}${mins % 60 ? ` ${mins % 60} min` : ''}`;
         add('out', new Date(o.s + mins * 60000), t`Skenan har varit ute i ${time}`,
           k === 1 ? t('Borsta tänderna, skölj skenan och sätt i den igen.') : t('Sätt i skenan igen. Bärtiden avgör hur bra behandlingen går.'));
       }
     }
 
-    // Byten: nästa två.
-    if (r.change) {
+    // Byten: nästa två. Inga när behandlingen är pausad.
+    if (r.change && !sched.paused) {
       const upcoming = sched.list.filter((it) => it.status === 'upcoming').slice(0, 2);
       upcoming.forEach((it, i) => {
         const day = it.start;
@@ -59,7 +62,7 @@ export function plan(state, now = new Date()) {
     }
 
     // Tuggkuddar de första dagarna med en ny skena (nuvarande och nästa).
-    if (r.chewies) {
+    if (r.chewies && !sched.paused) {
       const fresh = [sched.current, sched.next].filter(Boolean);
       for (const it of fresh) {
         for (let d = 0; d < s.chewieDays; d++) {
@@ -67,6 +70,16 @@ export function plan(state, now = new Date()) {
             add('chewies', at(addDays(it.start, d), tm), t('Tuggkuddar'), t('Tugga några minuter så att den nya skenan sätter sig ordentligt.'));
           }
         }
+      }
+    }
+
+    // Beställ nya skenor i tid: när skenan med bara några kvar efter sig börjar.
+    if (r.reorder && !sched.paused) {
+      const left = s.reorderAt;
+      const it = sched.list[sched.total - 1 - left];
+      if (it && it.status !== 'done' && it.start) {
+        add('reorder', at(it.start, '10:00'), t('Dags att beställa nya skenor?'),
+          t`Efter den här har du ${left} kvar. Hör av dig till tandläkaren om fler skenor eller nästa steg.`, 'schema');
       }
     }
 

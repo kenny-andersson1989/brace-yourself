@@ -4,9 +4,9 @@
 import { ctx, set, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
 import { todayStr, fmtShort, fmtDay, fmtFull, fmtLong, relDays, diffDays, fmtDuration, fmtTime, parseDate, addDays, monthName, weekdayNames } from '../dates.js';
-import { dayStatus, dayEvents, streak, monthGrid, monthSummary, monthOf } from '../calendar.js';
+import { dayStatus, dayEvents, streak, monthGrid, monthSummary, monthOf, alignerOn } from '../calendar.js';
 import { getLang } from '../i18n.js';
-import { changeTo } from '../schedule.js';
+import { changeTo, keepUntil, pause } from '../schedule.js';
 import { addPhase, uid } from '../store.js';
 import { haptic } from '../native.js';
 import { t, tn } from '../i18n.js';
@@ -71,7 +71,8 @@ export function render() {
       <div class="list">
         ${[['keep', 'timer', 'Behåll längre', 'Flytta nästa byte och alla efter'],
           ['lost', 'alert', 'Tappad eller trasig', 'Gå tillbaka eller vidare en skena'],
-          ['jump', 'swap', 'Hoppa till skena', 'Om tandläkaren har sagt en annan skena']]
+          ['jump', 'swap', 'Hoppa till skena', 'Om tandläkaren har sagt en annan skena'],
+          s.paused ? ['resume', 'play', 'Fortsätt behandlingen', 'Pausen läggs till på schemat'] : ['pause', 'pause', 'Pausa behandlingen', 'Vid sjukdom eller när du väntar på nya skenor']]
           .map(([act, ic, title, sub]) => `<button class="item" data-act="${act}"><span class="badge">${icon(ic, 18)}</span><span style="flex:1;min-width:0"><span class="title" style="display:block;font-size:14px">${t(title)}</span><span class="small muted">${t(sub)}</span></span>${icon('chevron', 18)}</button>`).join('')}
       </div>
     </section>
@@ -110,12 +111,55 @@ export function mounted() {
   let x0 = null, y0 = 0;
   cal?.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
   cal?.addEventListener('touchend', (e) => {
-    if (x0 == null) return;
+    if (x0 == null || dragging) { x0 = null; return; }
     const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
     x0 = null;
     if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
     cal.querySelector(`[data-act="cal-move"][data-d="${dx < 0 ? 1 : -1}"]:not([disabled])`)?.click();
   });
+  setupDrag(cal);
+}
+
+// Håll fingret på nästa bytesdag en halv sekund, dra till en ny dag och släpp: bytet flyttas dit,
+// och alla senare byten flyttas lika mycket.
+let dragging = false;
+function setupDrag(cal) {
+  const src = cal?.querySelector('.cal-day.movable');
+  if (!src) return;
+  let timer = null, target = null;
+  const dayAt = (x, y) => document.elementFromPoint(x, y)?.closest('.cal-day');
+  const clear = () => cal.querySelectorAll('.drop').forEach((el) => el.classList.remove('drop'));
+  src.addEventListener('pointerdown', (e) => {
+    timer = setTimeout(() => {
+      dragging = true; target = null;
+      src.classList.add('lifted'); cal.classList.add('dragging');
+      haptic('MEDIUM');
+      try { src.setPointerCapture(e.pointerId); } catch { /* äldre webbvy */ }
+    }, 450);
+  });
+  src.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    e.preventDefault();
+    const el = dayAt(e.clientX, e.clientY);
+    const d = el?.dataset.d;
+    clear();
+    if (d && d > todayStr()) { el.classList.add('drop'); if (target !== d) haptic(); target = d; } else target = null;
+  });
+  const end = () => {
+    clearTimeout(timer);
+    if (!dragging) return;
+    dragging = false;
+    src.classList.remove('lifted'); cal.classList.remove('dragging'); clear();
+    const s = ctx.sched;
+    if (target && target !== s.next.start) {
+      set((st) => keepUntil(st, ctx.sched, target));
+      toast(t`Nästa byte flyttat till ${fmtDay(target)}`);
+    }
+    // Klicket som följer på släppet ska inte öppna dagen.
+    src.addEventListener('click', (ev) => ev.stopPropagation(), { capture: true, once: true });
+  };
+  src.addEventListener('pointerup', end);
+  src.addEventListener('pointercancel', end);
 }
 
 function calendarCard(st, s) {
@@ -133,10 +177,14 @@ function calendarCard(st, s) {
     if (!d) return '<span></span>';
     const ds = dayStatus(st, d);
     const ev = dayEvents(st, s, d);
-    const cls = ['cal-day', ds.status, d === today ? 'is-today' : '', d < today && ds.status === 'none' ? 'past' : ''].join(' ');
+    const cls = ['cal-day', ds.status, ds.level || '', d === today ? 'is-today' : '', d < today && ds.status === 'none' ? 'past' : '',
+      s.next && d === s.next.start && !s.paused ? 'movable' : ''].join(' ');
     const marks = (ev.change != null || ev.finish ? '<i class="mk change"></i>' : '') + (ev.appts.length ? '<i class="mk appt"></i>' : '');
-    const label = [fmtLong(d), statusLabel(ds.status), ev.change != null ? t`Byte till skena ${ev.change + 1}` : '', ev.appts.length ? t('Tandläkarbesök') : ''].filter(Boolean).join(', ');
-    return `<button class="${cls}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}"><span>${parseDate(d).getDate()}</span>${marks}</button>`;
+    const label = [fmtLong(d), statusLabel(ds), ev.change != null ? t`Byte till skena ${ev.change + 1}` : '', ev.appts.length ? t('Tandläkarbesök') : ''].filter(Boolean).join(', ');
+    // Färgbandet under dagarna visar vilken skena som används; det byter ton vid varje byte.
+    const al = alignerOn(s, d);
+    const band = al ? `<i class="band ${al.idx % 2 ? 'b' : 'a'} ${al.start === d ? 'first' : ''} ${al.end && addDays(d, 1) === al.end ? 'last' : ''}"></i>` : '';
+    return `<div class="cal-cell">${band}<button class="${cls}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}" style="--p:${Math.round((ds.pct || 0) * 100)}"><span>${parseDate(d).getDate()}</span>${marks}</button></div>`;
   }).join('');
   const sum = monthSummary(st, y, m);
   return `<section class="card" id="cal">
@@ -148,15 +196,16 @@ function calendarCard(st, s) {
     <div class="cal cal-head" aria-hidden="true">${heads.map((h) => `<span>${esc(h.slice(0, getLang() === 'en' ? 1 : 2))}</span>`).join('')}</div>
     <div class="cal">${cells}</div>
     <div class="cal-legend small muted">
-      <span><i class="dot met"></i>${t('Målet nått')}</span><span><i class="dot missed"></i>${t('Under målet')}</span>
+      <span><i class="dot met"></i>${t('Målet nått')}</span><span><i class="dot near"></i>${t('Nära')}</span><span><i class="dot far"></i>${t('Långt under')}</span>
       <span><i class="mk change"></i>${t('Byte')}</span><span><i class="mk appt"></i>${t('Tandläkare')}</span>
     </div>
     ${sum.counted ? `<p class="small soft">${t`${sum.met} av ${sum.counted} dagar nådde målet den här månaden.`}</p>` : ''}
+    ${s.next && !s.paused ? `<p class="small muted">${t('Håll fingret på nästa bytesdag och dra den till en annan dag för att flytta bytet.')}</p>` : ''}
     ${(view.y !== monthOf(today).y || view.m !== monthOf(today).m) ? `<button class="btn ghost small" data-act="cal-today">${t('Till idag')}</button>` : ''}
   </section>`;
 }
 
-const statusLabel = (s) => ({ met: t('Målet nått'), missed: t('Under målet'), today: t('Pågår') }[s] || '');
+const statusLabel = (ds) => (ds.status === 'missed' ? (ds.level === 'near' ? t('Nära målet') : t('Långt under målet')) : { met: t('Målet nått'), today: t('Pågår') }[ds.status] || '');
 
 // Från första skenans månad till månaden då sista skenan är klar.
 function calRange(st, s) {
@@ -260,7 +309,13 @@ register({
     set((st) => ({ ...st, phases: st.phases.filter((_, j) => j !== Number(i)) }));
   },
   'appt-new': ({ date }) => apptSheet(date ? { date } : {}),
-  'cal-day': ({ d }) => daySheet(d),
+  'cal-day': ({ d }) => { if (!dragging) daySheet(d); },
+  pause: async () => {
+    const ok = await confirmSheet({ title: t('Pausa behandlingen?'), text: t('Inga påminnelser om byten medan pausen pågår. När du fortsätter flyttas schemat lika många dagar.'), ok: t('Pausa') });
+    if (!ok) return;
+    set((st) => pause(st));
+    toast(t('Behandlingen är pausad'));
+  },
   'cal-move': ({ d }) => {
     const n = new Date(view.y, view.m + Number(d), 1);
     view = { y: n.getFullYear(), m: n.getMonth() };

@@ -108,6 +108,9 @@ plugin('App')?.addListener('appStateChange', ({ isActive }) => { if (isActive) r
 
 onTap((tab) => go(tab));
 
+// Statusraden får en tonad bakgrund när innehållet skrollas under den.
+window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', window.scrollY > 8), { passive: true });
+
 applyLook(ctx.state.settings);
 onSystemModeChange(() => applyLook(ctx.state.settings));
 render();

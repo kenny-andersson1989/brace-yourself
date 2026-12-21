@@ -69,3 +69,18 @@ test('skenor från före appen saknar datum', () => {
   assert.equal(s.list[0].end, null);
   assert.equal(s.list[12].status, 'done');
 });
+
+test('paus: schemat står still och flyttas när behandlingen fortsätter', async () => {
+  const { pause, resume } = await import('../www/js/schedule.js');
+  const { defaults, setup } = await import('../www/js/store.js');
+  const { addDays: add } = await import('../www/js/dates.js');
+  const st0 = setup(defaults(), { total: 10, interval: 10, current: 2, startedOn: '2026-03-01', wearGoal: 22, changeTime: '20:00' });
+  const before = schedule(st0, '2026-03-03').next.start;
+  const paused = pause(st0, '2026-03-03');
+  const during = schedule(paused, '2026-03-08');
+  assert.equal(during.next.start, add(before, 5));
+  assert.equal(during.changeDue, false);
+  const after = resume(paused, '2026-03-08');
+  assert.equal(after.pause, null);
+  assert.equal(schedule(after, '2026-03-08').next.start, add(before, 5));
+});

@@ -1,20 +1,30 @@
 // Idag: nästa byte, bärtid med knapp för att ta ut och sätta i skenan, veckans kurva och dagens att göra.
 
 import { ctx, set, go, register } from '../core.js';
-import { esc, icon, ring, curve, curveDot, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
+import { esc, icon, ring, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
 import { todayStr, fmtDay, fmtLong, relDays, fmtDuration, fmtTime, addDays, weekday, at } from '../dates.js';
 import * as wear from '../wear.js';
-import { changeTo, keepLonger, keepUntil } from '../schedule.js';
+import { changeTo, keepLonger, keepUntil, resume } from '../schedule.js';
+import { dayStatus, streak } from '../calendar.js';
 import { plan } from '../notify.js';
 import { isNative, haptic } from '../native.js';
 import * as photos from '../photos.js';
 import { openCapture } from '../capture.js';
-import { t, tn } from '../i18n.js';
+import { t, tn, getLang } from '../i18n.js';
 
 const H = 3600000;
 
+// Märker när dagens bärtidsmål nås medan appen är öppen.
+let todayMet = null;
+function celebrate(st) {
+  const met = dayStatus(st, todayStr()).status === 'met';
+  if (todayMet === false && met) { haptic('HEAVY'); setTimeout(() => toast(t('Dagens mål är nått!')), 300); }
+  todayMet = met;
+}
+
 export function render() {
   const st = ctx.state;
+  celebrate(st);
   if (st.retainer) return retainer();
   const s = ctx.sched;
   if (!s) return '';
@@ -25,6 +35,7 @@ export function render() {
       <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button></div>
     </header>
     ${lead(s)}
+    ${s.paused ? pausedCard(s) : ''}
     ${s.changeDue ? dueCard(s) : ''}
     ${s.finished ? finishedCard() : ''}
     ${wearCard(st)}
@@ -34,6 +45,7 @@ export function render() {
 
 function lead(s) {
   if (s.finished) return `<p class="lead">${t('Du har gått igenom <b>alla skenor</b>. Snyggt jobbat!')}</p>`;
+  if (s.paused) return `<p class="lead">${t`Behandlingen är <b>pausad</b> sedan ${esc(fmtDay(s.paused.since))}.`}</p>`;
   const nextN = s.next ? s.next.idx + 1 : null;
   if (s.changeDue) {
     const late = s.overdueDays ? `, <b class="nowrap">${tn(s.overdueDays, 'dag sent', 'dagar sent')}</b>` : '';
@@ -43,6 +55,13 @@ function lead(s) {
     return `<p class="lead">${t`Din <b>sista skena</b>, klar <b class="nowrap">${relDays(s.daysToChange)}</b>.`}</p>`;
   }
   return `<p class="lead">${t`Byt till <b>skena ${nextN}</b> <b class="nowrap">${relDays(s.daysToChange)}</b>, ${esc(fmtDay(s.next.start))}.`}</p>`;
+}
+
+function pausedCard(s) {
+  return `<section class="card">
+    <p class="soft">${t('Schemat står still. När du fortsätter flyttas nästa byte och alla efter lika många dagar som pausen varade.')}</p>
+    <span class="small muted">${t`${tn(s.paused.days, 'dag', 'dagar')} hittills.`}</span>
+    <button class="btn block" data-act="resume">${icon('play', 18)} ${t('Fortsätt behandlingen')}</button></section>`;
 }
 
 function dueCard(s) {
@@ -85,6 +104,9 @@ function wearCard(st) {
         </div>
       </div>
       <button class="btn block" data-act="put-in">${icon('check', 18, 2)} ${t('Sätt i skenan')}</button>
+      ${st.eatingUntil && st.eatingUntil > Date.now() && st.eatingUntil > o.s
+        ? `<p class="small muted" style="text-align:center;margin:0">${t`Smaklig måltid! Nästa påminnelse kl ${fmtTime(st.eatingUntil)}.`}</p>`
+        : `<button class="btn ghost small" data-act="eating">${icon('chew', 16)} ${t`Jag äter, påminn om ${st.settings.eatMinutes} min`}</button>`}
       ${budgetLine}</section>`;
   }
   const pct = d.span ? d.worn / d.span : 0;
@@ -100,29 +122,26 @@ function wearCard(st) {
     ${budgetLine}</section>`;
 }
 
+// De senaste sju dagarna som prickar i kalenderns färger. Hela kalendern finns under Schema.
 function weekCard(st) {
-  // Bara hela dagar: dagen som pågår visas i kortet ovanför och skulle annars se ut som ett ras.
-  const days = wear.lastDays(st, 8).slice(0, 7);
-  const vals = days.map((d) => (d.worn == null || d.partial ? null : d.worn / H));
-  if (vals.filter((v) => v != null).length < 2) {
+  const today = todayStr();
+  const days = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const stats = days.map((d) => ({ d, ...dayStatus(st, d) }));
+  if (stats.filter((x) => x.status === 'met' || x.status === 'missed').length < 1) {
     return `<section class="card tight"><div class="row" style="gap:12px"><span class="badge">${icon('timer', 18)}</span>
-      <p class="small muted" style="margin:0">${t('Kurvan över veckans bärtid visas när du har två hela dagar. Tryck på Ta ut skenan varje gång du tar ut den, så blir den rätt.')}</p></div></section>`;
+      <p class="small muted" style="margin:0">${t('Här syns veckans bärtid när första hela dagen är klar. Tryck på Ta ut skenan varje gång du tar ut den, så blir den rätt.')}</p></div></section>`;
   }
   const avg = wear.average(st, 7);
-  const goal = st.settings.wearGoal;
-  const labels = days.map((d, i) => (i === 6 ? t('Igår') : weekday(d.date)));
-  return `<button class="card" data-act="go" data-tab="logg" style="gap:10px">
+  const n = streak(st);
+  return `<button class="card" data-act="go" data-tab="schema" style="gap:12px;text-align:left">
     <div class="between"><span class="title">${t('Senaste veckan')}</span>
-      ${avg != null ? `<span class="chip">${t`Snitt ${fmtDuration(avg, { short: true })}`}</span>` : `<span class="chip grey">${t`Mål ${goal} t`}</span>`}</div>
-    <div style="position:relative">
-      <span class="small muted" style="position:absolute;left:4px;top:${goalTop(goal) - 22}px">${t`mål ${goal} t`}</span>
-      ${curve(vals, { goal, labels })}
-      ${curveDot(vals)}
-    </div>
-    <div class="between small muted" style="padding:0 2px">${labels.map((l, i) => `<span style="${i === 6 ? 'color:var(--text)' : ''}">${l[0].toUpperCase() + l.slice(1)}</span>`).join('')}</div>
+      ${avg != null ? `<span class="chip">${t`Snitt ${fmtDuration(avg, { short: true })}`}</span>` : ''}</div>
+    <div class="week-dots">${stats.map((x) => `<span class="col" style="align-items:center;gap:6px">
+      <span class="cal-day ${x.status} ${x.level || ''} ${x.d === today ? 'is-today' : ''}" style="--p:${Math.round((x.pct || 0) * 100)}">${x.d.slice(8).replace(/^0/, '')}</span>
+      <span class="small muted">${esc(weekday(x.d).slice(0, getLang() === 'en' ? 1 : 2).replace(/^./, (c) => c.toUpperCase()))}</span></span>`).join('')}</div>
+    <div class="between small muted"><span>${n ? t`${tn(n, 'dag', 'dagar')} i rad med målet nått` : t`Mål ${st.settings.wearGoal} t om dagen`}</span><span class="row" style="gap:4px;color:var(--accent)">${t('Kalender')} ${icon('chevron', 14)}</span></div>
   </button>`;
 }
-const goalTop = (g) => 100 - ((g - 16) / 8) * 86 - 4;
 
 function tiles(st, s, today) {
   const out = [];
@@ -219,6 +238,15 @@ register({
     haptic();
     set(wear.takeOut(ctx.state));
     toast(t('Skenan är ute. Tiden räknas.'));
+  },
+  eating: () => {
+    set((st) => ({ ...st, eatingUntil: Date.now() + st.settings.eatMinutes * 60000 }));
+    toast(t('Påminnelserna väntar tills du har ätit.'));
+  },
+  resume: () => {
+    haptic('MEDIUM');
+    set((st) => resume(st));
+    toast(t('Behandlingen fortsätter. Schemat är flyttat.'));
   },
   'put-in': () => {
     haptic('MEDIUM');
