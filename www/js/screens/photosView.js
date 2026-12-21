@@ -1,3 +1,4 @@
+import { tr } from '../changes.js';
 // Foton: alla bilder per vinkel, jämförelse före/efter och bildspel genom hela behandlingen.
 
 import { ctx, register, actions } from '../core.js';
@@ -11,29 +12,68 @@ import { todayStr } from '../dates.js';
 import { t } from '../i18n.js';
 
 
+let selected;
 let angle = 'front';
 
 export function render() {
   const s = ctx.sched;
   if (!s) return '';
   return `
-    <header class="top-bar"><h1 class="h2">${t('Foton')}</h1><button class="iconbtn" data-act="photo-guide" aria-label="${t('Fototips')}">${icon('bulb', 20)}</button></header>
-    <h2 class="lead" style="font-size:22px">${t('Ta foton när du <b>byter skena</b>, så ser du <b>hur tänderna flyttar sig</b>.')}</h2>
-    <button class="btn block" data-act="capture">${icon('camera', 18)} ${t`Ta foton av skena ${s.curIdx + 1}`}</button>
+    <header class="top-bar"><h1 class="h2">${t('Foton')}</h1>
+      <button class="pill" data-act="photo-guide">${tr('Fototips','Tips')}</button>
+      <button class="iconbtn" data-act="gallery" aria-label="${tr('Galleri','Gallery')}">${icon('grid',20)}</button></header>
+    <label class="angle-select">${t('Vinkel')}<select class="input">${ANGLES.map(a=>`<option value="${a.id}" ${a.id===angle?'selected':''}>${t(a.label)}</option>`).join('')}</select></label>
     <div class="angles" role="group" aria-label="${t('Vinkel')}">
       ${ANGLES.map((a) => `<button aria-pressed="${a.id === angle}" data-act="angle" data-id="${a.id}">${t(a.label)}</button>`).join('')}
     </div>
+    <div id="viewer" aria-live="polite"></div>
     <div class="grid2">
       <button class="btn ghost small" data-act="compare">${icon('compare', 16)} ${t('Jämför')}</button>
       <button class="btn ghost small" data-act="slideshow">${icon('play', 16)} ${t('Spela upp')}</button>
     </div>
-    <div id="photo-grid" class="photos" aria-live="polite"></div>
-    <p class="small muted" style="padding:0 4px">${t('Bilderna sparas bara på din telefon.')}</p>`;
+    <button class="btn block" data-act="capture">${icon('camera',18)} ${t`Ta foton av skena ${s.curIdx + 1}`} <span data-count></span></button>`;
 }
 
 export async function mounted() {
-  const grid = document.getElementById('photo-grid');
-  if (!grid) return;
+  const box=document.getElementById('viewer');
+  document.querySelector('.angle-select select').onchange=e=>actions.angle({id:e.target.value});
+  const all=await photos.all();
+  if(!box?.isConnected)return;
+  const n=new Set(all.filter(p=>p.idx===ctx.sched.curIdx).map(p=>p.angle)).size;
+  document.querySelector('[data-count]').textContent=n+'/5';
+  const list=all.filter(p=>p.angle===angle);
+  if(!list.length){
+    box.innerHTML=`<div class="empty">${icon('camera',34)}<b>${t`Inga foton ${angleLabel(angle).toLowerCase()} än.`}</b>
+      <p class="small soft">${tr('Ta en bild vid varje byte för att följa förändringen.','Take a photo at each change to track progress.')}</p></div>`;
+    return;
+  }
+  let index=list.findIndex(p=>p.id===selected);
+  if(index<0)index=list.length-1;
+  function show(i){
+    if(i<0||i>=list.length)return;
+    const p=list[index=i];
+    selected=p.id;
+    box.innerHTML=`<button class="focus-photo" data-act="zoom" data-id="${esc(p.id)}"><img alt="${t('Foto')}" data-src="${esc(p.id)}"></button>
+      <div class="between"><button class="iconbtn" data-step="-1" ${i?'':'disabled'} aria-label="${tr('Föregående','Previous')}">‹</button>
+      <span>${t('Skena')} ${p.idx+1} · ${fmtDay(p.date)}</span>
+      <button class="iconbtn" data-step="1" ${i===list.length-1?'disabled':''} aria-label="${tr('Nästa','Next')}">›</button></div>
+      <div class="strip">${list.slice(Math.max(0,i-2),i+3).map(x=>`<button data-index="${list.indexOf(x)}" aria-label="${t('Skena')} ${x.idx+1}" aria-pressed="${x===p}"><img alt="" data-src="${esc(x.id)}"></button>`).join('')}</div>`;
+    box.querySelectorAll('img').forEach(async img=>img.src=await photos.url(img.dataset.src));
+    box.querySelectorAll('[data-step]').forEach(btn=>btn.onclick=()=>show(index+Number(btn.dataset.step)));
+    box.querySelectorAll('[data-index]').forEach(btn=>btn.onclick=()=>show(Number(btn.dataset.index)));
+  }
+  let start;
+  box.ontouchstart=e=>start=e.touches[0];
+  box.ontouchend=e=>{
+    const end=e.changedTouches[0], dx=end.clientX-start.clientX;
+    if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(end.clientY-start.clientY))show(index-Math.sign(dx));
+  };
+  show(index);
+}
+
+async function gallery(){
+  const panel=openSheet(`<h2 class="h2">${tr('Galleri','Gallery')} · ${esc(angleLabel(angle))}</h2><div class="photos"></div>`);
+  const grid=panel.querySelector('.photos');
   const list = (await photos.all()).filter((p) => p.angle === angle);
   if (!list.length) {
     grid.outerHTML = `<section id="photo-grid" class="card tight" style="align-items:center;text-align:center;padding:28px 18px">
@@ -41,7 +81,7 @@ export async function mounted() {
       <p class="soft">${t`Inga foton ${angleLabel(angle).toLowerCase()} än.`}</p></section>`;
     return;
   }
-  grid.innerHTML = list.map((p) => `<button data-act="photo-open" data-id="${p.id}" aria-label="${t`Skena ${p.idx + 1}`}, ${esc(fmtDay(p.date))}"><img alt="" data-src="${p.id}"><span>${t`Skena ${p.idx + 1}`}</span></button>`).join('');
+  grid.innerHTML = list.map((p) => `<button data-act="photo-open" data-id="${esc(p.id)}" aria-label="${t`Skena ${p.idx + 1}`}, ${esc(fmtDay(p.date))}"><img alt="" data-src="${esc(p.id)}"><span>${t`Skena ${p.idx + 1}`}</span></button>`).join('');
   for (const img of grid.querySelectorAll('img[data-src]')) {
     img.src = await photos.url(img.dataset.src);
   }
@@ -66,9 +106,16 @@ async function byAligner() {
 }
 
 register({
+  gallery,
+  zoom:async({id})=>{
+    const el=overlay(`<div class="between"><button class="iconbtn" data-close aria-label="${t('Stäng')}">${icon('close')}</button><button class="pill" data-info>${tr('Detaljer','Details')}</button></div><img class="zoomed" alt="${t('Foto')}">`);
+    el.querySelector('[data-close]').onclick=closeOverlay;
+    el.querySelector('[data-info]').onclick=()=>{closeOverlay();actions['photo-open']({id});};
+    el.querySelector('img').src=await photos.url(id);
+  },
   capture: () => {
     const s = ctx.sched;
-    openCapture({ idx: s.curIdx, title: t`Foton av skena ${s.curIdx + 1}`, startAngle: angle, onDone: () => ctx.render() });
+    openCapture({ idx: s.curIdx, title: t`Foton av skena ${s.curIdx + 1}`, startAngle: angle, onDone: () => {selected=null; ctx.render();} });
   },
   angle: ({ id }) => { angle = id; ctx.render(); },
   'photo-open': async ({ id }) => {
@@ -80,7 +127,7 @@ register({
       <div class="small muted">${esc(fmtDay(p.date))}</div></div>
       <button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>
       <img src="${url}" alt="${t`Foto av skena ${p.idx + 1}`}" style="width:100%;border-radius:16px;display:block">
-      <button class="btn danger block" data-act="photo-delete" data-id="${id}">${icon('trash', 18)} ${t('Ta bort fotot')}</button>`, { label: t('Foto') });
+      <button class="btn danger block" data-act="photo-delete" data-id="${esc(id)}">${icon('trash', 18)} ${t('Ta bort fotot')}</button>`, { label: t('Foto') });
   },
   'photo-delete': async ({ id }) => {
     closeSheet();
@@ -161,7 +208,13 @@ register({
     show();
     if (!reduce && list.length > 1) play(); else stop();
   },
-  film: async () => {
+  film: () => {
+    const panel=openSheet(`<h2 class="h2">${t('Spara film')}</h2>
+      <label class="switch">${tr('Mjuka övergångar','Crossfade')}<input type="checkbox" checked></label>
+      <button class="btn">${t('Spara film')}</button>`);
+    panel.querySelector('button').onclick=()=>{closeSheet();actions.record({fade:panel.querySelector('input').checked});};
+  },
+  record: async ({fade}) => {
     const list = await byAligner();
     if (list.length < 2) { toast(t('Det behövs foton av minst två skenor')); return; }
     const can = document.createElement('canvas');
@@ -179,16 +232,16 @@ register({
       can.style.cssText = 'width:100%;height:auto;border-radius:16px';
       el.querySelector('[data-x="stage"]').appendChild(can);
       const g = can.getContext('2d');
-      const HOLD = 900, FADE = 350, per = HOLD + FADE;
+      const HOLD = 900, FADE = fade ? 350 : 0, per = HOLD + FADE;
       const draw = (img, alpha, p) => {
         g.globalAlpha = alpha;
         const r = Math.max(W / img.naturalWidth, H / img.naturalHeight);
         const w = img.naturalWidth * r, h = img.naturalHeight * r;
         g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
         g.globalAlpha = alpha;
-        g.fillStyle = 'rgba(3,7,9,.6)'; g.fillRect(24, H - 92, 330, 64);
+        g.fillStyle = 'rgba(3,7,9,.6)'; g.fillRect(24, H - 92, 650, 64);
         g.fillStyle = getComputedStyle(document.body).getPropertyValue('--green').trim() || '#00FF7B'; g.font = '600 34px Poppins, sans-serif';
-        g.fillText(t`Skena ${p.idx + 1}`, 44, H - 48);
+        g.fillText(t`Skena ${p.idx + 1}` + " · " + fmtDay(p.date), 44, H - 48);
         g.globalAlpha = 1;
       };
       const stream = can.captureStream(30);
@@ -207,7 +260,7 @@ register({
           const k = t - i * per;
           g.fillStyle = '#030709'; g.fillRect(0, 0, W, H);
           draw(imgs[i], 1, list[i]);
-          if (k > HOLD && i + 1 < imgs.length) draw(imgs[i + 1], (k - HOLD) / FADE, list[i + 1]);
+          if (fade && k > HOLD && i + 1 < imgs.length) draw(imgs[i + 1], (k - HOLD) / FADE, list[i + 1]);
           el.querySelector('[data-x="bar"]').style.width = `${Math.min(100, (t / total) * 100).toFixed(0)}%`;
           if (t < total) requestAnimationFrame(frame); else resolve();
         };

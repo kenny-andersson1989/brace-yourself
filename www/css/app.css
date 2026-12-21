@@ -649,3 +649,90 @@ label.switch.card { flex-direction:row; padding:16px }
 }
 @keyframes trace-ring { from {stroke-dasharray:0 600} }
 @keyframes appear-orbit { from {opacity:0; transform:scale(.8)} }
+
+/* Huvudvyer. Behåll naturlig minsta höjd för stor text. */
+#view:is([data-page=idag],[data-page=schema],[data-page=foton],[data-page=logg]) {
+  min-height:calc(100dvh - 9px);
+  padding-block:calc(var(--safe-top) + 10px) calc(var(--safe-bottom) + 87px);
+  gap:clamp(8px,1.5dvh,16px);
+}
+#view .top-bar h1 { margin-right:auto }
+#view .btn.small { min-height:44px; height:auto; padding:6px 8px; white-space:normal }
+#view .dial-card { display:flex; flex:1; flex-direction:column; gap:12px; background:radial-gradient(closest-side,var(--glow),transparent); padding:0 }
+#view .dial-link { flex:1; width:100%; min-height:170px }
+#view .dial-link svg { position:absolute; width:100%; height:100%; max-height:330px }
+#view .outside svg circle:nth-child(3) { stroke:var(--warn) }
+#view .dial-text strong { font-size:clamp(22px,3.8dvh,34px) }
+#view .dial-card .pill { justify-content:center }
+#toast.show button { pointer-events:auto; background:transparent; color:inherit; border:0; font-weight:700; padding:10px; text-decoration:underline }
+.plain,.focus-photo,.strip button { color:inherit; border:none; background:none; padding:0; font:inherit }
+.month-nav h2 button { width:auto; letter-spacing:inherit }
+#view #cal { flex:1; overflow:visible; gap:6px; padding:6px 9px }
+#cal .month-body { flex:1; grid-auto-rows:minmax(44px,1fr); background:none; gap:0 }
+#cal .cal-cell { padding:0 1px; border-top:1px solid var(--edge) }
+#cal .cal-day { padding:0; justify-content:center }
+#cal .cal-digit { width:26px; height:26px }
+#view [data-act=agenda] { color:inherit; gap:7px; text-align:left }
+[data-act=agenda] .route { margin:0 }
+#viewer,.empty { display:flex; flex:1; flex-direction:column; justify-content:center; gap:8px; text-align:center }
+.empty { align-items:center; padding:12%; color:var(--accent); background:var(--card); border-radius:24px }
+.focus-photo { flex:1; position:relative; min-height:140px; touch-action:pan-y; background:var(--card); border-radius:22px }
+.focus-photo img { position:absolute; inset:0; height:100%; width:100%; object-fit:contain; border-radius:inherit }
+#viewer .iconbtn { font-size:26px }
+.strip,.diary { display:flex; gap:6px; justify-content:center; flex-wrap:wrap }
+.strip button { width:48px; height:44px; border-radius:12px; opacity:.65 }
+.strip button[aria-pressed=true] { outline:2px solid var(--accent); outline-offset:1px; opacity:1 }
+.strip img { width:100%; height:100%; object-fit:cover; border-radius:inherit }
+.overlay:has(.zoomed) { padding:calc(var(--safe-top) + 10px) 12px calc(var(--safe-bottom) + 12px); color:white; background:#080d10 }
+.overlay:has(.zoomed) button { color:white }
+.zoomed { min-height:0; flex:1; width:100%; object-fit:contain }
+.metrics { flex:1; gap:9px; text-align:center }
+.columns { display:flex; gap:5px; flex:1; min-height:100px; align-items:stretch; padding:12px 0 24px; background:linear-gradient(transparent 49%,var(--edge) 50%,transparent 51%) }
+.columns button { flex:1; position:relative; display:flex; justify-content:center; align-items:end }
+.columns i { width:78%; max-width:32px; border-radius:10px 10px 4px 4px }
+.columns small { position:absolute; top:100%; font-size:11px; color:var(--muted) }
+.settings-group summary { padding:18px; border-radius:18px; background:var(--card); font-weight:500; cursor:pointer }
+.settings-group[open] summary { color:var(--accent) }
+@media (max-height:740px) {
+  #view:is([data-page=idag],[data-page=schema],[data-page=foton],[data-page=logg]) { gap:7px; padding-top:calc(var(--safe-top) + 5px) }
+  #view .dial-card { gap:7px }
+  .change-summary .lead { font-size:16px }
+  .change-summary .route { margin-top:5px }
+  #view .dial-text strong { font-size:21px }
+  #view .metrics { padding:12px; gap:6px }
+  #view [data-act=agenda] { padding:9px 13px }
+  #view #cal { gap:2px }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .columns i,.focus-photo img { animation:grow .25s ease-out; transform-origin:bottom }
+}
+#toast { width:max-content; top:calc(var(--safe-top) + 6px); bottom:auto; padding:6px 15px; box-shadow:0 4px 20px #0002 }
+#view[data-page=logg] .seg button { flex:1; padding-inline:4px }
+.sheet div.aligner { height:auto; filter:none; background:none }
+@media (max-height:610px) {
+  #view:is([data-page=idag],[data-page=schema],[data-page=foton],[data-page=logg]) { gap:5px }
+  #view .dial-link { min-height:132px }
+  #view .dial-text { gap:0 }
+  #view .dial-text strong { font-size:17px }
+  #view .dial-text .in-since { display:none }
+  #view .change-summary .lead { font-size:14px }
+  #view .dial-card { gap:4px }
+  #view .metrics { gap:4px }
+  .columns { min-height:76px }
+  #view [data-act=agenda] .route,#view [data-act=agenda] .muted { display:none }
+  #view [data-act=agenda] { padding:7px; font-size:13px }
+  #cal .month-body { grid-auto-rows:minmax(36px,1fr) }
+  #cal .cal-digit { width:21px; height:21px }
+  #cal .cal-mark { height:14px }
+  #cal .cal-day { font-size:14px }
+}
+.pill.late { color:var(--warn); border-color:currentColor }
+body:has(#view[data-page]) { min-height:100dvh }
+.angle-select { display:none }
+#view .angles { gap:3px; flex-wrap:wrap }
+#view .angles button { font-size:12px; padding:0 6px; flex:auto; height:44px }
+@media (max-width:410px) {
+  #view .angles { display:none }
+  .angle-select { display:flex; align-items:center; gap:16px; font-size:14px }
+  .angle-select select { flex:1; padding-block:6px; height:44px }
+}

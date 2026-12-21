@@ -6,7 +6,7 @@ import { schedule } from './schedule.js';
 import { addDays, at, todayStr, fmtDay } from './dates.js';
 import { currentOut } from './wear.js';
 import { plugin } from './native.js';
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 
 const MAX = 60;
 
@@ -46,7 +46,7 @@ export function plan(state, now = new Date()) {
         const mins = first + step * (k - 1);
         const time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} ${t('t')}${mins % 60 ? ` ${mins % 60} min` : ''}`;
         add('out', new Date(o.s + mins * 60000), t`Skenan har varit ute i ${time}`,
-          k === 1 ? t('Borsta tänderna, skölj skenan och sätt i den igen.') : t('Sätt i skenan igen. Bärtiden avgör hur bra behandlingen går.'));
+          k === 1 ? t('Borsta tänderna, skölj skenan och sätt i den igen.') : (getLang()==='sv'?'Har du redan satt tillbaka skenan? Justera tiden på Idag.':'Already put it back? Adjust the time on Today.'));
       }
     }
 

@@ -1,8 +1,10 @@
+import { reversible, tr } from '../changes.js';
+import { activeBreak, returnBy } from '../routine.js';
 import { budget as pauseBudget, pauseTools, hero, checklist, celebrateProgress } from '../studio.js';
 // Idag: nästa byte, bärtid med knapp för att ta ut och sätta i skenan, veckans kurva och dagens att göra.
 
 import { ctx, set, go, register } from '../core.js';
-import { esc, icon, ring, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
+import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
 import { todayStr, fmtDay, fmtLong, relDays, fmtDuration, fmtTime, addDays, weekday, parseDate, at } from '../dates.js';
 import * as wear from '../wear.js';
 import { keepLonger, keepUntil, resume } from '../schedule.js';
@@ -29,21 +31,73 @@ export function render() {
   if (st.retainer) return retainer();
   const s = ctx.sched;
   if (!s) return '';
-  const today = todayStr();
+  const evening=new Date().getHours()>=17;
   return `
-    <header class="top-bar"><div><div class="date-kicker">${esc(fmtLong(today))}</div><h1 class="h2">${t('Idag')}</h1></div>
+    <header class="top-bar"><div><div class="date-kicker">${esc(fmtLong(todayStr()))}</div><h1 class="h2">${t('Idag')}</h1></div>
       <div class="row" style="gap:8px"><button class="pill" data-act="go" data-tab="schema">${t`Skena ${s.curIdx + 1} / ${s.total}`}</button>
       <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button></div>
     </header>
-    <div class="change-summary">${hero(s,st)}${lead(s)}<div class="route" aria-hidden="true"><i style="width:${100*s.progress}%"></i></div></div>
-    ${s.paused ? pausedCard(s) : ''}
-    ${s.changeDue ? dueCard(s) : ''}
-    ${s.finished ? finishedCard() : ''}
+    <div class="change-summary">${lead(s)}<div class="route"><i style="width:${100*s.progress}%"></i></div></div>
+    ${s.paused || s.changeDue || s.finished ? `<button class="btn ghost small" data-act="status-options">${s.paused?t('Fortsätt behandlingen'):s.finished?t('Starta retainerfasen'):tr('Dags att byta skena','Change aligner')}</button>` : ''}
     ${wearCard(st)}
-    ${new Date().getDay()===0?'<button class="btn ghost small" data-act="week-report">'+t('Din veckorapport')+'</button>':''}
-    ${weekCard(st)}
-    <div class="grid2" id="tiles">${tiles(st, s, today)}</div>`;
+    <div class="grid2">${shortcuts(st).map(k=>`<button class="btn ghost small" data-act="${k}">${k==='routines' && evening?tr('Kvällsrutin','Evening routine'):choices()[k]}</button>`).join('')}</div>`;
 }
+
+function choices() {
+  return {
+    routines:tr('Rutiner','Routines'), insights:tr('Statistik','Statistics'),
+    timeline:t('Dagens tidslinje'), 'clean-tips':tr('Tandborstning','Brushing'),
+    chewie:t('Tuggkuddar'), capture:t('Foton'), journal:tr('Anteckning','Note')
+  };
+}
+function shortcuts(st) {
+  const keys=st.settings.shortcuts;
+  return Array.isArray(keys) && keys.length===2 && keys.every(k=>Object.hasOwn(choices(),k)) ? keys : ['routines','insights'];
+}
+register({
+  'status-options':()=>{
+    const s=ctx.sched;
+    openSheet(s.paused?pausedCard(s):s.finished?finishedCard():dueCard(s));
+  },
+  insights:()=>go('logg'),
+  routines:()=>{
+    const st=ctx.state;
+    const panel=openSheet(`${new Date().getHours()>=17 && !st.retainer?'<button class="btn" data-act="routine" data-key="brush">'+tr('Ta ut och borsta','Remove and brush')+'</button>':''}${hero(ctx.sched,st)}<div class="grid2" id="tiles">${tiles(st,ctx.sched,todayStr())}</div>
+      ${weekCard(st)}<button class="btn ghost" data-act="week-report">${t('Din veckorapport')}</button>
+      <button class="btn ghost" data-act="shortcuts">${tr('Ändra snabbval','Edit shortcuts')}</button>`);
+    mounted();
+    panel.addEventListener('click',e=>{if(e.target.closest('[data-act]')) closeSheet();});
+  },
+  shortcuts:()=>{
+    const panel=openSheet(`<h2 class="h2">${tr('Snabbval på Idag','Today shortcuts')}</h2>
+      ${shortcuts(ctx.state).map((current,i)=>`<label class="field">${i+1}<select class="input">${Object.entries(choices()).map(([k,v])=>`<option value="${k}" ${k===current?'selected':''}>${v}</option>`).join('')}</select></label>`).join('')}
+      <button class="btn" data-save>${t('Spara')}</button>`);
+    panel.querySelector('[data-save]').onclick=()=>{
+      const keys=Array.from(panel.querySelectorAll('select'),el=>el.value);
+      if(keys[0]===keys[1])return toast(tr('Välj två olika snabbval','Choose two different shortcuts'));
+      closeSheet();
+      set(st=>({...st,settings:{...st.settings,shortcuts:keys}}));
+    };
+  },
+  'pause-options':()=>openSheet(pauseTools(ctx.state)),
+  'correct-return':()=>{
+    const o=wear.currentOut(ctx.state);
+    if(!o)return;
+    const now=Date.now();
+    const panel=openSheet(`<h2 class="h2">${tr('Redan satt tillbaka skenan?','Already put it back?')}</h2>
+      ${[15,30].filter(m=>now-o.s>=(m+1)*60000).map(m=>`<button class="btn ghost" data-back="${m}">${m} min · ${fmtTime(now-m*60000)}</button>`).join('')}
+      <label class="field">${tr('Välj klockslag','Choose time')}<input type="datetime-local" class="input" value="${todayStr()}T${fmtTime(now)}"></label>
+      <button class="btn" data-back="">${t('Spara')}</button>
+      <button class="btn ghost" data-act="close-sheet">${tr('Fortfarande ute','Still out')}</button>`);
+    panel.querySelectorAll('[data-back]').forEach(btn=>btn.onclick=()=>{
+      const end=btn.dataset.back?now-Number(btn.dataset.back)*60000:new Date(panel.querySelector('input').value).getTime();
+      if(wear.currentOut(ctx.state)!==o)return closeSheet();
+      if(!(end>=o.s+60000 && end<=Date.now()))return toast(tr('Välj en tid under pausen, minst en minut efter start.','Choose a time during the break, at least one minute after it started.'));
+      closeSheet();
+      reversible(wear.putIn(ctx.state,end),()=>t('Sparat')+' · '+fmtTime(end));
+    });
+  }
+});
 
 function lead(s) {
   if (s.finished) return `<p class="lead">${t('Du har gått igenom <b>alla skenor</b>. Snyggt jobbat!')}</p>`;
@@ -84,56 +138,49 @@ function finishedCard() {
     <button class="btn block" data-act="start-retainer">${icon('moon', 18)} ${t('Starta retainerfasen')}</button></section>`;
 }
 
+function clock(ms) {
+  const sec=Math.max(0,Math.floor(ms/1000));
+  return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+export function tick(){
+  const el=document.querySelector('[data-elapsed]');
+  if(el)el.textContent=clock(Date.now()-Number(el.dataset.elapsed));
+}
+
 function wearCard(st) {
   const today = todayStr();
   const d = wear.day(st, today) || { worn: 0, out: 0, span: 0 };
   const o = wear.currentOut(st);
-  const budget = (24 - st.settings.wearGoal) * H;
-  const outPct = budget > 0 ? Math.min(1, d.out / budget) : Number(d.out > 0);
-  const over = d.out > budget;
-  const budgetLine = `<div class="col" style="gap:8px">${pauseBudget(st)}
-      <div class="between small"><span class="muted">${t('Tid ute idag')}</span><span class="num ${over ? '' : 'soft'}" style="${over ? 'color:var(--warn)' : ''}">${t`${fmtDuration(d.out)} av ${fmtDuration(budget)}`}</span></div>
-      <div class="bar"><div style="width:${(outPct * 100).toFixed(1)}%;${over ? 'background:var(--warn)' : ''}"></div></div></div>`;
-
-  if (o) {
-    const mins = Date.now() - o.s;
-    const target = st.routine?.start === o.s ? st.routine.finish - o.s : st.settings.outMinutes * 60000;
-    return `<section class="card dial-card" aria-live="polite">
-      <div class="row" style="gap:16px">
-        ${ring(Math.min(1, mins / Math.max(1,target)), { label: fmtDuration(mins, { short: true }), sub: t('ute') })}
-        <div class="col" style="flex:1;min-width:0;gap:10px">
-          <div><div class="label">${t('Skenan är ute')}</div><div class="big num">${t`sedan ${fmtTime(o.s)}`}</div>
-          <div class="small muted">${t('Borsta tänderna och skölj skenan innan den åker in igen.')}</div></div>
-        </div>
-      </div>
-      <button class="btn block" data-act="put-in">${icon('check', 18, 2)} ${t('Sätt i skenan')}</button>
-      ${pauseTools(st)}
-      <button class="details-link" data-act="timeline">${budgetLine}${icon('chevron',16)}</button></section>`;
-  }
   const goal = st.settings.wearGoal * H;
-  const pct = Math.max(0, Math.min(1, d.worn / goal));
+  const now = Date.now();
+  const b = activeBreak(st);
+  const due = returnBy(st,now);
+  const pct = Math.max(0, Math.min(1, o ? (now-o.s)/Math.max(1,b?b.finish-o.s:st.settings.outMinutes*60000) : d.worn / goal));
   const angle = pct * Math.PI * 2;
   const left = Math.max(0, goal - d.worn);
   const end = Date.now() + left;
   const firstDay = st.wearSince > parseDate(today).getTime();
   const eta = !left ? t('Dagens mål är nått!') : todayStr(new Date(end)) === today
     ? t`Målet nås kl ${fmtTime(end)} utan fler pauser` : firstDay ? t`Första dagen räknas från ${fmtTime(st.wearSince)}` : t`${fmtDuration(left)} kvar till målet`;
-  return `<section class="card dial-card">
-    <button class="dial-link" data-act="timeline" aria-label="${t('Bärtid idag')} ${fmtDuration(d.worn)}, ${t('Mål per dag')} ${fmtDuration(goal)}. ${t('Visa dagens tidslinje')}">
+  const overdue=o && now>=(b?.finish ?? (o.s+st.settings.outMinutes*60000));
+  const hint = !due && firstDay ? tr('Första dagen · ','First day · ')+fmtDuration(Math.max(0,(24-st.settings.wearGoal)*H-d.out))+tr(' paustid kvar',' break time left') : !due ? tr('Ingen paustid kvar','No break time left') : due>=parseDate(addDays(today,1)).getTime() ? tr('Målet är nått','Goal reached') : tr('Sätt tillbaka senast ','Put back by ')+fmtTime(due);
+  return `<section class="dial-card ${o?'outside':''}">
+    <button class="dial-link" data-act="timeline" title="${t('Visa dagens tidslinje')}">
       <svg viewBox="0 0 220 220" aria-hidden="true">
         <circle cx="110" cy="110" r="105" fill="none" stroke="var(--muted)" stroke-opacity=".52" stroke-width="4" stroke-dasharray="1 9.996"/>
         <circle cx="110" cy="110" r="94" fill="none" stroke="var(--track)" stroke-width="11"/>
         <circle cx="110" cy="110" r="94" fill="none" stroke="var(--green)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${590.62*pct} 592" transform="rotate(-90 110 110)"/>
         <circle cx="${110+94*Math.sin(angle)}" cy="${110-94*Math.cos(angle)}" r="3" fill="var(--green-ink)"/>
       </svg>
-      <span class="dial-text"><span class="date-kicker">${t('Bärtid idag')}</span>
-      <strong class="num">${fmtDuration(d.worn,{short:true})}</strong>
-      <span class="small soft">${Math.floor(pct*100)}% · ${t('Mål per dag')} ${fmtDuration(goal)}</span>
-      <span class="in-since">${t`I sedan ${fmtTime(wear.inSince(st) || Date.now())}`}</span></span>
+      <span class="dial-text"><span class="date-kicker">${o?t('Skenan är ute'):t('Bärtid idag')}</span>
+      <strong class="num" ${o?'data-elapsed="'+o.s+'"':''}>${o?clock(now-o.s):fmtDuration(d.worn,{short:true})}</strong>
+      <span class="small soft">${o?t`sedan ${fmtTime(o.s)}`:Math.floor(pct*100)+'% · '+fmtDuration(goal)}</span>
+      <span class="in-since">${o?(b?fmtDuration(Math.max(0,b.finish-now))+' '+tr('kvar','left'):''):t`I sedan ${fmtTime(wear.inSince(st) || now)}`}</span></span>
     </button>
-    <div class="small soft eta">${eta}</div>
-    <button class="btn block" data-act="take-out">${icon('timer', 19, 2)} ${t('Ta ut skenan')}</button>
-    <button class="details-link" data-act="timeline">${budgetLine}${icon('chevron',16)}</button>
+    <div class="small soft eta">${o?hint:eta}</div>
+    ${o?`<div class="grid2"><button class="pill" data-act="pause-options">${b?(b.night?tr('Rengör skenan','Clean aligner'):tr('Paus till ','Break until ')+fmtTime(b.finish)):tr('Välj paus','Choose break')}</button>
+      <button class="pill ${overdue?'late':''}" data-act="correct-return">${tr('Redan i?','Already in?')}</button></div>`:pauseBudget(st)}
+    <button class="btn block" data-act="${o?'put-in':'take-out'}">${icon(o?'check':'timer',19)} ${o?t('Sätt i skenan'):t('Ta ut skenan')}</button>
   </section>`;
 }
 
@@ -154,7 +201,7 @@ function timeline() {
     <div class="between small muted">${[0,6,12,18,24].map(h=>`<span>${h===24?'24':fmtTime(at(todayStr(),String(h).padStart(2,'0')+':00').getTime())}</span>`).join('')}</div>
     <div class="between"><span class="title">${t('Tid ute idag')}</span><span class="chip">${fmtDuration(rows.reduce((sum,o)=>sum+o.b-o.a,0))}</span></div>
     ${rows.reverse().map(o=>`<div class="between num"><span class="soft">${fmtTime(o.a)} – ${o.active?t('Nu'):fmtTime(o.b)}</span><b>${fmtDuration(o.b-o.a)}</b></div>`).join('') || `<p class="muted">${t('Inga pauser registrerade idag.')}</p>`}
-    <button class="btn ghost" data-act="open-log">${t('Öppna loggen')}</button>`, {label});
+    <button class="btn ghost" data-act="history">${t('Öppna loggen')}</button>`, {label});
 }
 
 function weeklyInsights() {
@@ -174,7 +221,7 @@ function weeklyInsights() {
   }).join('')}
   <button class="btn ghost" data-act="close-sheet">${t('Stäng')}</button>`, {label});
 }
-register({ timeline, 'weekly-insights':weeklyInsights, 'open-log':()=>{closeSheet();go('logg');} });
+register({ timeline, 'weekly-insights':weeklyInsights });
 
 // De senaste sju dagarna som prickar i kalenderns färger. Hela kalendern finns under Schema.
 function weekCard(st) {
@@ -256,8 +303,8 @@ export async function mounted() {
   const s = ctx.sched;
   const el = document.querySelector('[data-photo-status]');
   if (!s || !el) return;
-  const n = (await photos.all()).filter((p) => p.idx === s.curIdx).length;
-  el.textContent = n ? t`${tn(n, 'foto', 'foton')} av skena ${s.curIdx + 1}` : t`Inga foton av skena ${s.curIdx + 1} än`;
+  const n = new Set((await photos.all()).filter(p=>p.idx===s.curIdx).map(p=>p.angle)).size;
+  el.textContent = n+'/5 · '+t('Skena')+' '+(s.curIdx+1);
 }
 
 // Panelen för tänder och skena: tips, och tiderna för påminnelserna morgon och kväll.
@@ -288,24 +335,22 @@ function cleanSheet() {
 }
 
 register({
-  go: ({ tab }) => go(tab),
+  go: ({ tab }) => {closeSheet();go(tab);},
   'take-out': () => {
     haptic();
-    set(wear.takeOut(ctx.state));
-    toast(t('Skenan är ute. Tiden räknas.'));
+    reversible(wear.takeOut(ctx.state),()=>t('Skenan är ute'));
   },
 
   resume: () => {
+    closeSheet();
     haptic('MEDIUM');
     set((st) => resume(st));
     toast(t('Behandlingen fortsätter. Schemat är flyttat.'));
   },
   'put-in': () => {
     haptic('MEDIUM');
-    const o = wear.currentOut(ctx.state);
-    set(wear.putIn(ctx.state));
+    reversible(wear.putIn(ctx.state),()=>t('Sparat')+' · '+fmtTime(Date.now()));
     if (isNative()) reschedule(ctx.state);
-    if (o && Date.now() - o.s >= 60000) toast(t`Bra! Ute i ${fmtDuration(Date.now() - o.s)}.`);
   },
   'change-now': async () => {
     const s = ctx.sched;
@@ -342,6 +387,7 @@ register({
   chewie: () => {
     const today = todayStr();
     haptic();
+    toast(t("Tuggkuddar")+" ✓");
     set((st) => ({ ...st, chewies: { ...st.chewies, [today]: (st.chewies[today] || 0) + 1 } }));
   },
   'clean-tips': () => cleanSheet(),

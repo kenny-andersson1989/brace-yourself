@@ -1,3 +1,5 @@
+import { reversible } from './changes.js';
+import * as photos from './photos.js';
 import { ctx, set, register, go } from './core.js';
 import { currentOut, putIn } from './wear.js';
 import { todayStr, fmtFull, fmtDuration, fmtDay, fmtTime, monthName, parseDate, addDays } from './dates.js';
@@ -72,7 +74,9 @@ export function weekly() {
 
 export function settings(st) {
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return `<section class="card"><div class="list">
+  return `<section class="card"><span class="title">${tr('Rutiner och snabbval','Routines and shortcuts')}</span><div class="list">
+    ${row('shortcuts',tr('Snabbval på Idag','Today shortcuts'),tr('Välj två knappar','Choose two buttons'),'grid')}
+    ${row('routines',tr('Rutiner','Routines'),t('Tuggkuddar')+' · '+t('Borsta och rengör'),'drop')}
     ${row('timings',tr('Pausknappar','Break presets'),Object.keys(presets).map(k=>minutes(st.settings,k)).join(' · ')+' min','timer')}
     ${row('week-report',t('Din veckorapport'),tr('Varje söndag','Every Sunday'),'log')}
     <label class="switch"><span>${tr('Påminn på söndagar kl 19','Remind me Sundays at 19:00')}</span><input type="checkbox" data-setting="weeklyReport" ${st.settings.weeklyReport?'checked':''}></label>
@@ -108,11 +112,21 @@ export function checklist(idx, count=0) {
   if(ctx.sched?.next?.idx!==idx)return;
   const fit=[['','—'],['bra',t('Sitter bra')],['tryck',t('Trycker')],['glapp',t('Glappar')]];
   const el=sheet(t`Byt till skena ${idx+1} idag?`,`<p class="small muted">${t('Resten av schemat räknas från idag.')}</p>
+    <label class="field">${tr('Tidigare skenans passform','Previous aligner fit')}<select id="old-fit" class="input">${fit.map(([v,k])=>`<option value="${v}">${k}</option>`).join('')}</select></label>
+    <div data-photo-count class="small soft"></div>
     ${button('photo-change',count?'✓ '+count+' '+t('Foton'):t('Foton'))}
     <label class="switch"><span>${tr('Nya skenan sitter i','New aligner is in')}</span><input type="checkbox" id="worn-new"></label>
     <div class="grid2"><label class="field">${t('Passform')}<select id="new-fit" class="input">${fit.map(([v,k])=>`<option value="${v}">${k}</option>`).join('')}</select></label>
     <label class="field">${tr('Ömhet','Soreness')}<select id="new-sore" class="input"><option value="">—</option>${[1,2,3,4,5].map(i=>`<option>${i}</option>`).join('')}</select></label></div>
     <button class="btn block" data-confirm disabled>${t('Ja, jag har bytt')}</button>`);
+  const previous=ctx.sched.curIdx;
+  const old=el.querySelector('#old-fit');
+  old.value=ctx.state.notes[previous]?.fit || '';
+  old.onchange=()=>set(st=>({...st,notes:{...st.notes,[previous]:{...st.notes[previous],fit:old.value}}}),{silent:true});
+  photos.all().then(list=>{
+    const n=new Set(list.filter(p=>p.idx===idx).map(p=>p.angle)).size;
+    el.querySelector('[data-photo-count]').textContent=t('Foton')+' · '+n+'/5 '+(n<5?tr('· Komplettera om du vill','· Add missing views if you like'):'✓');
+  });
   const confirm=el.querySelector('[data-confirm]');
   el.querySelector('#worn-new').onchange=e=>confirm.disabled=!e.target.checked;
   confirm.onclick=()=>{
@@ -123,9 +137,9 @@ export function checklist(idx, count=0) {
     if(sore)note.sore=Number(sore);
     closeSheet();
     const st=changeTo(putIn(ctx.state),idx,todayStr());
-    set({...st,notes:{...st.notes,[idx]:note}});
+    reversible({...st,notes:{...st.notes,[idx]:note}},()=>t('Skena')+' '+(idx+1)+' ✓ · '+(ctx.sched.next?t('Nästa byte')+' '+fmtDay(ctx.sched.next.start):fmtFull(ctx.sched.finishDate)));
     haptic('MEDIUM');
-    toast(t`Skena ${idx+1} är i. Lycka till!`);
+
   };
 }
 
@@ -137,6 +151,7 @@ register({
   },
   'week-report':weekly,
   routine:async({key})=>{
+    closeSheet();
     set(startBreak(ctx.state,key));
     haptic();
     if(isNative()) {
@@ -158,7 +173,7 @@ register({
   },
   travel:()=>{
     const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
-    const el=sheet(tr('Reseläge','Travel mode'),`<b>${esc(zone)}</b><p>${tr('Påminnelser följer telefonens lokala tid. Bytesdatum ligger kvar. Öppna appen när du har landat för att uppdatera tiderna.','Reminders use local time. Change dates stay fixed. Open the app after arrival to refresh reminders.')}</p><label class="switch">${tr('Meddela vid tidszonsbyte','Notify on time zone changes')}<input type="checkbox" ${ctx.state.settings.travelZone?'checked':''}></label>`);
+    const el=sheet(tr('Reseläge','Travel mode'),`<b>${esc(zone)} · ${fmtTime(Date.now())}</b><p>${t('Nästa byte')} · ${ctx.sched?.next?fmtFull(ctx.sched.next.start):'—'}</p><p>${t('Borsta och rengör')} · ${ctx.state.settings.cleanTimes.map(esc).join(' / ')}</p><p>${tr('Påminnelser följer telefonens lokala tid. Bytesdatum ligger kvar. Öppna appen när du har landat för att uppdatera tiderna.','Reminders use local time. Change dates stay fixed. Open the app after arrival to refresh reminders.')}</p><label class="switch">${tr('Meddela vid tidszonsbyte','Notify on time zone changes')}<input type="checkbox" ${ctx.state.settings.travelZone?'checked':''}></label>`);
     el.querySelector('input').onchange=e=>set(st=>({...st,settings:{...st.settings,travelZone:e.target.checked?zone:null}}));
   },
   'app-lock':async()=>{

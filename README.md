@@ -5,6 +5,16 @@ räknar bärtiden och sparar foton av tänderna inför varje ny skena.
 
 Allt sparas bara på telefonen: ingen inloggning, ingen server.
 
+## Huvudvyer
+
+Idag, Schema, Foton och Insikter är utformade för att rymmas på en stående mobilskärm med normal textstorlek. Detaljpaneler, historik och Mer kan rullas.
+
+- **Idag** visar bärtid eller en aktiv paustimer. Tryck på ringen för tidslinjen och på Redan i? för att rätta en pågående paus. Välj två snabbval under Mer → Rutiner och snabbval. Uttag, återinsättning och bekräftat byte kan ångras i sex sekunder om ingen senare ändring har sparats.
+- **Schema** visar månaden. Tryck på rubriken för årsöversikten och på kortet nedanför för agendan. Ändra schema innehåller även besök och hela skenlistan. Frågor till tandläkaren sparas gemensamt för alla besök.
+- **Foton** visar en vinkel åt gången. Svep mellan foton, tryck för helskärm eller öppna galleriet. Räknaren visar unika vinklar för aktuell skena.
+- **Insikter** visar upp till 7 eller 30 hela dagar eller hela behandlingen. Tryck på en stapel för datum och snitt. Rekord visar bästa sammanhängande sjudagarsperiod och total bärtid inklusive deldagar. Under Historik finns pauser, bärtid, anteckningar och länkar till bilder.
+- **Mer** har utfällbara inställningar.
+
 ## Funktioner
 
 - **Schema:** antal skenor, intervall och startdatum ger alla bytesdatum. Behåller man en skena längre,
@@ -21,7 +31,7 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
   snitt. Glömd tid ute kan läggas till i efterhand.
 - **Fotodagbok:** fem vinklar per skena, med en spökbild av förra fotot i kameran så att vinkeln blir lika.
   Fototips första gången, jämförelse före/efter med reglage, bildspel och en film att spara eller dela.
-- **Logg:** ömhet 1–5, passform och anteckning per skena, och snittbärtid för varje skena.
+- **Insikter:** ömhet 1–5, passform och anteckning per skena, och snittbärtid för varje skena.
 - **Widget** för hemskärmen och låsskärmen, med knapp för att ta ut och sätta i skenan (iOS 17).
 - **Live Activity:** tiden skenan är ute syns på låsskärmen, i Dynamic Island och på Apple Watch.
 - **Siri, Genvägar och snabbval:** ta ut och sätta i skenan utan att öppna appen.

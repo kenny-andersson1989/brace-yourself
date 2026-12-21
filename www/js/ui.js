@@ -45,12 +45,18 @@ export const icon = (name, size = 20, sw = 1.7) =>
 
 // --- Toast ---
 let toastTimer;
-export function toast(msg) {
+export function toast(msg, undo) {
   const el = document.getElementById('toast');
   el.textContent = msg;
+  if (undo) {
+    const button = document.createElement('button');
+    button.textContent = document.documentElement.lang === 'sv' ? 'Ångra' : 'Undo';
+    button.onclick = () => { el.classList.remove('show'); undo(); };
+    el.append(button);
+  }
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => { el.classList.remove('show'); el.replaceChildren(); }, undo ? 6000 : 2600);
 }
 
 // --- Ark nerifrån. html kan innehålla knappar med data-act; de hanteras av appens vanliga klickhanterare. ---
@@ -123,4 +129,3 @@ export function ring(pct, { size = 120, stroke = 12, label = '', sub = '' } = {}
       ${sub ? `<span class="label" style="margin-top:4px;font-size:11px">${sub}</span>` : ''}
     </div></div>`;
 }
-

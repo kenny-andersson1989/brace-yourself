@@ -3,7 +3,7 @@ import { weekly, checkZone } from './studio.js';
 
 import { ctx, set, go, actions, register, syncAll } from './core.js';
 import { takeEvents, applyEvents, onEvents } from './device.js';
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 import { applyLook, onSystemModeChange } from './appearance.js';
 import { icon, closeSheet, sheetOpen } from './ui.js';
 import { onTap } from './notify.js';
@@ -42,6 +42,7 @@ function render({ scrollTop = false } = {}) {
   const keepId = active && view.contains(active) && active.id ? active.id : null;
   const y = window.scrollY;
 
+  view.dataset.page = setup ? 'setup' : tab.id;
   view.innerHTML = screen.render();
   if (first && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     view.animate([{ opacity: .4, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
@@ -50,7 +51,10 @@ function render({ scrollTop = false } = {}) {
   if (keepId) document.getElementById(keepId)?.focus({ preventScroll: true });
 
   tabs.setAttribute('aria-label', t('Huvudmeny'));
-  tabs.innerHTML = setup ? '' : TABS.map((x) => `<button data-act="tab" data-tab="${x.id}" ${x.id === tab.id ? 'aria-current="page"' : ''} aria-label="${t(x.label)}">${icon(x.icon, 20)}<span>${t(x.label)}</span></button>`).join('');
+  tabs.innerHTML = setup ? '' : TABS.map((x) => {
+    const label = x.id === 'logg' ? (getLang()==='sv'?'Insikter':'Insights') : t(x.label);
+    return `<button data-act="tab" data-tab="${x.id}" ${x.id === tab.id ? 'aria-current="page"' : ''} aria-label="${label}">${icon(x.icon, 20)}<span>${label}</span></button>`;
+  }).join('');
   screen.mounted?.({ first });
 }
 ctx.render = render;
@@ -86,6 +90,8 @@ document.addEventListener('change', (e) => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && sheetOpen()) closeSheet();
 });
+
+setInterval(()=>{if(ctx.tab==='idag'&&!document.hidden)today.tick();},1000);
 
 // Idag-skärmen visar tider som rör sig: rita om varje halvminut, och när appen kommer tillbaka.
 setInterval(() => {

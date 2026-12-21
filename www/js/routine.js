@@ -49,3 +49,12 @@ export function report(st, now = Date.now()) {
 export function milestone(before,after) {
   return [100,75,50,25].find(n=>before*100<n && after*100>=n);
 }
+
+// Use the actual local midnight on days with a clock change.
+export function returnBy(st, now = Date.now()) {
+  const date = todayStr(new Date(now));
+  const worn = day(st,date,now)?.worn ?? 0;
+  const midnight = parseDate(addDays(date,1)).getTime();
+  const limit = midnight - Math.max(0,st.settings.wearGoal*hour-worn);
+  return limit > now ? limit : null;
+}
