@@ -40,7 +40,7 @@ export function render() {
   const om = s.outMinutes;
 
   return `
-    <header class="between"><h1 class="h2">${t('Mer')}</h1></header>
+    <header class="top-bar"><h1 class="h2">${t('Mer')}</h1></header>
 
     <section class="card">
       <span class="title">${t('Bärtid')}</span>
@@ -82,12 +82,7 @@ export function render() {
           <input type="checkbox" data-calendar ${s.calendar ? 'checked' : ''} ${isNative() ? '' : 'disabled'}></label></div>
       </div>
       <div class="list">
-        ${[
-          ['grid', 'Widget', 'Håll fingret på hemskärmen, tryck på + och välj Brace Yourself. Från widgeten kan du ta ut och sätta i skenan. Den finns också för låsskärmen.'],
-          ['timer', 'Timer på låsskärmen', 'När skenan är ute syns tiden på låsskärmen, i Dynamic Island och på Apple Watch.'],
-          ['mic', 'Siri och Genvägar', 'Säg ”Ta ut skenan i Brace Yourself” eller ”Sätt i skenan i Brace Yourself”. Du kan också lägga det på Åtgärdsknappen.'],
-          ['tooth', 'Snabbval', 'Håll fingret på appikonen för att ta ut eller sätta i skenan direkt.'],
-        ].map(([ic, title, d]) => `<div class="item" style="cursor:default"><span class="badge">${icon(ic, 18)}</span><span style="flex:1"><span class="title" style="display:block;font-size:14px">${t(title)}</span><span class="small muted">${t(d)}</span></span></div>`).join('')}
+        <button class="item" data-act="iphone-tips"><span class="badge">${icon('grid', 18)}</span><span style="flex:1;min-width:0"><span class="title" style="display:block;font-size:14px">${t('Widget, Siri och låsskärmen')}</span><span class="small muted">${t('Ta ut och sätt i skenan utan att öppna appen')}</span></span>${icon('chevron', 18)}</button>
       </div>
     </section>
 
@@ -182,6 +177,17 @@ export async function onRestore(el) {
 }
 
 register({
+  'iphone-tips': () => openSheet(`
+    <h2 class="h2">${t('Widget, Siri och låsskärmen')}</h2>
+    <div class="list">
+        ${[
+          ['grid', 'Widget', 'Håll fingret på hemskärmen, tryck på + och välj Brace Yourself. Från widgeten kan du ta ut och sätta i skenan. Den finns också för låsskärmen.'],
+          ['timer', 'Timer på låsskärmen', 'När skenan är ute syns tiden på låsskärmen, i Dynamic Island och på Apple Watch.'],
+          ['mic', 'Siri och Genvägar', 'Säg ”Ta ut skenan i Brace Yourself” eller ”Sätt i skenan i Brace Yourself”. Du kan också lägga det på Åtgärdsknappen.'],
+          ['tooth', 'Snabbval', 'Håll fingret på appikonen för att ta ut eller sätta i skenan direkt.'],
+        ].map(([ic, title, d]) => `<div class="item" style="cursor:default"><span class="badge">${icon(ic, 18)}</span><span style="flex:1"><span class="title" style="display:block;font-size:14px">${t(title)}</span><span class="small muted">${t(d)}</span></span></div>`).join('')}
+    </div>
+    <button class="btn ghost block" data-act="close-sheet">${t('Stäng')}</button>`, { label: t('Widget, Siri och låsskärmen') }),
   perm: async () => {
     const p = await requestPermission();
     perm = p;

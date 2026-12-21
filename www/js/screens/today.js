@@ -20,9 +20,9 @@ export function render() {
   if (!s) return '';
   const today = todayStr();
   return `
-    <header class="between">
-      <button class="pill" data-act="go" data-tab="schema">${t`Skena ${s.curIdx + 1} / ${s.total}`}</button>
-      <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell')}</button>
+    <header class="top-bar"><h1 class="h2">${t('Idag')}</h1>
+      <div class="row" style="gap:8px"><button class="pill" data-act="go" data-tab="schema">${t`Skena ${s.curIdx + 1} / ${s.total}`}</button>
+      <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button></div>
     </header>
     ${lead(s)}
     ${s.changeDue ? dueCard(s) : ''}
@@ -33,16 +33,16 @@ export function render() {
 }
 
 function lead(s) {
-  if (s.finished) return `<h1 class="lead">${t('Du har gått igenom <b>alla skenor</b>. Snyggt jobbat!')}</h1>`;
+  if (s.finished) return `<p class="lead">${t('Du har gått igenom <b>alla skenor</b>. Snyggt jobbat!')}</p>`;
   const nextN = s.next ? s.next.idx + 1 : null;
   if (s.changeDue) {
     const late = s.overdueDays ? `, <b class="nowrap">${tn(s.overdueDays, 'dag sent', 'dagar sent')}</b>` : '';
-    return `<h1 class="lead">${t`Dags att byta till <b>skena ${nextN}</b>${late}.`}</h1>`;
+    return `<p class="lead">${t`Dags att byta till <b>skena ${nextN}</b>${late}.`}</p>`;
   }
   if (!s.next) {
-    return `<h1 class="lead">${t`Din <b>sista skena</b>, klar <b class="nowrap">${relDays(s.daysToChange)}</b>.`}</h1>`;
+    return `<p class="lead">${t`Din <b>sista skena</b>, klar <b class="nowrap">${relDays(s.daysToChange)}</b>.`}</p>`;
   }
-  return `<h1 class="lead">${t`Byt till <b>skena ${nextN}</b> <b class="nowrap">${relDays(s.daysToChange)}</b>, ${esc(fmtDay(s.next.start))}.`}</h1>`;
+  return `<p class="lead">${t`Byt till <b>skena ${nextN}</b> <b class="nowrap">${relDays(s.daysToChange)}</b>, ${esc(fmtDay(s.next.start))}.`}</p>`;
 }
 
 function dueCard(s) {
@@ -112,7 +112,7 @@ function weekCard(st) {
   const goal = st.settings.wearGoal;
   const labels = days.map((d, i) => (i === 6 ? t('Igår') : weekday(d.date)));
   return `<button class="card" data-act="go" data-tab="logg" style="gap:10px">
-    <div class="between"><span class="title">${t('Bärtid, senaste veckan')}</span>
+    <div class="between"><span class="title">${t('Senaste veckan')}</span>
       ${avg != null ? `<span class="chip">${t`Snitt ${fmtDuration(avg, { short: true })}`}</span>` : `<span class="chip grey">${t`Mål ${goal} t`}</span>`}</div>
     <div style="position:relative">
       <span class="small muted" style="position:absolute;left:4px;top:${goalTop(goal) - 22}px">${t`mål ${goal} t`}</span>
@@ -164,9 +164,10 @@ function retainer() {
   const nights = st.retainerNights || {};
   const days = Array.from({ length: 14 }, (_, i) => addDays(today, i - 13));
   return `
-    <header class="between"><span class="pill">${t('Retainerfas')}</span>
-      <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell')}</button></header>
-    <h1 class="lead">${t`Retainern i <b>natt</b>, kl <b>${esc(st.retainer.time)}</b>.`}</h1>
+    <header class="top-bar"><h1 class="h2">${t('Idag')}</h1>
+      <div class="row" style="gap:8px"><span class="pill">${t('Retainerfas')}</span>
+      <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button></div></header>
+    <p class="lead">${t`Retainern i <b>natt</b>, kl <b>${esc(st.retainer.time)}</b>.`}</p>
     <section class="card">
       <div class="title">${t('Senaste två veckorna')}</div>
       <div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px">

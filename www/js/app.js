@@ -44,7 +44,7 @@ function render({ scrollTop = false } = {}) {
   if (keepId) document.getElementById(keepId)?.focus({ preventScroll: true });
 
   tabs.setAttribute('aria-label', t('Huvudmeny'));
-  tabs.innerHTML = setup ? '' : TABS.map((x) => `<button data-act="tab" data-tab="${x.id}" ${x.id === tab.id ? 'aria-current="page"' : ''} aria-label="${t(x.label)}">${icon(x.icon, 22)}<span>${t(x.label)}</span></button>`).join('');
+  tabs.innerHTML = setup ? '' : TABS.map((x) => `<button data-act="tab" data-tab="${x.id}" ${x.id === tab.id ? 'aria-current="page"' : ''} aria-label="${t(x.label)}">${icon(x.icon, 22)}</button>`).join('');
   screen.mounted?.({ first });
 }
 ctx.render = render;

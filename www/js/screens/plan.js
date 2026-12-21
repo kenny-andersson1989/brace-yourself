@@ -55,7 +55,7 @@ export function render() {
 
   const left = s.total - s.curIdx - 1;
   return `
-    <header class="between"><h1 class="h2">${t('Schema')}</h1>
+    <header class="top-bar"><h1 class="h2">${t('Schema')}</h1>
       ${streakN ? `<span class="chip">${icon('check', 14, 2.4)} ${t`${tn(streakN, 'dag', 'dagar')} i rad`}</span>` : ''}</header>
 
     ${calendarCard(st, s)}
@@ -67,11 +67,12 @@ export function render() {
           <div class="title">${esc(s.next ? fmtDay(s.current.end) : fmtDay(s.current.plannedEnd))}</div></div></div>
       <div class="bar"><div style="width:${(s.progress * 100).toFixed(1)}%"></div></div>
       <div class="small muted">${t`${Math.round(s.progress * 100)} % klart.`} ${left ? t`${tn(left, 'skena', 'skenor')} kvar efter den här, klar ${esc(fmtFull(s.finishDate))}.` : t('Det här är sista skenan.')}</div>
-      <div class="grid2">
-        ${s.next ? `<button class="btn small" data-act="change-now">${t('Byt nu')}</button>` : ''}
-        <button class="btn ghost small" data-act="keep">${t('Behåll längre')}</button>
-        <button class="btn ghost small" data-act="lost">${t('Tappad eller trasig')}</button>
-        <button class="btn ghost small" data-act="jump">${t('Hoppa till skena')}</button>
+      ${s.next ? `<button class="btn block ${s.changeDue ? "" : "ghost"}" data-act="change-now">${t`Byt till skena ${s.curIdx + 2} nu`}</button>` : ''}
+      <div class="list">
+        ${[['keep', 'timer', 'Behåll längre', 'Flytta nästa byte och alla efter'],
+          ['lost', 'alert', 'Tappad eller trasig', 'Gå tillbaka eller vidare en skena'],
+          ['jump', 'swap', 'Hoppa till skena', 'Om tandläkaren har sagt en annan skena']]
+          .map(([act, ic, title, sub]) => `<button class="item" data-act="${act}"><span class="badge">${icon(ic, 18)}</span><span style="flex:1;min-width:0"><span class="title" style="display:block;font-size:14px">${t(title)}</span><span class="small muted">${t(sub)}</span></span>${icon('chevron', 18)}</button>`).join('')}
       </div>
     </section>
 
@@ -87,7 +88,7 @@ export function render() {
     </section>
 
     <section class="card">
-      <span class="title">${t('Behandling')}</span>
+      <span class="title">${t('Omgångar')}</span>
       <div class="list">
         ${st.phases.map((p, i) => `<button class="item" data-act="phase-edit" data-i="${i}"><span class="badge">${icon('tooth', 18)}</span>
           <span style="flex:1"><span class="title" style="display:block;font-size:14px">${esc(phaseLabel(p.name))}</span><span class="small muted">${t`${tn(p.count, 'skena', 'skenor')}, ${tn(p.interval, 'dag', 'dagar')} per skena`}</span></span>${icon('chevron', 18)}</button>`).join('')}
@@ -104,6 +105,17 @@ let showAll = false;
 
 export function mounted() {
   document.querySelector('details.aligners')?.addEventListener('toggle', (e) => { showAll = e.target.open; });
+  // Svep åt sidan i kalendern för att byta månad, som i iPhonens kalender.
+  const cal = document.getElementById('cal');
+  let x0 = null, y0 = 0;
+  cal?.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+  cal?.addEventListener('touchend', (e) => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
+    x0 = null;
+    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    cal.querySelector(`[data-act="cal-move"][data-d="${dx < 0 ? 1 : -1}"]:not([disabled])`)?.click();
+  });
 }
 
 function calendarCard(st, s) {
@@ -121,13 +133,13 @@ function calendarCard(st, s) {
     if (!d) return '<span></span>';
     const ds = dayStatus(st, d);
     const ev = dayEvents(st, s, d);
-    const cls = ['cal-day', ds.status, d === today ? 'is-today' : ''].join(' ');
+    const cls = ['cal-day', ds.status, d === today ? 'is-today' : '', d < today && ds.status === 'none' ? 'past' : ''].join(' ');
     const marks = (ev.change != null || ev.finish ? '<i class="mk change"></i>' : '') + (ev.appts.length ? '<i class="mk appt"></i>' : '');
     const label = [fmtLong(d), statusLabel(ds.status), ev.change != null ? t`Byte till skena ${ev.change + 1}` : '', ev.appts.length ? t('Tandläkarbesök') : ''].filter(Boolean).join(', ');
     return `<button class="${cls}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}"><span>${parseDate(d).getDate()}</span>${marks}</button>`;
   }).join('');
   const sum = monthSummary(st, y, m);
-  return `<section class="card">
+  return `<section class="card" id="cal">
     <div class="between">
       <button class="iconbtn" data-act="cal-move" data-d="-1" aria-label="${t('Föregående månad')}" ${canPrev ? '' : 'disabled'}><span style="display:inline-flex;transform:rotate(180deg)">${icon('chevron', 20)}</span></button>
       <span class="title">${esc(monthName(m))} ${y}</span>
@@ -137,7 +149,7 @@ function calendarCard(st, s) {
     <div class="cal">${cells}</div>
     <div class="cal-legend small muted">
       <span><i class="dot met"></i>${t('Målet nått')}</span><span><i class="dot missed"></i>${t('Under målet')}</span>
-      <span><i class="mk change"></i>${t('Byte')}</span><span><i class="mk appt"></i>${t('Tandläkarbesök')}</span>
+      <span><i class="mk change"></i>${t('Byte')}</span><span><i class="mk appt"></i>${t('Tandläkare')}</span>
     </div>
     ${sum.counted ? `<p class="small soft">${t`${sum.met} av ${sum.counted} dagar nådde målet den här månaden.`}</p>` : ''}
     ${(view.y !== monthOf(today).y || view.m !== monthOf(today).m) ? `<button class="btn ghost small" data-act="cal-today">${t('Till idag')}</button>` : ''}

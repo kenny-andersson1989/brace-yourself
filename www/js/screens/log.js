@@ -2,7 +2,7 @@
 
 import { ctx, set, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
-import { todayStr, fmtDay, fmtDuration, fmtTime, parseDate, addDays } from '../dates.js';
+import { todayStr, fmtDuration, fmtTime, parseDate, addDays } from '../dates.js';
 import * as wear from '../wear.js';
 import { t } from '../i18n.js';
 
@@ -20,15 +20,13 @@ export function render() {
   if (!s) return '';
   const idx = s.curIdx;
   const note = st.notes[idx] || {};
-  const days = wear.lastDays(st, 14).reverse();
-  const goal = st.settings.wearGoal * H;
   const avg7 = wear.average(st, 7);
   const avg30 = wear.average(st, 30);
   const todayStart = parseDate(todayStr()).getTime();
   const todays = st.out.map((o, i) => ({ ...o, i })).filter((o) => (o.e ?? Date.now()) >= todayStart).reverse();
 
   return `
-    <header class="between"><h1 class="h2">${t('Logg')}</h1></header>
+    <header class="top-bar"><h1 class="h2">${t('Logg')}</h1></header>
 
     <section class="card">
       <div class="between"><span class="title">${t`Hur känns skena ${idx + 1}?`}</span>${note.text || note.sore ? `<span class="chip">${t('Sparad')}</span>` : ''}</div>
@@ -55,15 +53,7 @@ export function render() {
         <div><div class="label">${t('Snitt 7 dagar')}</div><div class="h2 num">${avg7 != null ? fmtDuration(avg7, { short: true }) : '–'}</div></div>
         <div><div class="label">${t('Snitt 30 dagar')}</div><div class="h2 num">${avg30 != null ? fmtDuration(avg30, { short: true }) : '–'}</div></div>
       </div>
-      <div class="list">
-        ${days.filter((d) => d.worn != null && d.date !== todayStr()).map((d) => {
-          const pct = Math.min(1, d.worn / (d.partial ? d.span : 24 * H));
-          const ok = d.partial || d.worn >= goal;
-          return `<div style="gap:10px"><span class="small" style="width:82px;flex-shrink:0">${esc(fmtDay(d.date))}</span>
-            <div class="bar" style="flex:1"><div style="width:${(pct * 100).toFixed(1)}%;${ok ? '' : 'background:var(--warn)'}"></div></div>
-            <span class="num small" style="width:88px;flex-shrink:0;text-align:right">${fmtDuration(d.worn, { short: true })}</span></div>`;
-        }).join('') || `<p class="small muted">${t('Här visas bärtiden dag för dag när första hela dagen är slut. Tryck på Ta ut skenan på Idag varje gång du tar ut den.')}</p>`}
-      </div>
+      <button class="item-link" data-act="go" data-tab="schema">${icon('calendar', 16)}<span style="flex:1;text-align:left">${t('Dag för dag finns i kalendern under Schema')}</span>${icon('chevron', 16)}</button>
     </section>
 
     ${perAligner(st, s)}`;
@@ -82,7 +72,7 @@ function perAligner(st, s) {
     if (avg == null && !n.sore && !fit && !n.text) return '';
     return `<div class="col" style="gap:6px;align-items:stretch;padding:12px 0">
       <div class="between"><span class="title" style="font-size:14px">${t`Skena ${it.idx + 1}`}${it.status === 'current' ? ` <span class="chip">${t('Nu')}</span>` : ''}</span>
-        <span class="num small" style="${avg != null && avg < goal ? 'color:var(--warn)' : ''}">${avg != null ? fmtDuration(avg, { short: true }) : t('Ingen bärtid')}</span></div>
+        <span class="num small" style="${avg != null && avg < goal ? 'color:var(--warn)' : ''}">${avg != null ? fmtDuration(avg, { short: true }) : '–'}</span></div>
       ${n.sore || fit ? `<div class="row" style="gap:8px">${n.sore ? `<span class="soremeter" aria-label="${t`Ömhet ${n.sore} av 5`}">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= n.sore ? 'on' : ''}"></i>`).join('')}</span><span class="small muted">${t`Ömhet ${n.sore}/5`}</span>` : ''}${fit ? `<span class="small muted">· ${esc(fit)}</span>` : ''}</div>` : ''}
       ${n.text ? `<div class="small soft">${esc(n.text)}</div>` : ''}</div>`;
   }).filter(Boolean);

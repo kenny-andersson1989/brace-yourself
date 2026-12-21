@@ -1,6 +1,6 @@
 // Foton: alla bilder per vinkel, jämförelse före/efter och bildspel genom hela behandlingen.
 
-import { ctx, register } from '../core.js';
+import { ctx, register, actions } from '../core.js';
 import { ANGLES } from '../store.js';
 import * as photos from '../photos.js';
 import { esc, icon, openSheet, closeSheet, confirmSheet, toast } from '../ui.js';
@@ -17,7 +17,7 @@ export function render() {
   const s = ctx.sched;
   if (!s) return '';
   return `
-    <header class="between"><h1 class="h2">${t('Foton')}</h1></header>
+    <header class="top-bar"><h1 class="h2">${t('Foton')}</h1><button class="iconbtn" data-act="photo-guide" aria-label="${t('Fototips')}">${icon('bulb', 20)}</button></header>
     <h2 class="lead" style="font-size:22px">${t('Ta foton när du <b>byter skena</b>, så ser du <b>hur tänderna flyttar sig</b>.')}</h2>
     <button class="btn block" data-act="capture">${icon('camera', 18)} ${t`Ta foton av skena ${s.curIdx + 1}`}</button>
     <div class="angles" role="group" aria-label="${t('Vinkel')}">
@@ -26,8 +26,6 @@ export function render() {
     <div class="grid2">
       <button class="btn ghost small" data-act="compare">${icon('compare', 16)} ${t('Jämför')}</button>
       <button class="btn ghost small" data-act="slideshow">${icon('play', 16)} ${t('Spela upp')}</button>
-      <button class="btn ghost small" data-act="film">${icon('film', 16)} ${t('Spara film')}</button>
-      <button class="btn ghost small" data-act="photo-guide">${icon('bulb', 16)} ${t('Fototips')}</button>
     </div>
     <div id="photo-grid" class="photos" aria-live="polite"></div>
     <p class="small muted" style="padding:0 4px">${t('Bilderna sparas bara på din telefon.')}</p>`;
@@ -127,7 +125,7 @@ register({
     let i = 0, timer = null, playing = true;
     const el = overlay(`
       <div class="top"><button class="iconbtn" data-x="close" aria-label="${t('Stäng')}">${icon('close')}</button>
-        <div class="title" data-x="label"></div><span style="width:44px"></span></div>
+        <div class="title" data-x="label"></div><button class="iconbtn" data-x="film" aria-label="${t('Spara film')}">${icon('film', 20)}</button></div>
       <div class="compare"><img alt="" data-x="img"></div>
       <div class="bottom">
         <input type="range" min="0" max="${list.length - 1}" value="0" aria-label="${t('Skena')}" data-x="pos">
@@ -148,6 +146,7 @@ register({
     el.querySelector('[data-x="toggle"]').addEventListener('click', () => (playing ? stop() : play()));
     el.querySelector('[data-x="pos"]').addEventListener('input', (e) => { stop(); i = Number(e.target.value); show(); });
     el.querySelector('[data-x="close"]').addEventListener('click', () => { stop(); closeOverlay(); });
+    el.querySelector('[data-x="film"]').addEventListener('click', () => { stop(); closeOverlay(); actions.film(); });
     show();
     if (!reduce && list.length > 1) play(); else stop();
   },

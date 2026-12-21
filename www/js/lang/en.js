@@ -113,7 +113,7 @@ export default {
   'I sedan {0}': 'In since {0}',
   'Ta ut skenan': 'Take the aligner out',
   'Kurvan över veckans bärtid visas när du har två hela dagar. Tryck på Ta ut skenan varje gång du tar ut den, så blir den rätt.': 'The chart of this week\'s wear time appears once you have two full days. Tap Take the aligner out every time you take it out, so it stays accurate.',
-  'Bärtid, senaste veckan': 'Wear time, last week',
+  'Senaste veckan': 'Last week',
   'Snitt {0}': 'Average {0}',
   'Mål {0} t': 'Goal {0} h',
   'mål {0} t': 'goal {0} h',
@@ -429,7 +429,7 @@ export default {
   'Brace Yourself ersätter inte råd från din tandläkare.': 'Brace Yourself does not replace advice from your dentist.',
 
   // Calendar
-  '{0} i rad': '{0} streak',
+  '{0} i rad': '{0} in a row',
   '{0} st': '{0}',
   'Byte till skena {0}': 'Switch to aligner {0}',
   'Bytte till skena {0}': 'Switched to aligner {0}',
@@ -447,4 +447,15 @@ export default {
   'Skenan var inte ute den här dagen.': 'The aligner was not out this day.',
   'dag {0} av {1}': 'day {0} of {1}',
   'Lägg till tandläkarbesök': 'Add dentist appointment',
+
+  // Layout review
+  'Byt till skena {0} nu': 'Switch to aligner {0} now',
+  'Flytta nästa byte och alla efter': 'Move the next switch and all after it',
+  'Gå tillbaka eller vidare en skena': 'Go back or forward one aligner',
+  'Om tandläkaren har sagt en annan skena': 'If your dentist told you another aligner',
+  'Omgångar': 'Sets',
+  'Dag för dag finns i kalendern under Schema': 'Day by day is in the calendar under Schedule',
+  'Widget, Siri och låsskärmen': 'Widget, Siri and Lock Screen',
+  'Ta ut och sätt i skenan utan att öppna appen': 'Take the aligner out or put it in without opening the app',
+  'Tandläkare': 'Dentist',
 };
