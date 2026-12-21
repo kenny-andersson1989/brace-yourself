@@ -15,10 +15,12 @@ export function remaining(st, now = Date.now()) {
   return {total, left:Math.max(0,total-(stats?.out||0))};
 }
 
-export function startBreak(st, key, now = Date.now()) {
-  if (!Object.prototype.hasOwnProperty.call(presets,key)) return st;
+export function startBreak(st, key, now = Date.now(), customMinutes) {
+  if (key !== 'custom' && !Object.hasOwn(presets,key)) return st;
+  const duration = key === 'custom' ? customMinutes : minutes(st.settings,key);
+  if (!Number.isInteger(duration) || duration < 1 || duration > 1440) return st;
   const next = takeOut(st,now);
-  const finish = now + minutes(st.settings,key)*60000;
+  const finish = now + duration*60000;
   const date = todayStr(new Date(now));
   const evening = at(date,st.settings.cleanTimes[1] || '21:30').getTime();
   const night = key === 'brush' && (now >= Math.min(evening,at(date,'17:00').getTime()) || new Date(now).getHours()<4);

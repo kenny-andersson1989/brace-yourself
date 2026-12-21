@@ -51,3 +51,14 @@ test('kvällsborstning ersätter närliggande ordinarie rengöringsnotis',()=>{
   assert.equal(list.filter(n=>+n.at===+date+300000).length,1);
   assert.ok(list.some(n=>n.kind==='clean' && n.at.getDate()===11));
 });
+
+test('egen paus över midnatt ger en påminnelse som tas bort vid tidig återkomst',()=>{
+  const state=st();
+  state.settings.remind.outTooLong=false;
+  const now=+new Date(2027,0,10,23,50);
+  for(const n of [0,-1,1.5,1441,NaN]) assert.equal(startBreak(state,'custom',now,n),state);
+  const out=startBreak(state,'custom',now,37);
+  const reminders=s=>plan(s,new Date(now)).filter(n=>n.kind==='out').map(n=>+n.at);
+  assert.deepEqual(reminders(out),[now+37*60000]);
+  assert.deepEqual(reminders(putIn(out,now+600000)),[]);
+});

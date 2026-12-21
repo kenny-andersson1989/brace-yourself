@@ -25,7 +25,7 @@ Du kan använda appen utan konto. Dina anteckningar och foton lagras lokalt. Du 
 - Testa nekad behörighet för kamera, kalender och notiser. Prova kalendern med ett separat testkonto. Kontrollera även att Radera allt städar appens kalender.
 - Fotografera med testmotiv. Exportera PDF, film och säkerhetskopia. Återställ från kopian på en testtelefon och jämför bilder och logg. Prova avbruten delning och felaktig fil.
 - Kontrollera appens integritetsuppgifter, systembehörigheter, supportadress och integritetspolicy före inskick. Kalenderhändelser kan synkas av användarens kalenderkonto. Vanlig JSON, film och PDF saknar lösenordsskydd. Krypterad kopia väljs separat.
-- Ta skärmbilder med påhittad historik och utan personuppgifter. Visa Idag, tidslinjen, Schema, fotoläget och Logg.
+- Ta skärmbilder med påhittad historik och utan personuppgifter. Visa Idag, tidslinjen, Kalender, fotoläget och Min resa.
 
 ## Ny kontroll före TestFlight
 

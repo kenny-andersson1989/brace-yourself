@@ -46,7 +46,7 @@ export function plan(state, now = new Date()) {
         const mins = first + step * (k - 1);
         const time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} ${t('t')}${mins % 60 ? ` ${mins % 60} min` : ''}`;
         add('out', new Date(o.s + mins * 60000), t`Skenan har varit ute i ${time}`,
-          k === 1 ? t('Borsta tänderna, skölj skenan och sätt i den igen.') : (getLang()==='sv'?'Har du redan satt tillbaka skenan? Justera tiden på Idag.':'Already put it back? Adjust the time on Today.'));
+          k === 1 ? t('Borsta tänderna, skölj skenan och sätt i den igen.') : t('Sätt i skenan igen.'));
       }
     }
 
@@ -60,7 +60,7 @@ export function plan(state, now = new Date()) {
         let when = at(day, s.changeTime);
         if (i === 0 && when <= now) when = at(addDays(today, 1), s.changeTime); // försenat byte: påminn igen imorgon
         add('change', when, i === 0 && sched.overdueDays ? t`Bytet till skena ${it.idx + 1} väntar` : t`Dags att byta till skena ${it.idx + 1}`,
-          t('Ta foton på tänderna först, så syns dina framsteg.'), 'foton');
+          (getLang()==='sv'?'Ta ett foto framifrån för att följa dina framsteg.':'Take a front photo to track your progress.'), 'foton');
       });
       if (!sched.next && !sched.finished) {
         add('change', at(sched.current.plannedEnd, s.changeTime), t('Sista skenan är klar'), t('Grattis! Prata med din tandläkare om nästa steg.'));

@@ -8,19 +8,8 @@ import { requestPermission, reschedule } from '../notify.js';
 import { isNative } from '../native.js';
 import { t, getLang } from '../i18n.js';
 
-// Genomskinlig skena byggd av spegelvända, individuella tandfickor.
 export function aligner() {
-  const pockets = [[18,116,38,47,-7],[52,108,32,43,-17],[78,92,28,40,-30],[95,71,26,34,-38],[106,50,24,30,-33],[113,30,22,26,-26],[117,12,20,23,-23]];
-  const side = pockets.map(([x,y,w,h,r]) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${w/40} ${h/48})">
-    <path d="M-19 0Q-16 -9 -6 -5Q0 -2 9 -6Q19 -8 19 2L17 32Q16 42 8 43L-11 43Q-19 42 -19 32Z" fill="url(#ice)" stroke="currentColor" stroke-opacity=".7"/>
-    <path d="M-18 2Q-4 12 18 2M-15 9L-14 32Q-14 39 -8 39H9" stroke="white" opacity=".8" fill="none" stroke-width="1.6"/>
-    <path d="M-9 10L-7 32M13 8L12 34" stroke="white" opacity=".22" stroke-width="4"/>
-  </g>`).reverse().join('');
-  return `<svg class="aligner" viewBox="-170 -15 340 205" aria-hidden="true">
-    <defs><linearGradient id="ice" x2="1" y2=".35"><stop stop-color="currentColor" stop-opacity=".6"/><stop offset=".27" stop-color="white" stop-opacity=".42"/><stop offset=".63" stop-color="currentColor" stop-opacity=".08"/><stop offset="1" stop-color="currentColor" stop-opacity=".65"/></linearGradient></defs>
-    <g transform="rotate(-10 0 84)"><g transform="scale(-1 1)">${side}</g>${side}</g>
-    <path d="M-74 26q0 12 -11 13q11 0 11 13q1 -13 11 -13q-11 -1 -11 -13M122 114q0 8 -8 9q8 0 8 9q1 -9 8 -9q-8 -1 -8 -9" fill="currentColor"/>
-  </svg>`;
+  return '<img class="clear-tray" src="clear-aligner.png" alt="">';
 }
 
 const form = { total: 20, current: 1, startedOn: todayStr(), interval: 10, wearGoal: 22, changeTime: '20:00', midnight: false, step: 0 };
@@ -120,7 +109,7 @@ export function render() {
       </div>
     </div>
     <label class="switch card"><span><span class="title">${t('Räkna från midnatt')}</span>
-      <span class="small muted" style="display:block">${t('Annars börjar bärtiden nu. Tidigare pauser kan fyllas i under Logg.')}</span></span>
+      <span class="small muted" style="display:block">${t('Annars börjar bärtiden nu. Tidigare pauser kan fyllas i på Idag.')}</span></span>
       <input type="checkbox" data-bind="midnight" ${f.midnight?'checked':''}></label>
     ${summary()}
     <button class="btn block" data-act="setup-done">${t('Spara och fortsätt')}</button>`;

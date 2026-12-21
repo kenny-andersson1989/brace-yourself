@@ -19,16 +19,15 @@ export function render() {
   const st=ctx.state, s=ctx.sched;
   if(!s)return '';
   const next=st.appointments.filter(a=>a.date>=todayStr()).sort((a,b)=>a.date.localeCompare(b.date))[0];
-  return `<header class="top-bar"><h1 class="h2">${t('Schema')}</h1>
-    <button class="pill" data-act="questions">${next?fmtDay(next.date)+' · ':''}${tr('Frågor','Questions')}${st.questions?' •':''}</button>
+  return `<header class="top-bar"><h1 class="h2">${t('Kalender')}</h1>
+    <button class="pill" data-act="questions">${next?'<span class="visit-date">'+fmtShort(next.date)+' · </span>':''}${tr('Frågor','Questions')}${st.questions?' •':''}</button>
     <button class="iconbtn" data-act="appt-new" aria-label="${t('Lägg till')}">${icon('plus',20)}</button></header>
     ${calendarCard(st,s)}
     <button class="card tight" data-act="agenda">
       <span class="between"><b>${t('Skena')} ${s.curIdx+1}/${s.total}</b><span class="small soft">${s.paused?tr('Pausad','Paused'):s.next?t('Nästa byte')+' '+fmtDay(s.next.start):t('Sista skenan klar')+' '+fmtDay(s.finishDate)}</span></span>
       <span class="route"><i style="width:${100*s.progress}%"></i></span>
       <span class="between small muted">${tr('Månadens agenda','Month agenda')} ${icon('chevron',16)}</span></button>
-    <div class="grid2"><button class="btn ghost small" data-act="journey">${tr('Min resa','Progress')}</button>
-      <button class="btn small" data-act="plan-options">${tr('Ändra schema','Edit plan')}</button></div>`;
+    <button class="btn small" data-act="plan-options">${tr('Ändra behandlingsplan','Edit plan')}</button>`;
 }
 
 register({
@@ -83,7 +82,7 @@ function options() {
   const rows = (done.length
     ? `<details><summary class="small muted" style="cursor:pointer;padding:10px 0">${t`Visa ${tn(done.length, 'klar skena', 'klara skenor')}`}</summary>${done.map(row).join('')}</details>`
     : '') + rest.map(row).join('');
-  return `<h2 class="h2">${t('Schema')}</h2>
+  return `<h2 class="h2">${tr('Behandlingsplan','Treatment plan')}</h2>
 
     <section class="card">
       <div class="between" style="align-items:flex-start">

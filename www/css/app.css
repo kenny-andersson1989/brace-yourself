@@ -352,14 +352,9 @@ button.card { width: 100%; text-align: left; color: inherit; font: inherit; curs
 .stage { position: relative; flex: 1; overflow: hidden; background: #000; }
 .stage video, .stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .stage .ghost { opacity: .35; pointer-events: none; }
-.stage .guide { position: absolute; left: 12%; right: 12%; top: 38%; height: 24%; border: 1.5px dashed var(--green); opacity: .6; border-radius: 46%; pointer-events: none; }
 .mirror { transform: scaleX(-1); }
 .shutter { width: 74px; height: 74px; border-radius: 50%; border: 4px solid #fff; background: none; padding: 5px; }
 .shutter::after { content: ''; display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--green); }
-.angles { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
-.angles::-webkit-scrollbar { display: none; }
-.angles button { flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--edge-2); background: none; color: var(--soft); font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
-.angles button[aria-pressed="true"] { background: var(--teal); color: var(--accent); border-color: var(--teal); }
 
 /* Foton */
 .photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
@@ -395,8 +390,6 @@ svg text { font-family: var(--font); }
 
 /* Kameran och fotovisningen är alltid mörka, även i ljust läge. */
 [data-mode="light"] .overlay { --text: #fff; --soft: #D3D9DB; --muted: #9AA4A6; --teal: rgba(255,255,255,.14); --accent: var(--green); --edge: rgba(255,255,255,.14); --edge-2: rgba(255,255,255,.24); color: #fff; color-scheme: dark; }
-
-.overlay .angles button { border-color: rgba(255,255,255,.18); background: rgba(0,0,0,.4); }
 
 /* Temaval i Mer */
 .themes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
@@ -470,7 +463,6 @@ details.aligners[open] summary svg { transform: rotate(90deg); }
 
 /* Veckoprickarna på Idag använder kalenderns rutor i mindre storlek. */
 .week-dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
-.week-dots .cal-day { width: 36px; height: 36px; aspect-ratio: auto; font-size: 12px; }
 
 /* Siffra med minus och plus i inställningarna */
 .numrow { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--soft); min-height: 44px; }
@@ -512,13 +504,12 @@ body { -webkit-font-smoothing:antialiased }
 #view:has(.welcome) { padding-bottom:calc(var(--safe-bottom) + 22px) }
 .wordmark { display:flex; align-items:center; gap:10px; font-size:19px; font-weight:600; letter-spacing:-.65px }
 .wordmark svg { color:var(--accent) }
-.aligner { align-self:center; width:100%; height:clamp(142px,28svh,260px); color:var(--accent); background:radial-gradient(closest-side,var(--glow),transparent); filter:drop-shadow(0 10px 12px var(--glow)) }
 .welcome .lead { letter-spacing:-1.35px; line-height:1.17 }
 .welcome .lead b:last-child { color:var(--accent) }
 .welcome p { margin:0; line-height:1.55 }
 .date-kicker { font-size:11px; font-weight:500; color:var(--muted); letter-spacing:.045em }
 .date-kicker::first-letter { text-transform:uppercase }
-.change-summary .lead { padding:0; font-size:clamp(18px,5vw,22px); letter-spacing:-.5px; line-height:1.4 }
+
 .route,.time-track { position:relative; height:4px; background:var(--track); border-radius:10px; overflow:hidden; margin-top:12px }
 .route i { display:block; height:100%; border-radius:inherit; background:var(--green) }
 .dial-card { background:radial-gradient(ellipse at 50% 30%,var(--glow),transparent 63%),var(--card); gap:12px; padding:16px 20px }
@@ -537,7 +528,6 @@ body { -webkit-font-smoothing:antialiased }
 .trend span { background:var(--track); display:flex; flex:1; border-radius:7px; align-items:end; overflow:hidden }
 .trend i { width:100%; border-radius:7px }
 @media (prefers-reduced-motion:no-preference) {
- .aligner { animation:settle .95s cubic-bezier(.16,.88,.29,1) both }
  .trend i { transform-origin:bottom; animation:grow .38s ease-out }
 }
 @keyframes settle { from { opacity:0; transform:translateY(14px) rotate(5deg) scale(.93) } }
@@ -605,14 +595,9 @@ label.switch.card { flex-direction:row; padding:16px }
 [data-daypart=morning] #glow { transform:translateX(-12%); opacity:.85 }
 [data-daypart=evening] #glow { transform:translateX(15%); filter:hue-rotate(32deg) }
 [data-daypart=night] #glow { opacity:.4 }
-.trip,.plan-links { display:flex; align-items:center; gap:9px; color:var(--soft) }
-.trip { padding:0; border:0; background:none; font-size:13px; width:100%; min-height:46px; margin-bottom:5px }
-.trip b { color:var(--accent); margin-left:6px }
-.trip>svg { margin-left:auto }
-.tray-mini { width:57px; display:inline-flex }
-.tray-mini .aligner { height:42px; animation:none }
-.tray-mini.out { transform:translateY(3px) rotate(12deg) }
-.trip-art .aligner { height:130px }
+
+
+.clear-tray { display:block; width:100%; object-fit:contain; }
 .choices,.trip-grid,.year-grid { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)) }
 .choices button,.trip-grid button,.year-grid button { border:1px solid var(--edge-2); border-radius:15px; background:var(--card-2); color:var(--text); padding:10px 3px; font-size:13px; min-height:44px }
 .choices small,.year-grid small { display:block; font-size:12px; color:var(--muted); margin-top:3px }
@@ -625,7 +610,6 @@ label.switch.card { flex-direction:row; padding:16px }
 .plan-links { margin-top:-9px; justify-content:space-between }
 .plan-links .pill { font-size:12px }
 @media(prefers-reduced-motion:no-preference) {
- .tray-mini.out { animation:tray-out .35s ease-out }
  .choices button,.trip-grid button { animation:grow .22s ease-out }
  .sheet label:has(input:checked) { color:var(--accent); transition:color .25s }
 }
@@ -649,7 +633,6 @@ label.switch.card { flex-direction:row; padding:16px }
 }
 @keyframes trace-ring { from {stroke-dasharray:0 600} }
 @keyframes appear-orbit { from {opacity:0; transform:scale(.8)} }
-
 /* Huvudvyer. Behåll naturlig minsta höjd för stor text. */
 #view:is([data-page=idag],[data-page=schema],[data-page=foton],[data-page=logg]) {
   min-height:calc(100dvh - 9px);
@@ -660,7 +643,7 @@ label.switch.card { flex-direction:row; padding:16px }
 #view .btn.small { min-height:44px; height:auto; padding:6px 8px; white-space:normal }
 #view .dial-card { display:flex; flex:1; flex-direction:column; gap:12px; background:radial-gradient(closest-side,var(--glow),transparent); padding:0 }
 #view .dial-link { flex:1; width:100%; min-height:170px }
-#view .dial-link svg { position:absolute; width:100%; height:100%; max-height:330px }
+#view .dial-link svg { position:absolute; width:100%; height:100%; max-height:360px }
 #view .outside svg circle:nth-child(3) { stroke:var(--warn) }
 #view .dial-text strong { font-size:clamp(22px,3.8dvh,34px) }
 #view .dial-card .pill { justify-content:center }
@@ -691,33 +674,28 @@ label.switch.card { flex-direction:row; padding:16px }
 .columns button { flex:1; position:relative; display:flex; justify-content:center; align-items:end }
 .columns i { width:78%; max-width:32px; border-radius:10px 10px 4px 4px }
 .columns small { position:absolute; top:100%; font-size:11px; color:var(--muted) }
-.settings-group summary { padding:18px; border-radius:18px; background:var(--card); font-weight:500; cursor:pointer }
-.settings-group[open] summary { color:var(--accent) }
 @media (max-height:740px) {
   #view:is([data-page=idag],[data-page=schema],[data-page=foton],[data-page=logg]) { gap:7px; padding-top:calc(var(--safe-top) + 5px) }
   #view .dial-card { gap:7px }
-  .change-summary .lead { font-size:16px }
-  .change-summary .route { margin-top:5px }
+
+
   #view .dial-text strong { font-size:21px }
-  #view .metrics { padding:12px; gap:6px }
   #view [data-act=agenda] { padding:9px 13px }
   #view #cal { gap:2px }
 }
 @media (prefers-reduced-motion:no-preference) {
   .columns i,.focus-photo img { animation:grow .25s ease-out; transform-origin:bottom }
 }
+
 #toast { width:max-content; top:calc(var(--safe-top) + 6px); bottom:auto; padding:6px 15px; box-shadow:0 4px 20px #0002 }
-#view[data-page=logg] .seg button { flex:1; padding-inline:4px }
-.sheet div.aligner { height:auto; filter:none; background:none }
 @media (max-height:610px) {
   #view:is([data-page=idag],[data-page=schema],[data-page=foton],[data-page=logg]) { gap:5px }
   #view .dial-link { min-height:132px }
   #view .dial-text { gap:0 }
   #view .dial-text strong { font-size:17px }
   #view .dial-text .in-since { display:none }
-  #view .change-summary .lead { font-size:14px }
+
   #view .dial-card { gap:4px }
-  #view .metrics { gap:4px }
   .columns { min-height:76px }
   #view [data-act=agenda] .route,#view [data-act=agenda] .muted { display:none }
   #view [data-act=agenda] { padding:7px; font-size:13px }
@@ -726,13 +704,114 @@ label.switch.card { flex-direction:row; padding:16px }
   #cal .cal-mark { height:14px }
   #cal .cal-day { font-size:14px }
 }
+
 .pill.late { color:var(--warn); border-color:currentColor }
 body:has(#view[data-page]) { min-height:100dvh }
-.angle-select { display:none }
-#view .angles { gap:3px; flex-wrap:wrap }
-#view .angles button { font-size:12px; padding:0 6px; flex:auto; height:44px }
-@media (max-width:410px) {
-  #view .angles { display:none }
-  .angle-select { display:flex; align-items:center; gap:16px; font-size:14px }
-  .angle-select select { flex:1; padding-block:6px; height:44px }
+
+.journal { flex:1; justify-content:space-evenly }
+.journal .field:last-child { flex:1; max-height:34dvh }
+.journal textarea.input { flex:1; min-height:78px }
+.sheet .metrics { flex:none }
+.sheet .metrics .columns { min-height:clamp(120px,24dvh,230px) }
+@media (max-height:680px) {
+  .journal { padding:12px; gap:8px }
+  .journal .field { gap:4px }
+  .journal textarea.input { min-height:56px; padding:7px 10px }
+}
+/* Veckan ligger alltid synlig under bärtidsknappen. */
+.week-strip { display:grid; gap:9px; color:var(--text); background:var(--card); border:1px solid var(--edge); border-radius:20px; padding:12px 14px; font-size:14px; text-align:left }
+.week-strip .row { color:var(--soft); gap:4px }
+.week-day { display:grid; text-align:center; gap:4px; font-size:11px; color:var(--muted); text-transform:capitalize }
+.week-day i { height:4px; border-radius:6px; background:linear-gradient(to right,var(--fill,var(--track)) var(--pct),var(--track) var(--pct)) }
+.week-day.met { --fill:var(--green) }
+.week-day.below { --fill:var(--warn) }
+.week-day .num { color:var(--soft) }
+.pause-link.plain { font-size:13px }
+.pause-link b { display:flex; align-items:center; gap:4px }
+.journey-image { flex:1; position:relative; min-height:84px; background:radial-gradient(closest-side,var(--glow),transparent) }
+.journey-image img { position:absolute; inset:0; height:100%; max-height:260px; margin:auto }
+.journey-summary { display:grid; gap:9px; padding:0 6px }
+.journey-summary .route { margin:0; height:7px }
+.journey-steps { display:grid; gap:10px; padding:12px; background:var(--card); border:1px solid var(--edge); border-radius:22px }
+.journey-steps .iconbtn { font-size:24px }
+.journey-date { text-align:center; display:grid; gap:2px }
+.journey-steps .trip-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px }
+.trip-grid [aria-pressed=true]:not(.current) { outline:2px solid var(--accent); outline-offset:1px }
+.trip-grid .current { font-weight:700 }
+.journal .seg button { flex:1; padding-inline:4px }
+.face-guide { display:block; pointer-events:none }
+.stage .face-guide { position:absolute; inset:3%; width:94%; height:94%; color:#ecfff8; opacity:.72; filter:drop-shadow(0 1px 2px #001c1eaa) }
+.guide-example .face-guide { height:22dvh; margin:auto; color:var(--accent) }
+#viewer .empty { padding:14px; gap:12px }
+.empty .smile-icon { flex:none; width:clamp(100px,20dvh,158px); max-width:54%; margin-bottom:4px }
+#viewer .empty b { color:var(--text); font-size:19px; font-weight:600; letter-spacing:-.4px }
+#viewer .empty p { max-width:30ch; line-height:1.55 }
+#viewer .empty { background:radial-gradient(ellipse at 50% 35%,var(--glow),transparent 68%),var(--card) }
+.overlay .iconbtn { color:white; background:#172629 }
+.capture .seg { justify-content:center }
+.capture [data-c=shootrow] { display:flex; justify-content:center }
+.capture [data-c=hint] { max-width:32ch; min-height:3em; display:grid; place-items:center }
+.capture [data-c=reviewrow] { align-items:center; height:128px }
+.capture [data-c=nocam] { background:#091618 }
+.capture [data-c=ghostrow] button { padding:0 12px }
+@media (max-width:380px) {
+  .visit-date { display:none }
+  .week-strip { padding-inline:8px }
+  .week-day { font-size:10px }
+  .journey-steps { padding:8px }
+  .journey-steps .trip-grid { gap:4px }
+}
+@media (max-height:740px) {
+  .week-strip { padding-block:8px; gap:6px }
+  .week-day { gap:2px }
+  #view .dial-link { min-height:148px }
+  #view .dial-text { gap:1px }
+}
+@media (max-height:620px) {
+  #view .dial-link { min-height:128px }
+  .week-strip { padding-block:6px; gap:4px }
+  .week-day i { height:3px }
+  .journey-steps { gap:6px; padding-block:6px }
+  .journey-summary { gap:5px }
+
+  .capture .bottom { padding-block:6px; gap:6px }
+  .capture [data-c=reviewrow] { height:120px }
+}
+
+
+
+.change-action .lead { font-size:16px }
+.change-action svg { flex:none; color:var(--accent) }
+@media (max-height:640px) {
+  #viewer .empty { gap:6px; padding:8px }
+  .week-strip .small { font-size:11px }
+  #view .dial-card.outside .dial-link { min-height:116px }
+}
+
+.change-summary { display:grid; gap:6px; background:none; border:none; color:var(--text); padding:0 5px; font-size:16px; text-align:left }
+.change-summary .route { margin:0; height:5px }
+.change-summary .row,.day-strip .row { gap:3px }
+.dial-eta { font-size:12px; color:var(--accent); line-height:1.2 }
+#view .dial-text { left:50%; transform:translateX(-50%); width:min(68%,26dvh,245px); text-align:center }
+.day-strip { display:grid; gap:8px; padding:12px 14px; border-radius:20px; border:1px solid var(--edge); background:var(--card); color:var(--text); font-size:14px }
+.time-track { display:block; height:10px; margin:0; width:100% }
+.time-labels { display:block; position:relative; height:15px; color:var(--muted); font-size:11px }
+.time-labels span { position:absolute; transform:translateX(-50%) }
+.time-labels span:first-child { transform:none }
+.time-labels span:last-child { transform:translateX(-100%) }
+.choices strong { display:block; margin-top:4px; color:var(--accent) }
+.custom-break { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:end }
+.custom-break .input { min-width:0; width:100% }
+.custom-break .btn { padding-inline:12px }
+@media(max-height:700px) {
+  .day-strip { gap:5px; padding:8px 12px }
+  .change-summary { gap:4px }
+  .journey-image { min-height:40px }
+  .dial-eta { font-size:11px }
+}
+@media(max-height:610px) {
+  .journey-image { display:none }
+  .day-strip { padding-block:6px; gap:3px }
+  .change-summary .small,.dial-card .between.small { font-size:11px }
+  .dial-text .date-kicker { font-size:10px; letter-spacing:0 }
 }

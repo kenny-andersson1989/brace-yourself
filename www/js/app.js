@@ -3,7 +3,7 @@ import { weekly, checkZone } from './studio.js';
 
 import { ctx, set, go, actions, register, syncAll } from './core.js';
 import { takeEvents, applyEvents, onEvents } from './device.js';
-import { t, getLang } from './i18n.js';
+import { t } from './i18n.js';
 import { applyLook, onSystemModeChange } from './appearance.js';
 import { icon, closeSheet, sheetOpen } from './ui.js';
 import { onTap } from './notify.js';
@@ -17,9 +17,9 @@ import * as more from './screens/more.js';
 
 const TABS = [
   { id: 'idag', label: 'Idag', icon: 'home', screen: today },
-  { id: 'schema', label: 'Schema', icon: 'calendar', screen: planScreen },
+  { id: 'schema', label: 'Kalender', icon: 'calendar', screen: planScreen },
   { id: 'foton', label: 'Foton', icon: 'camera', screen: photosScreen },
-  { id: 'logg', label: 'Logg', icon: 'log', screen: logScreen },
+  { id: 'logg', label: 'Min resa', icon: 'tooth', screen: logScreen },
   { id: 'mer', label: 'Mer', icon: 'more', screen: more },
 ];
 
@@ -52,7 +52,7 @@ function render({ scrollTop = false } = {}) {
 
   tabs.setAttribute('aria-label', t('Huvudmeny'));
   tabs.innerHTML = setup ? '' : TABS.map((x) => {
-    const label = x.id === 'logg' ? (getLang()==='sv'?'Insikter':'Insights') : t(x.label);
+    const label = t(x.label);
     return `<button data-act="tab" data-tab="${x.id}" ${x.id === tab.id ? 'aria-current="page"' : ''} aria-label="${label}">${icon(x.icon, 20)}<span>${label}</span></button>`;
   }).join('');
   screen.mounted?.({ first });

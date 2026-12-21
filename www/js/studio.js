@@ -1,16 +1,15 @@
 import { reversible } from './changes.js';
 import * as photos from './photos.js';
-import { ctx, set, register, go } from './core.js';
+import { ctx, set, register } from './core.js';
 import { currentOut, putIn } from './wear.js';
 import { todayStr, fmtFull, fmtDuration, fmtDay, fmtTime, monthName, parseDate, addDays } from './dates.js';
 import { t, getLang } from './i18n.js';
 import { icon, toast, openSheet, closeSheet, esc } from './ui.js';
-import { presets, minutes, startBreak, activeBreak, report, remaining, milestone } from './routine.js';
+import { presets, minutes, startBreak, report, remaining, milestone } from './routine.js';
 import { permission, requestPermission, reschedule } from './notify.js';
 import { isNative, haptic, plugin } from './native.js';
 import { changeTo } from './schedule.js';
-import { openCapture } from './capture.js';
-import { aligner } from './screens/setup.js';
+
 
 const tr=(sv,en)=>getLang()==='sv'?sv:en;
 const label=k=>({coffee:tr('Fika','Coffee'),lunch:'Lunch',dinner:tr('Middag','Dinner'),brush:tr('Tandborstning','Brushing')})[k];
@@ -18,32 +17,48 @@ const button=(act,title,extra='')=>`<button class="btn ghost small" data-act="${
 const sheet=(title,body)=>openSheet(`<div class="between"><h2 class="h2">${title}</h2><button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>${body}`,{label:title});
 const row=(act,title,note,glyph)=>`<button class="item" data-act="${act}"><span class="badge">${icon(glyph,18)}</span><span style="flex:1"><b>${title}</b><span class="small muted" style="display:block">${note}</span></span>${icon('chevron',15)}</button>`;
 
-export function pauseTools(st) {
-  const b=activeBreak(st);
-  const reminder=b ? `<div class="routine-info"><b>${label(b.key)} · ${fmtTime(b.finish)}</b>
-    <div>${b.night?t('Kom ihåg att rengöra skenorna när du borstar tänderna.'):b.finish>Date.now()?tr('Påminnelse när pausen är slut','Reminder when the break ends'):t('Pausen är slut')}</div></div>` : '';
-  return reminder+`<div class="choices">${Object.keys(presets).map(k=>`<button data-act="routine" data-key="${k}" aria-pressed="${b?.key===k}">${label(k)} <small>${minutes(st.settings,k)} min</small></button>`).join('')}</div>`;
+export function chooseDuration() {
+  const panel=sheet(tr('Hur lång paus?', 'How long is your break?'),`
+    <p class="small soft">${isNative()
+      ? tr('Du får en påminnelse när pausen är slut.', 'You’ll get a reminder when the break ends.')
+      : t('Påminnelser skickas bara i iPhone-appen.')}</p>
+    <div class="choices">${Object.keys(presets).map(key=>`
+      <button data-act="routine" data-key="${key}">${label(key)}
+        <strong class="num">${minutes(ctx.state.settings,key)} min</strong>
+      </button>`).join('')}</div>
+    <form class="custom-break">
+      <label class="field">${tr('Egen tid i minuter','Custom duration in minutes')}
+        <input required class="input" type="number" min="1" max="1440" step="1" inputmode="numeric" placeholder="${tr('T.ex. 20','e.g. 20')}">
+      </label>
+      <button type="submit" class="btn">${tr('Starta paus','Start break')}</button>
+    </form>`);
+  panel.querySelector('form').onsubmit=e=>{
+    e.preventDefault();
+    beginBreak('custom',panel.querySelector('input').valueAsNumber);
+  };
+}
+
+async function beginBreak(key, duration) {
+  if (currentOut(ctx.state) || ctx.state.retainer) return closeSheet();
+  const next=startBreak(ctx.state,key,Date.now(),duration);
+  if (next===ctx.state) return;
+  closeSheet();
+  reversible(next,()=>tr('Paus till ','Break until ')+fmtTime(next.routine.finish));
+  haptic();
+  if (!isNative()) return;
+  try {
+    const allowed = await permission()==='granted' || await requestPermission()==='granted';
+    if (ctx.state.routine!==next.routine || !currentOut(ctx.state)) return;
+    if (allowed) await reschedule(ctx.state);
+    else toast(tr('Pausen är igång. Tillåt notiser i Inställningar för att få en påminnelse.','Break started. Allow notifications in Settings to get a reminder.'));
+  } catch {
+    toast(tr('Pausen är igång. Kontrollera notiser i Inställningar.', 'Break started. Check notifications in Settings.'));
+  }
 }
 
 export function budget(st) {
   const {left}=remaining(st);
-  return `<div class="between small"><span>${tr('Paustid kvar idag','Break time left today')}</span><b class="num" style="color:var(--accent)">${fmtDuration(left)}</b></div>`;
-}
-
-export function hero(s,st) {
-  const done=Math.floor(s.progress*100);
-  return `<button class="trip" data-act="journey"><span class="tray-mini ${currentOut(st)?'out':''}">${aligner()}</span>
-    <span>${tr('Min behandlingsresa','My progress')} <b>${done}%</b></span>${icon('chevron',15)}</button>`;
-}
-
-function journey() {
-  const s=ctx.sched;
-  sheet(tr('Min behandlingsresa','My progress'),`<div class="trip-art">${aligner()}</div>
-    <div class="between"><b>${t`Skena ${s.curIdx+1} / ${s.total}`}</b><b>${Math.floor(s.progress*100)}%</b></div>
-    <div class="route"><i style="width:${s.progress*100}%"></i></div>
-    <div class="trip-grid">${s.list.map(it=>`<button class="${it.status}" data-act="trip-date" data-i="${it.idx}" aria-label="${t('Skena')} ${it.idx+1}">${it.idx+1}</button>`).join('')}</div>
-    <p id="trip-date" aria-live="polite" class="soft">${tr('Tryck på en skena för att se startdatum.','Tap an aligner for its start date.')}</p>
-    ${button('year',tr('Årsöversikt','Year overview'))}`);
+  return `<button class="plain between small pause-link" data-act="timeline"><span>${tr('Paustid kvar idag','Break time left today')}</span><b class="num" style="color:var(--accent)">${fmtDuration(left)} ${icon('chevron',14)}</b></button>`;
 }
 
 function year(y=new Date().getFullYear()) {
@@ -74,9 +89,9 @@ export function weekly() {
 
 export function settings(st) {
   const zone=Intl.DateTimeFormat().resolvedOptions().timeZone;
-  return `<section class="card"><span class="title">${tr('Rutiner och snabbval','Routines and shortcuts')}</span><div class="list">
-    ${row('shortcuts',tr('Snabbval på Idag','Today shortcuts'),tr('Välj två knappar','Choose two buttons'),'grid')}
-    ${row('routines',tr('Rutiner','Routines'),t('Tuggkuddar')+' · '+t('Borsta och rengör'),'drop')}
+  return `<section class="card"><span class="title">${tr('Rutiner','Routines')}</span><div class="list">
+    ${row('clean-tips',t('Borsta och rengör'),st.settings.cleanTimes.map(esc).join(' · '),'drop')}
+    ${!st.retainer && ctx.sched?.dayOf<=st.settings.chewieDays?row('chewie',t('Tuggkuddar'),tr('Registrera tillfälle','Log session')+' · '+(st.chewies[todayStr()]||0)+'/'+st.settings.chewieTimes.length,'chew'):''}
     ${row('timings',tr('Pausknappar','Break presets'),Object.keys(presets).map(k=>minutes(st.settings,k)).join(' · ')+' min','timer')}
     ${row('week-report',t('Din veckorapport'),tr('Varje söndag','Every Sunday'),'log')}
     <label class="switch"><span>${tr('Påminn på söndagar kl 19','Remind me Sundays at 19:00')}</span><input type="checkbox" data-setting="weeklyReport" ${st.settings.weeklyReport?'checked':''}></label>
@@ -104,7 +119,7 @@ export function celebrateProgress() {
     haptic('MEDIUM');
     toast(tr('Du har nått ','You reached ')+mark+'%!');
     if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
-      document.querySelector('.trip')?.animate([{transform:'scale(1)'},{transform:'scale(1.05)',background:'var(--teal)'},{transform:'scale(1)'}],{duration:850});
+      document.querySelector('.change-summary')?.animate([{transform:'scale(1)'},{transform:'scale(1.05)',background:'var(--teal)'},{transform:'scale(1)'}],{duration:850});
   }
 }
 
@@ -114,18 +129,19 @@ export function checklist(idx, count=0) {
   const el=sheet(t`Byt till skena ${idx+1} idag?`,`<p class="small muted">${t('Resten av schemat räknas från idag.')}</p>
     <label class="field">${tr('Tidigare skenans passform','Previous aligner fit')}<select id="old-fit" class="input">${fit.map(([v,k])=>`<option value="${v}">${k}</option>`).join('')}</select></label>
     <div data-photo-count class="small soft"></div>
-    ${button('photo-change',count?'✓ '+count+' '+t('Foton'):t('Foton'))}
+    ${button('photo-change',count?tr('Ta om foto','Retake photo'):t('Ta foto'))}
     <label class="switch"><span>${tr('Nya skenan sitter i','New aligner is in')}</span><input type="checkbox" id="worn-new"></label>
     <div class="grid2"><label class="field">${t('Passform')}<select id="new-fit" class="input">${fit.map(([v,k])=>`<option value="${v}">${k}</option>`).join('')}</select></label>
     <label class="field">${tr('Ömhet','Soreness')}<select id="new-sore" class="input"><option value="">—</option>${[1,2,3,4,5].map(i=>`<option>${i}</option>`).join('')}</select></label></div>
-    <button class="btn block" data-confirm disabled>${t('Ja, jag har bytt')}</button>`);
+    <button class="btn block" data-confirm disabled>${t('Ja, jag har bytt')}</button>
+    ${button('keep',t('Behåll längre'))}`);
   const previous=ctx.sched.curIdx;
   const old=el.querySelector('#old-fit');
   old.value=ctx.state.notes[previous]?.fit || '';
   old.onchange=()=>set(st=>({...st,notes:{...st.notes,[previous]:{...st.notes[previous],fit:old.value}}}),{silent:true});
   photos.all().then(list=>{
-    const n=new Set(list.filter(p=>p.idx===idx).map(p=>p.angle)).size;
-    el.querySelector('[data-photo-count]').textContent=t('Foton')+' · '+n+'/5 '+(n<5?tr('· Komplettera om du vill','· Add missing views if you like'):'✓');
+    const hasPhoto=list.some(p=>p.idx===idx && p.angle==='front');
+    el.querySelector('[data-photo-count]').textContent=hasPhoto?tr('Foto framifrån sparat ✓','Front photo saved ✓'):tr('Foto framifrån är valfritt','Front photo is optional');
   });
   const confirm=el.querySelector('[data-confirm]');
   el.querySelector('#worn-new').onchange=e=>confirm.disabled=!e.target.checked;
@@ -144,21 +160,9 @@ export function checklist(idx, count=0) {
 }
 
 register({
-  journey, year:({y})=>year(y?Number(y):undefined),
-  'trip-date':({i})=>{
-    const item=ctx.sched.list[Number(i)];
-    document.getElementById('trip-date').textContent=t('Skena')+' '+(item.idx+1)+' · '+(item.start?fmtFull(item.start):'—');
-  },
+  year:({y})=>year(y?Number(y):undefined),
   'week-report':weekly,
-  routine:async({key})=>{
-    closeSheet();
-    set(startBreak(ctx.state,key));
-    haptic();
-    if(isNative()) {
-      if((await permission())==='granted' || (await requestPermission())==='granted') await reschedule(ctx.state);
-      else toast(tr('Tillåt notiser i Inställningar.','Allow notifications in Settings.'));
-    }
-  },
+  routine:({key})=>beginBreak(key),
   timings:()=>{
     const el=sheet(tr('Pausknappar','Break presets'),`<div class="grid2">${Object.keys(presets).map(k=>`<label class="field">${label(k)} · min<input class="input" type="number" min="1" max="180" data-time="${k}" value="${minutes(ctx.state.settings,k)}"></label>`).join('')}</div><button class="btn block" data-save>${t('Spara')}</button>`);
     el.querySelector('[data-save]').onclick=()=>{

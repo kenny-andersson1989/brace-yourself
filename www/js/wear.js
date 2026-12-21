@@ -22,6 +22,7 @@ export function putIn(state, now = Date.now()) {
   // Kortare än en minut räknas som ett feltryck och sparas inte.
   if (now - last.s < 60000) out.pop();
   else out[out.length - 1] = { ...last, e: now };
+  if (state.routine || state.eatingUntil) return { ...state, out, routine:null, eatingUntil:null };
   return { ...state, out };
 }
 

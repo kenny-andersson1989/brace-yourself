@@ -1,8 +1,7 @@
 import { tr } from '../changes.js';
-// Foton: alla bilder per vinkel, jämförelse före/efter och bildspel genom hela behandlingen.
+// Foton: frontbilder och galleri med tidigare vinklar, jämförelse före/efter och bildspel genom hela behandlingen.
 
 import { ctx, register, actions } from '../core.js';
-import { ANGLES } from '../store.js';
 import * as photos from '../photos.js';
 import { esc, icon, openSheet, closeSheet, confirmSheet, toast } from '../ui.js';
 import { fmtShort, fmtDay } from '../dates.js';
@@ -12,8 +11,19 @@ import { todayStr } from '../dates.js';
 import { t } from '../i18n.js';
 
 
+// Enkel symbol när dagboken är tom. I kameran visas den mer precisa guiden.
+function smileIcon() {
+  return `<svg class="smile-icon" viewBox="0 0 160 160" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="80" cy="80" r="67" fill="currentColor" fill-opacity=".055" stroke="none"/>
+    <path d="M26 56V43Q26 26 43 26H56 M104 134h13q17 0 17-17v-13 M26 104v13q0 17 17 17h13" stroke-width="4" opacity=".65"/>
+    <path d="M48 72q10-14 20 0 M92 72q10-14 20 0" stroke-width="5"/>
+    <path d="M55 92q25 12 50 0c-7 27-43 27-50 0Z" fill="currentColor" stroke-width="3"/>
+    <path d="M124 13Q126 32 143 34Q126 36 124 55Q122 36 105 34Q122 32 124 13Z" fill="currentColor" stroke="none"/>
+  </svg>`;
+}
+
 let selected;
-let angle = 'front';
+const angle = 'front';
 
 export function render() {
   const s = ctx.sched;
@@ -22,29 +32,23 @@ export function render() {
     <header class="top-bar"><h1 class="h2">${t('Foton')}</h1>
       <button class="pill" data-act="photo-guide">${tr('Fototips','Tips')}</button>
       <button class="iconbtn" data-act="gallery" aria-label="${tr('Galleri','Gallery')}">${icon('grid',20)}</button></header>
-    <label class="angle-select">${t('Vinkel')}<select class="input">${ANGLES.map(a=>`<option value="${a.id}" ${a.id===angle?'selected':''}>${t(a.label)}</option>`).join('')}</select></label>
-    <div class="angles" role="group" aria-label="${t('Vinkel')}">
-      ${ANGLES.map((a) => `<button aria-pressed="${a.id === angle}" data-act="angle" data-id="${a.id}">${t(a.label)}</button>`).join('')}
-    </div>
     <div id="viewer" aria-live="polite"></div>
-    <div class="grid2">
+    <div class="grid2 hidden" data-compare-tools>
       <button class="btn ghost small" data-act="compare">${icon('compare', 16)} ${t('Jämför')}</button>
       <button class="btn ghost small" data-act="slideshow">${icon('play', 16)} ${t('Spela upp')}</button>
     </div>
-    <button class="btn block" data-act="capture">${icon('camera',18)} ${t`Ta foton av skena ${s.curIdx + 1}`} <span data-count></span></button>`;
+    <button class="btn block" data-act="capture">${icon('camera',18)} ${t('Ta foto')} · ${t('Skena')} ${s.curIdx+1}</button>`;
 }
 
 export async function mounted() {
   const box=document.getElementById('viewer');
-  document.querySelector('.angle-select select').onchange=e=>actions.angle({id:e.target.value});
   const all=await photos.all();
   if(!box?.isConnected)return;
-  const n=new Set(all.filter(p=>p.idx===ctx.sched.curIdx).map(p=>p.angle)).size;
-  document.querySelector('[data-count]').textContent=n+'/5';
   const list=all.filter(p=>p.angle===angle);
+  document.querySelector('[data-compare-tools]').classList.toggle('hidden',new Set(list.map(p=>p.idx)).size<2);
   if(!list.length){
-    box.innerHTML=`<div class="empty">${icon('camera',34)}<b>${t`Inga foton ${angleLabel(angle).toLowerCase()} än.`}</b>
-      <p class="small soft">${tr('Ta en bild vid varje byte för att följa förändringen.','Take a photo at each change to track progress.')}</p></div>`;
+    box.innerHTML=`<div class="empty">${smileIcon()}<b>${tr('Ditt första leende','Your first smile')}</b>
+      <p class="small soft">${tr('Titta rakt fram och visa båda tandraderna. Guiden i kameran hjälper dig.','Look straight ahead and smile to show both rows of teeth.')}</p></div>`;
     return;
   }
   let index=list.findIndex(p=>p.id===selected);
@@ -72,16 +76,16 @@ export async function mounted() {
 }
 
 async function gallery(){
-  const panel=openSheet(`<h2 class="h2">${tr('Galleri','Gallery')} · ${esc(angleLabel(angle))}</h2><div class="photos"></div>`);
+  const panel=openSheet(`<h2 class="h2">${tr('Galleri','Gallery')}</h2><div class="photos"></div>`);
   const grid=panel.querySelector('.photos');
-  const list = (await photos.all()).filter((p) => p.angle === angle);
+  const list = await photos.all();
   if (!list.length) {
     grid.outerHTML = `<section id="photo-grid" class="card tight" style="align-items:center;text-align:center;padding:28px 18px">
       <span class="badge">${icon('camera', 18)}</span>
       <p class="soft">${t`Inga foton ${angleLabel(angle).toLowerCase()} än.`}</p></section>`;
     return;
   }
-  grid.innerHTML = list.map((p) => `<button data-act="photo-open" data-id="${esc(p.id)}" aria-label="${t`Skena ${p.idx + 1}`}, ${esc(fmtDay(p.date))}"><img alt="" data-src="${esc(p.id)}"><span>${t`Skena ${p.idx + 1}`}</span></button>`).join('');
+  grid.innerHTML = list.map((p) => `<button data-act="photo-open" data-id="${esc(p.id)}" aria-label="${t`Skena ${p.idx + 1}`}, ${esc(fmtDay(p.date))}"><img alt="" data-src="${esc(p.id)}"><span>${t`Skena ${p.idx + 1}`} · ${esc(angleLabel(p.angle))}</span></button>`).join('');
   for (const img of grid.querySelectorAll('img[data-src]')) {
     img.src = await photos.url(img.dataset.src);
   }
@@ -99,7 +103,7 @@ function closeOverlay() {
 }
 
 async function byAligner() {
-  // Senaste fotot per skena för vald vinkel.
+  // Senaste frontfotot per skena.
   const m = new Map();
   for (const p of (await photos.all()).filter((x) => x.angle === angle)) m.set(p.idx, p);
   return [...m.values()].sort((a, b) => a.idx - b.idx);
@@ -115,9 +119,8 @@ register({
   },
   capture: () => {
     const s = ctx.sched;
-    openCapture({ idx: s.curIdx, title: t`Foton av skena ${s.curIdx + 1}`, startAngle: angle, onDone: () => {selected=null; ctx.render();} });
+    openCapture({ idx: s.curIdx, title: t('Skena')+' '+(s.curIdx+1), onDone: () => {selected=null; ctx.render();} });
   },
-  angle: ({ id }) => { angle = id; ctx.render(); },
   'photo-open': async ({ id }) => {
     const p = (await photos.all()).find((x) => x.id === id);
     if (!p) return;

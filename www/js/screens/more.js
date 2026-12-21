@@ -114,21 +114,7 @@ export function render() {
     </section>`;
 }
 
-const expanded = new Set();
 export async function mounted() {
-  document.querySelectorAll('#view > section.card').forEach((section,i)=>{
-    const title=section.querySelector(':scope > .title');
-    if(!title)return;
-    const group=document.createElement('details');
-    group.className='settings-group';
-    group.open=expanded.has(i);
-    const summary=document.createElement('summary');
-    summary.textContent=title.textContent;
-    title.remove();
-    section.replaceWith(group);
-    group.append(summary,section);
-    group.ontoggle=()=>group.open?expanded.add(i):expanded.delete(i);
-  });
   if (!isNative()) return;
   const p = await permission();
   if (p !== perm) { perm = p; ctx.render(); }
