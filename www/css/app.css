@@ -589,3 +589,13 @@ label.switch.card { flex-direction:row; padding:16px }
 .milestones>div { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px 8px; color:var(--soft) }
 .milestones b { color:var(--text); font-weight:500 }
 .milestones>div:nth-last-child(2) b { color:var(--accent) }
+
+#cal .swap-date .cal-mark { width:100%; gap:2px; pointer-events:none }
+#cal .swap-date .cal-mark svg { width:14px; height:13px; flex-shrink:1; min-width:0 }
+#cal .tray-number { font-size:11px; line-height:1; font-weight:600; letter-spacing:-.25px; font-variant-numeric:tabular-nums }
+#cal .swap-date .visit-dot { position:absolute; left:1px; top:3px }
+@media (max-width:355px) {
+  #cal .swap-date .cal-mark { gap:1px }
+  #cal .swap-date .cal-mark svg { width:11px }
+  #cal .tray-number { font-size:10px }
+}

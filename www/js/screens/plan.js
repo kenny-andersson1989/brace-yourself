@@ -204,7 +204,7 @@ function calendarCard(st, s) {
     const weekend = [0,6].includes(parseDate(d).getDay());
     return `<div class="cal-cell"><button class="${cls} ${change?'swap-date':''} ${weekend?'weekend':''}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}" ${d===today?'aria-current="date"':''}>
       <span class="cal-digit">${parseDate(d).getDate()}</span>
-      <span class="cal-mark">${symbol}${visit?'<i class="visit-dot"></i>':''}</span>
+      <span class="cal-mark" aria-hidden="true">${symbol}${change ? `<b class="tray-number">${ev.change + 1}</b>` : ''}${visit?'<i class="visit-dot"></i>':''}</span>
     </button></div>`;
   }).join('');
   const sum = monthSummary(st, y, m);
