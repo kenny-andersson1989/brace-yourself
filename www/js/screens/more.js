@@ -162,18 +162,48 @@ export function onSettingChange(el) {
   }
 }
 
+export function validateBackup(data) {
+  const x = data?.state;
+  const validDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
+    && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10) === v;
+  if (data?.app !== 'braceyourself' || data.version !== 1 || !x?.setupDone ||
+      !Array.isArray(data.photos) || !Array.isArray(x.phases) || !x.phases.length ||
+      !Array.isArray(x.changes) || !x.changes.length || !Array.isArray(x.out) ||
+      !Array.isArray(x.appointments) || !(x.settings?.wearGoal > 0 && x.settings.wearGoal <= 24) ||
+      !x.phases.every(p => Number.isInteger(p.count) && p.count > 0 && p.count <= 1000 &&
+        Number.isInteger(p.interval) && p.interval > 0 && p.interval <= 365)) throw Error('format');
+  const count = x.phases.reduce((n,p) => n + p.count, 0);
+  if (count > 10000 || !x.changes.every(c => Number.isInteger(c.idx) && c.idx >= 0 && c.idx < count && validDay(c.date)) ||
+      !x.out.every(o => Number.isFinite(o.s) && (o.e == null || Number.isFinite(o.e) && o.e >= o.s)) ||
+      !data.photos.every(p => typeof p.id === 'string' && p.id && Number.isInteger(p.idx) &&
+        typeof p.data === 'string' && p.data.startsWith('data:image/jpeg;base64,')) ||
+      new Set(data.photos.map(p => p.id)).size !== data.photos.length) throw Error('data');
+  return store.fromSaved(x);
+}
+
 export async function onRestore(el) {
   const f = el.files?.[0];
   el.value = '';
   if (!f) return;
   try {
     const data = JSON.parse(await f.text());
-    if (!data || data.app !== 'braceyourself' || !data.state) throw new Error('fel fil');
+    const next = validateBackup(data);
+    // Kalenderbehörighet och kalenderkoppling är lokala för denna enhet.
+    next.settings.calendar = ctx.state.settings.calendar;
     const ok = await confirmSheet({ title: t('Läsa in säkerhetskopian?'), text: t`Från ${data.savedAt?.slice(0, 10) || '?'}, med ${data.photos?.length || 0} foton. Allt som finns i appen nu ersätts.`, ok: t('Läs in'), danger: true });
     if (!ok) return;
-    const rows = await Promise.all((data.photos || []).map(async ({ data: url, ...p }) => ({ ...p, blob: await (await fetch(url)).blob() })));
-    await photos.importAll(rows);
-    set(store.fromSaved(data.state));
+    const rows = [];
+    for (const { data: url, ...p } of data.photos) {
+      const blob = await (await fetch(url)).blob();
+      await photos.loadImage(url);
+      rows.push({ ...p, blob });
+    }
+    const previous = ctx.state;
+    store.save(next);
+    try { await photos.importAll(rows); }
+    catch (error) { store.save(previous); throw error; }
+    applyLook(next.settings);
+    set(next);
     toast(t('Säkerhetskopian är inläst'));
     go('idag');
   } catch (e) {
@@ -222,8 +252,12 @@ register({
   backup: async () => {
     toast(t('Packar säkerhetskopian…'));
     try {
+      if (!await confirmSheet({title:t('Spara säkerhetskopia'), text:t('Filen innehåller dina foton och anteckningar i klartext. Spara den på en privat plats.'), ok:t('Fortsätt')})) return;
       const rows = await photos.exportAll();
-      const list = await Promise.all(rows.map(async ({ blob, ...r }) => ({ ...r, data: 'data:image/jpeg;base64,' + (await blobToBase64(blob)) })));
+      const list = [];
+      for (const {blob, ...row} of rows) {
+        list.push({...row, data: 'data:image/jpeg;base64,' + await blobToBase64(blob)});
+      }
       const json = JSON.stringify({ app: 'braceyourself', version: 1, savedAt: new Date().toISOString(), state: ctx.state, photos: list });
       await shareFile(`Brace-Yourself-sakerhetskopia-${todayStr()}.json`, new Blob([json], { type: 'application/json' }), t('Säkerhetskopia från Brace Yourself'));
     } catch (e) {
@@ -237,6 +271,7 @@ register({
   reset: async () => {
     const ok = await confirmSheet({ title: t('Radera allt?'), text: t('Schema, bärtid, anteckningar och alla foton tas bort från telefonen. Det går inte att ångra.'), ok: t('Radera allt'), danger: true });
     if (!ok) return;
+    if (ctx.state.settings.calendar) await removeCalendar();
     await photos.clearAll();
     store.clear();
     resetForm();

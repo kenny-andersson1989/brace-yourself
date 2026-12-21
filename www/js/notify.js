@@ -125,12 +125,12 @@ export async function requestPermission() {
 }
 
 let running = null;
-let again = false;
+let queued = null;
 
 export async function reschedule(state) {
   const LN = plugin('LocalNotifications');
   if (!LN) return;
-  if (running) { again = true; return running; }
+  if (running) { queued = state; return running; }
   running = (async () => {
     try {
       if ((await LN.checkPermissions()).display !== 'granted') return;
@@ -156,7 +156,7 @@ export async function reschedule(state) {
   })();
   await running;
   running = null;
-  if (again) { again = false; return reschedule(state); }
+  if (queued) { const latest = queued; queued = null; return reschedule(latest); }
 }
 
 export function onTap(handler) {

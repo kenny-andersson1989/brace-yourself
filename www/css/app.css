@@ -484,3 +484,72 @@ body::before { content: ''; position: fixed; top: 0; left: 0; right: 0; height: 
   background: var(--tabs-bg); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); opacity: 0; transition: opacity .2s; pointer-events: none; }
 body.scrolled::before { opacity: 1; }
 .sheet:focus { outline: none; }
+
+/* Studio. Samma färgvariabler används för samtliga teman. */
+[data-theme="green"][data-mode="dark"] {
+  --bg:#081316; --green:#77f0c7; --green-ink:#062820; --accent:#80efce;
+  --card:#102125; --card-2:#172d31; --muted:#a0b7b9; --soft:#ccdcdb;
+  --teal:#193e39; --track:#284144; --edge:#203639; --edge-2:#355053;
+  --tabs-bg:rgba(13,31,34,.95); --glow:#10655a42; --sheet:#0c1b1f;
+}
+[data-theme="green"][data-mode="light"] {
+  --bg:#f4f8f6; --green:#70e4bd; --green-ink:#072e24; --accent:#066755;
+  --teal:#d6f5eb; --muted:#516863; --glow:#91ebd050;
+}
+body { -webkit-font-smoothing:antialiased }
+#view { gap:16px }
+.card { border-radius:24px; box-shadow:0 6px 20px #021b2110 }
+.h2 { font-size:clamp(20px,5.6vw,25px); letter-spacing:-.7px; font-weight:600 }
+.top-bar .iconbtn { border:1px solid var(--edge-2); width:44px; height:44px; background:var(--card) }
+.pill { min-height:44px; padding:6px 12px }
+.btn { transition:transform .16s ease,background-color .2s }
+.btn:active, #tabs button:active { transform:scale(.965) }
+:focus-visible { outline:3px solid var(--accent); outline-offset:3px }
+#tabs { height:70px; border-radius:26px; padding:6px; box-shadow:0 10px 32px #0002 }
+#tabs button { flex:1 1 0; min-width:0; flex-direction:column; padding:0; gap:3px; border-radius:20px; height:56px; transition:background .22s,color .22s,transform .15s }
+#tabs button span { display:block; font-size:10px; line-height:1.25 }
+.welcome { display:flex; flex-direction:column; justify-content:center; min-height:calc(100svh - var(--safe-top) - var(--safe-bottom) - 48px); gap:clamp(14px,2.1vh,22px); padding:0 8px }
+#view:has(.welcome) { padding-bottom:calc(var(--safe-bottom) + 22px) }
+.wordmark { display:flex; align-items:center; gap:10px; font-size:19px; font-weight:600; letter-spacing:-.65px }
+.wordmark svg { color:var(--accent) }
+.aligner { align-self:center; width:100%; height:clamp(142px,28svh,260px); color:var(--accent); background:radial-gradient(closest-side,var(--glow),transparent); filter:drop-shadow(0 10px 12px var(--glow)) }
+.welcome .lead { letter-spacing:-1.35px; line-height:1.17 }
+.welcome .lead b:last-child { color:var(--accent) }
+.welcome p { margin:0; line-height:1.55 }
+.date-kicker { font-size:11px; font-weight:500; color:var(--muted); letter-spacing:.045em }
+.date-kicker::first-letter { text-transform:uppercase }
+.change-summary .lead { padding:0; font-size:clamp(18px,5vw,22px); letter-spacing:-.5px; line-height:1.4 }
+.route,.time-track { position:relative; height:4px; background:var(--track); border-radius:10px; overflow:hidden; margin-top:12px }
+.route i { display:block; height:100%; border-radius:inherit; background:var(--green) }
+.dial-card { background:radial-gradient(ellipse at 50% 30%,var(--glow),transparent 63%),var(--card); gap:12px; padding:16px 20px }
+.dial-link { display:grid; place-items:center; position:relative; width:clamp(178px,27svh,235px); max-width:100%; align-self:center; padding:0; background:none; border:none; color:var(--text); border-radius:50% }
+.dial-link svg { width:100%; display:block }
+.dial-text { position:absolute; display:flex; flex-direction:column; align-items:center; gap:4px }
+.dial-text strong { font-size:clamp(21px,6.6vw,28px); letter-spacing:-1px; line-height:1.3; font-weight:600 }
+.dial-text .small,.in-since { font-size:11px }
+.in-since { color:var(--accent); font-weight:500; margin-top:4px }
+.eta { text-align:center }
+.details-link { display:flex; gap:10px; align-items:center; color:var(--soft); background:none; border:0; padding:0; text-align:left; min-height:44px }
+.details-link .col { flex:1 }
+.time-track { height:15px }
+.time-track i { position:absolute; height:100% }
+.trend { display:flex; gap:6px; height:58px }
+.trend span { background:var(--track); display:flex; flex:1; border-radius:7px; align-items:end; overflow:hidden }
+.trend i { width:100%; border-radius:7px }
+@media (prefers-reduced-motion:no-preference) {
+ .aligner { animation:settle .95s cubic-bezier(.16,.88,.29,1) both }
+ .trend i { transform-origin:bottom; animation:grow .38s ease-out }
+}
+@keyframes settle { from { opacity:0; transform:translateY(14px) rotate(5deg) scale(.93) } }
+@keyframes grow { from { transform:scaleY(0) } }
+@media (prefers-reduced-motion:reduce) {
+ *,*::before,*::after { animation-duration:.01ms!important; transition-duration:.01ms!important; scroll-behavior:auto!important }
+}
+
+label.switch.card { flex-direction:row; padding:16px }
+@media (max-width:365px) {
+  .top-bar .date-kicker { font-size:10px; letter-spacing:0 }
+  .top-bar .pill { font-size:12px; white-space:nowrap; padding-inline:8px }
+  .top-bar { gap:5px }
+  .dial-card { padding-inline:14px }
+}

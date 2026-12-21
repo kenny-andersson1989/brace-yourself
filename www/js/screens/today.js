@@ -2,7 +2,7 @@
 
 import { ctx, set, go, register } from '../core.js';
 import { esc, icon, ring, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
-import { todayStr, fmtDay, fmtLong, relDays, fmtDuration, fmtTime, addDays, weekday, at } from '../dates.js';
+import { todayStr, fmtDay, fmtLong, relDays, fmtDuration, fmtTime, addDays, weekday, parseDate, at } from '../dates.js';
 import * as wear from '../wear.js';
 import { changeTo, keepLonger, keepUntil, resume } from '../schedule.js';
 import { dayStatus, streak } from '../calendar.js';
@@ -30,11 +30,11 @@ export function render() {
   if (!s) return '';
   const today = todayStr();
   return `
-    <header class="top-bar"><h1 class="h2">${t('Idag')}</h1>
+    <header class="top-bar"><div><div class="date-kicker">${esc(fmtLong(today))}</div><h1 class="h2">${t('Idag')}</h1></div>
       <div class="row" style="gap:8px"><button class="pill" data-act="go" data-tab="schema">${t`Skena ${s.curIdx + 1} / ${s.total}`}</button>
       <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button></div>
     </header>
-    ${lead(s)}
+    <div class="change-summary">${lead(s)}<div class="route" aria-hidden="true"><i style="width:${100*(s.curIdx+1)/s.total}%"></i></div></div>
     ${s.paused ? pausedCard(s) : ''}
     ${s.changeDue ? dueCard(s) : ''}
     ${s.finished ? finishedCard() : ''}
@@ -87,7 +87,7 @@ function wearCard(st) {
   const d = wear.day(st, today) || { worn: 0, out: 0, span: 0 };
   const o = wear.currentOut(st);
   const budget = (24 - st.settings.wearGoal) * H;
-  const outPct = Math.min(1, d.out / budget);
+  const outPct = budget > 0 ? Math.min(1, d.out / budget) : Number(d.out > 0);
   const over = d.out > budget;
   const budgetLine = `<div class="col" style="gap:8px">
       <div class="between small"><span class="muted">${t('Tid ute idag')}</span><span class="num ${over ? '' : 'soft'}" style="${over ? 'color:var(--warn)' : ''}">${t`${fmtDuration(d.out)} av ${fmtDuration(budget)}`}</span></div>
@@ -95,7 +95,7 @@ function wearCard(st) {
 
   if (o) {
     const mins = Date.now() - o.s;
-    return `<section class="card" aria-live="polite">
+    return `<section class="card dial-card" aria-live="polite">
       <div class="row" style="gap:16px">
         ${ring(Math.min(1, mins / (st.settings.outMinutes * 60000)), { label: fmtDuration(mins, { short: true }), sub: t('ute') })}
         <div class="col" style="flex:1;min-width:0;gap:10px">
@@ -107,20 +107,73 @@ function wearCard(st) {
       ${st.eatingUntil && st.eatingUntil > Date.now() && st.eatingUntil > o.s
         ? `<p class="small muted" style="text-align:center;margin:0">${t`Smaklig måltid! Nästa påminnelse kl ${fmtTime(st.eatingUntil)}.`}</p>`
         : `<button class="btn ghost small" data-act="eating">${icon('chew', 16)} ${t`Jag äter, påminn om ${st.settings.eatMinutes} min`}</button>`}
-      ${budgetLine}</section>`;
+      <button class="details-link" data-act="timeline">${budgetLine}${icon('chevron',16)}</button></section>`;
   }
-  const pct = d.span ? d.worn / d.span : 0;
-  return `<section class="card">
-    <div class="row" style="gap:16px">
-      ${ring(pct, { label: `${Math.round(pct * 100)}%`, sub: t('av dagen') })}
-      <div class="col" style="flex:1;min-width:0;gap:10px">
-        <div><div class="label">${t('Bärtid idag')}</div><div class="big num">${fmtDuration(d.worn, { short: true })}</div>
-        <div class="small muted">${t`I sedan ${fmtTime(wear.inSince(st) || Date.now())}`}</div></div>
-        <button class="btn small" data-act="take-out">${icon('timer', 18, 2)} ${t('Ta ut skenan')}</button>
-      </div>
-    </div>
-    ${budgetLine}</section>`;
+  const goal = st.settings.wearGoal * H;
+  const pct = Math.max(0, Math.min(1, d.worn / goal));
+  const angle = pct * Math.PI * 2;
+  const left = Math.max(0, goal - d.worn);
+  const end = Date.now() + left;
+  const firstDay = st.wearSince > parseDate(today).getTime();
+  const eta = !left ? t('Dagens mål är nått!') : todayStr(new Date(end)) === today
+    ? t`Målet nås kl ${fmtTime(end)} utan fler pauser` : firstDay ? t`Första dagen räknas från ${fmtTime(st.wearSince)}` : t`${fmtDuration(left)} kvar till målet`;
+  return `<section class="card dial-card">
+    <button class="dial-link" data-act="timeline" aria-label="${t('Bärtid idag')} ${fmtDuration(d.worn)}, ${t('Mål per dag')} ${fmtDuration(goal)}. ${t('Visa dagens tidslinje')}">
+      <svg viewBox="0 0 220 220" aria-hidden="true">
+        <circle cx="110" cy="110" r="105" fill="none" stroke="var(--muted)" stroke-opacity=".52" stroke-width="4" stroke-dasharray="1 9.996"/>
+        <circle cx="110" cy="110" r="94" fill="none" stroke="var(--track)" stroke-width="11"/>
+        <circle cx="110" cy="110" r="94" fill="none" stroke="var(--green)" stroke-width="11" stroke-linecap="round" stroke-dasharray="${590.62*pct} 592" transform="rotate(-90 110 110)"/>
+        <circle cx="${110+94*Math.sin(angle)}" cy="${110-94*Math.cos(angle)}" r="3" fill="var(--green-ink)"/>
+      </svg>
+      <span class="dial-text"><span class="date-kicker">${t('Bärtid idag')}</span>
+      <strong class="num">${fmtDuration(d.worn,{short:true})}</strong>
+      <span class="small soft">${Math.floor(pct*100)}% · ${t('Mål per dag')} ${fmtDuration(goal)}</span>
+      <span class="in-since">${t`I sedan ${fmtTime(wear.inSince(st) || Date.now())}`}</span></span>
+    </button>
+    <div class="small soft eta">${eta}</div>
+    <button class="btn block" data-act="take-out">${icon('timer', 19, 2)} ${t('Ta ut skenan')}</button>
+    <button class="details-link" data-act="timeline">${budgetLine}${icon('chevron',16)}</button>
+  </section>`;
 }
+
+function timeline() {
+  const st = ctx.state;
+  const now = Date.now();
+  const start = parseDate(todayStr()).getTime();
+  const end = parseDate(addDays(todayStr(),1)).getTime();
+  const pos = ms => (ms-start)*100/(end-start);
+  const from = Math.max(start, st.wearSince || start);
+  const rows = st.out.filter(o => (o.e ?? now)>from && o.s<now)
+    .map(o => ({a:Math.max(from,o.s), b:Math.min(now,o.e ?? now), active:o.e == null}))
+    .sort((a,b)=>a.a-b.a);
+  const label = t('Dagens tidslinje');
+  const bar = (a,b,color) => `<i style="left:${pos(a)}%;width:${pos(b)-pos(a)}%;background:var(--${color})"></i>`;
+  openSheet(`<div class="between"><h2 class="h2">${label}</h2><button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close',18)}</button></div>
+    <div class="time-track">${bar(from,now,'green')}${rows.map(o=>bar(o.a,o.b,'warn')).join('')}</div>
+    <div class="between small muted">${[0,6,12,18,24].map(h=>`<span>${h===24?'24':fmtTime(at(todayStr(),String(h).padStart(2,'0')+':00').getTime())}</span>`).join('')}</div>
+    <div class="between"><span class="title">${t('Tid ute idag')}</span><span class="chip">${fmtDuration(rows.reduce((sum,o)=>sum+o.b-o.a,0))}</span></div>
+    ${rows.reverse().map(o=>`<div class="between num"><span class="soft">${fmtTime(o.a)} – ${o.active?t('Nu'):fmtTime(o.b)}</span><b>${fmtDuration(o.b-o.a)}</b></div>`).join('') || `<p class="muted">${t('Inga pauser registrerade idag.')}</p>`}
+    <button class="btn ghost" data-act="open-log">${t('Öppna loggen')}</button>`, {label});
+}
+
+function weeklyInsights() {
+  const st = ctx.state;
+  const days = wear.lastDays(st,15).slice(0,-1);
+  const groups = [days.slice(7), days.slice(0,7)];
+  const label = t('Veckojämförelse');
+  openSheet(`<h2 class="h2">${label}</h2>
+  <p class="small muted">${t('Snittet räknas på hela dagar. Idag ingår inte.')}</p>
+  ${groups.map(group=>{
+    const tracked = group.filter(d=>d.worn != null && !d.partial);
+    const avg = tracked.length ? tracked.reduce((sum,d)=>sum+d.worn,0)/tracked.length : null;
+    const met = tracked.filter(d=>d.worn>=st.settings.wearGoal*H).length;
+    return `<section class="card tight"><div class="between"><span class="small soft">${esc(fmtDay(group[0].date))} – ${esc(fmtDay(group[6].date))}</span><b>${avg==null?'—':fmtDuration(avg)}</b></div>
+      <div class="trend">${group.map(d=>`<span><i style="height:${d.partial||d.worn==null?0:Math.min(100,d.worn/(24*H)*100)}%;background:var(--${d.worn>=st.settings.wearGoal*H?'green':'muted'})"></i></span>`).join('')}</div>
+      <div class="small soft">${tracked.length?t`Målet nått ${met} av ${tracked.length} dagar`:t('Inga hela dagar ännu.')}</div></section>`;
+  }).join('')}
+  <button class="btn ghost" data-act="close-sheet">${t('Stäng')}</button>`, {label});
+}
+register({ timeline, 'weekly-insights':weeklyInsights, 'open-log':()=>{closeSheet();go('logg');} });
 
 // De senaste sju dagarna som prickar i kalenderns färger. Hela kalendern finns under Schema.
 function weekCard(st) {
@@ -133,13 +186,13 @@ function weekCard(st) {
   }
   const avg = wear.average(st, 7);
   const n = streak(st);
-  return `<button class="card" data-act="go" data-tab="schema" style="gap:12px;text-align:left">
-    <div class="between"><span class="title">${t('Senaste veckan')}</span>
+  return `<button class="card" data-act="weekly-insights" style="gap:12px;text-align:left">
+    <div class="between"><span class="title">${t('Senaste veckan')} ${icon('chevron',14)}</span>
       ${avg != null ? `<span class="chip">${t`Snitt ${fmtDuration(avg, { short: true })}`}</span>` : ''}</div>
     <div class="week-dots">${stats.map((x) => `<span class="col" style="align-items:center;gap:6px">
       <span class="cal-day ${x.status} ${x.level || ''} ${x.d === today ? 'is-today' : ''}" style="--p:${Math.round((x.pct || 0) * 100)}">${x.d.slice(8).replace(/^0/, '')}</span>
       <span class="small muted">${esc(weekday(x.d).slice(0, getLang() === 'en' ? 1 : 2).replace(/^./, (c) => c.toUpperCase()))}</span></span>`).join('')}</div>
-    <div class="between small muted"><span>${n ? t`${tn(n, 'dag', 'dagar')} i rad med målet nått` : t`Mål ${st.settings.wearGoal} t om dagen`}</span><span class="row" style="gap:4px;color:var(--accent)">${t('Kalender')} ${icon('chevron', 14)}</span></div>
+    <div class="between small muted"><span>${n ? t`${tn(n, 'dag', 'dagar')} i rad med målet nått` : t`Mål ${st.settings.wearGoal} t om dagen`}</span><span class="row" style="gap:4px;color:var(--accent)">${t('Veckojämförelse')} ${icon('chevron', 14)}</span></div>
   </button>`;
 }
 

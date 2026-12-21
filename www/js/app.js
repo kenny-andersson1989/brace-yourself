@@ -40,11 +40,14 @@ function render({ scrollTop = false } = {}) {
   const y = window.scrollY;
 
   view.innerHTML = screen.render();
+  if (first && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    view.animate([{ opacity: .4, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' });
+  }
   if (scrollTop || first) window.scrollTo(0, 0); else window.scrollTo(0, y);
   if (keepId) document.getElementById(keepId)?.focus({ preventScroll: true });
 
   tabs.setAttribute('aria-label', t('Huvudmeny'));
-  tabs.innerHTML = setup ? '' : TABS.map((x) => `<button data-act="tab" data-tab="${x.id}" ${x.id === tab.id ? 'aria-current="page"' : ''} aria-label="${t(x.label)}">${icon(x.icon, 22)}</button>`).join('');
+  tabs.innerHTML = setup ? '' : TABS.map((x) => `<button data-act="tab" data-tab="${x.id}" ${x.id === tab.id ? 'aria-current="page"' : ''} aria-label="${t(x.label)}">${icon(x.icon, 20)}<span>${t(x.label)}</span></button>`).join('');
   screen.mounted?.({ first });
 }
 ctx.render = render;

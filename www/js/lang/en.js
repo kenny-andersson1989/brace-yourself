@@ -2,6 +2,23 @@
 // test/i18n.test.js checks that every text in the app has a translation here.
 
 export default {
+  'Följ tiderna i din behandlingsplan.': 'Follow your treatment schedule.',
+  'Räkna från midnatt': 'Count from midnight',
+  'Annars börjar bärtiden nu. Tidigare pauser kan fyllas i under Logg.': 'Otherwise tracking starts now. Earlier breaks can be added in the log.',
+  'Första dagen räknas från {0}': 'Tracking started at {0} today',
+  'Målet nås kl {0} utan fler pauser': 'Goal at {0} without further breaks',
+  '{0} kvar till målet': '{0} left to reach your goal',
+  'Visa dagens tidslinje': 'Show today’s timeline',
+  'Dagens tidslinje': 'Today’s timeline',
+  'Inga pauser registrerade idag.': 'No breaks recorded today.',
+  'Öppna loggen': 'Open log',
+  'Veckojämförelse': 'Compare weeks',
+  'Snittet räknas på hela dagar. Idag ingår inte.': 'Averages use complete days only, excluding today.',
+  'Målet nått {0} av {1} dagar': 'Goal met on {0} of {1} days',
+  'Inga hela dagar ännu.': 'No complete days yet.',
+  'Filen innehåller dina foton och anteckningar i klartext. Spara den på en privat plats.': 'This file contains unencrypted photos and notes. Save it somewhere private.',
+  'Fortsätt': 'Continue',
+
   // Menu
   'Huvudmeny': 'Main menu',
   'Idag': 'Today',

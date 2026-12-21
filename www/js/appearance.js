@@ -5,7 +5,7 @@ import { plugin } from './native.js';
 
 // preview: [bakgrund, fyllnadsfärg] i mörkt och ljust läge, för rutorna i inställningarna.
 export const THEMES = [
-  { id: 'green', label: 'Grön', dark: ['#030709', '#00FF7B'], light: ['#F3F7F5', '#00E06C'] },
+  { id: 'green', label: 'Grön', dark: ['#081316', '#77f0c7'], light: ['#f4f8f6', '#70e4bd'] },
   { id: 'blue', label: 'Blå', dark: ['#04070D', '#4DA3FF'], light: ['#F3F6FB', '#2F7DF6'] },
   { id: 'beige', label: 'Beige', dark: ['#12100D', '#E0B984'], light: ['#F5EFE6', '#B98A52'] },
   { id: 'red', label: 'Röd', dark: ['#0D0607', '#FF4D5E'], light: ['#FBF3F3', '#E23B4E'] },
