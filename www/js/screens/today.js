@@ -1,12 +1,13 @@
+import { budget as pauseBudget, pauseTools, hero, checklist, celebrateProgress } from '../studio.js';
 // Idag: nästa byte, bärtid med knapp för att ta ut och sätta i skenan, veckans kurva och dagens att göra.
 
 import { ctx, set, go, register } from '../core.js';
 import { esc, icon, ring, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
 import { todayStr, fmtDay, fmtLong, relDays, fmtDuration, fmtTime, addDays, weekday, parseDate, at } from '../dates.js';
 import * as wear from '../wear.js';
-import { changeTo, keepLonger, keepUntil, resume } from '../schedule.js';
+import { keepLonger, keepUntil, resume } from '../schedule.js';
 import { dayStatus, streak } from '../calendar.js';
-import { plan } from '../notify.js';
+import { plan, reschedule } from '../notify.js';
 import { isNative, haptic } from '../native.js';
 import * as photos from '../photos.js';
 import { openCapture } from '../capture.js';
@@ -34,11 +35,12 @@ export function render() {
       <div class="row" style="gap:8px"><button class="pill" data-act="go" data-tab="schema">${t`Skena ${s.curIdx + 1} / ${s.total}`}</button>
       <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button></div>
     </header>
-    <div class="change-summary">${lead(s)}<div class="route" aria-hidden="true"><i style="width:${100*(s.curIdx+1)/s.total}%"></i></div></div>
+    <div class="change-summary">${hero(s,st)}${lead(s)}<div class="route" aria-hidden="true"><i style="width:${100*s.progress}%"></i></div></div>
     ${s.paused ? pausedCard(s) : ''}
     ${s.changeDue ? dueCard(s) : ''}
     ${s.finished ? finishedCard() : ''}
     ${wearCard(st)}
+    ${new Date().getDay()===0?'<button class="btn ghost small" data-act="week-report">'+t('Din veckorapport')+'</button>':''}
     ${weekCard(st)}
     <div class="grid2" id="tiles">${tiles(st, s, today)}</div>`;
 }
@@ -89,24 +91,23 @@ function wearCard(st) {
   const budget = (24 - st.settings.wearGoal) * H;
   const outPct = budget > 0 ? Math.min(1, d.out / budget) : Number(d.out > 0);
   const over = d.out > budget;
-  const budgetLine = `<div class="col" style="gap:8px">
+  const budgetLine = `<div class="col" style="gap:8px">${pauseBudget(st)}
       <div class="between small"><span class="muted">${t('Tid ute idag')}</span><span class="num ${over ? '' : 'soft'}" style="${over ? 'color:var(--warn)' : ''}">${t`${fmtDuration(d.out)} av ${fmtDuration(budget)}`}</span></div>
       <div class="bar"><div style="width:${(outPct * 100).toFixed(1)}%;${over ? 'background:var(--warn)' : ''}"></div></div></div>`;
 
   if (o) {
     const mins = Date.now() - o.s;
+    const target = st.routine?.start === o.s ? st.routine.finish - o.s : st.settings.outMinutes * 60000;
     return `<section class="card dial-card" aria-live="polite">
       <div class="row" style="gap:16px">
-        ${ring(Math.min(1, mins / (st.settings.outMinutes * 60000)), { label: fmtDuration(mins, { short: true }), sub: t('ute') })}
+        ${ring(Math.min(1, mins / Math.max(1,target)), { label: fmtDuration(mins, { short: true }), sub: t('ute') })}
         <div class="col" style="flex:1;min-width:0;gap:10px">
           <div><div class="label">${t('Skenan är ute')}</div><div class="big num">${t`sedan ${fmtTime(o.s)}`}</div>
           <div class="small muted">${t('Borsta tänderna och skölj skenan innan den åker in igen.')}</div></div>
         </div>
       </div>
       <button class="btn block" data-act="put-in">${icon('check', 18, 2)} ${t('Sätt i skenan')}</button>
-      ${st.eatingUntil && st.eatingUntil > Date.now() && st.eatingUntil > o.s
-        ? `<p class="small muted" style="text-align:center;margin:0">${t`Smaklig måltid! Nästa påminnelse kl ${fmtTime(st.eatingUntil)}.`}</p>`
-        : `<button class="btn ghost small" data-act="eating">${icon('chew', 16)} ${t`Jag äter, påminn om ${st.settings.eatMinutes} min`}</button>`}
+      ${pauseTools(st)}
       <button class="details-link" data-act="timeline">${budgetLine}${icon('chevron',16)}</button></section>`;
   }
   const goal = st.settings.wearGoal * H;
@@ -251,6 +252,7 @@ function retainer() {
 }
 
 export async function mounted() {
+  celebrateProgress();
   const s = ctx.sched;
   const el = document.querySelector('[data-photo-status]');
   if (!s || !el) return;
@@ -292,10 +294,7 @@ register({
     set(wear.takeOut(ctx.state));
     toast(t('Skenan är ute. Tiden räknas.'));
   },
-  eating: () => {
-    set((st) => ({ ...st, eatingUntil: Date.now() + st.settings.eatMinutes * 60000 }));
-    toast(t('Påminnelserna väntar tills du har ätit.'));
-  },
+
   resume: () => {
     haptic('MEDIUM');
     set((st) => resume(st));
@@ -305,23 +304,23 @@ register({
     haptic('MEDIUM');
     const o = wear.currentOut(ctx.state);
     set(wear.putIn(ctx.state));
+    if (isNative()) reschedule(ctx.state);
     if (o && Date.now() - o.s >= 60000) toast(t`Bra! Ute i ${fmtDuration(Date.now() - o.s)}.`);
   },
   'change-now': async () => {
     const s = ctx.sched;
     if (!s.next) return;
-    const ok = await confirmSheet({ title: t`Byt till skena ${s.next.idx + 1} idag?`, text: t('Resten av schemat räknas från idag.'), ok: t('Ja, jag har bytt') });
-    if (!ok) return;
-    doChange(s.next.idx);
+    checklist(s.next.idx);
   },
   'photo-change': () => {
     const s = ctx.sched;
     if (!s.next) return;
+    closeSheet();
     openCapture({
       idx: s.next.idx,
       title: t`Foton inför skena ${s.next.idx + 1}`,
       onDone: async (count) => {
-        if (await confirmSheet({ title: t`Byt till skena ${s.next.idx + 1} nu?`, text: count ? t`${tn(count, 'foto', 'foton')} sparade.` : '', ok: t('Ja, byt nu'), cancel: t('Inte än') })) doChange(s.next.idx);
+        checklist(s.next.idx,count);
       },
     });
   },
@@ -378,11 +377,7 @@ export function refreshCleanSheet() {
   if (document.querySelector('#sheet-root [data-remind="clean"]')) cleanSheet();
 }
 
-function doChange(idx) {
-  haptic('MEDIUM');
-  set(changeTo(ctx.state, idx, todayStr()));
-  toast(t`Skena ${idx + 1} är i. Lycka till!`);
-}
+
 
 function keepSheet() {
   const s = ctx.sched;

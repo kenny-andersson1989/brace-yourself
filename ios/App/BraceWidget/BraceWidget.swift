@@ -230,6 +230,17 @@ struct WearLockView: View {
                     .font(.system(size: 30, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(green).multilineTextAlignment(.trailing).frame(maxWidth: 130)
             }
+            if let end = context.state.budgetEnd {
+                HStack {
+                    Text(L("Paustid kvar idag", "Break time left today"))
+                    Spacer()
+                    Text(timerInterval:context.state.since...max(context.state.since,end),countsDown:true)
+                        .monospacedDigit().multilineTextAlignment(.trailing)
+                }.font(.caption).foregroundStyle(green)
+            }
+            if context.state.clean == true {
+                Text(L("Kom ihåg att rengöra skenorna","Remember to clean your aligners")).font(.caption).foregroundStyle(.white)
+            }
             ProgressView(timerInterval: context.state.since...context.state.limit, countsDown: false) {
                 EmptyView()
             } currentValueLabel: {

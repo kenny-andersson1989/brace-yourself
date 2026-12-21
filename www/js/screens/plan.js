@@ -58,6 +58,7 @@ export function render() {
     <header class="top-bar"><h1 class="h2">${t('Schema')}</h1>
       ${streakN ? `<span class="chip">${icon('check', 14, 2.4)} ${t`${tn(streakN, 'dag', 'dagar')} i rad`}</span>` : ''}</header>
 
+    <div class="plan-links"><button class="pill" data-act="journey">${icon('swap',16)} ${getLang()==='sv'?'Min resa':'Progress'}</button><button class="pill" data-act="year">${icon('grid',16)} ${getLang()==='sv'?'Årsöversikt':'Year overview'}</button></div>
     ${calendarCard(st, s)}
 
     <section class="card">
@@ -331,6 +332,7 @@ register({
     set((st) => ({ ...st, phases: st.phases.filter((_, j) => j !== Number(i)) }));
   },
   'appt-new': ({ date }) => apptSheet(date ? { date } : {}),
+  'jump-month':({y,m})=>{closeSheet();view={y:Number(y),m:Number(m)};ctx.tab='schema';ctx.render({scrollTop:true});},
   'cal-day': ({ d }) => { if (!dragging) daySheet(d); },
   pause: async () => {
     const ok = await confirmSheet({ title: t('Pausa behandlingen?'), text: t('Inga påminnelser om byten medan pausen pågår. När du fortsätter flyttas schemat lika många dagar.'), ok: t('Pausa') });

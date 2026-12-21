@@ -599,3 +599,53 @@ label.switch.card { flex-direction:row; padding:16px }
   #cal .swap-date .cal-mark svg { width:11px }
   #cal .tray-number { font-size:10px }
 }
+
+/* Pauser, resa och översikter */
+#glow { transition:opacity 1s,transform 1s }
+[data-daypart=morning] #glow { transform:translateX(-12%); opacity:.85 }
+[data-daypart=evening] #glow { transform:translateX(15%); filter:hue-rotate(32deg) }
+[data-daypart=night] #glow { opacity:.4 }
+.trip,.plan-links { display:flex; align-items:center; gap:9px; color:var(--soft) }
+.trip { padding:0; border:0; background:none; font-size:13px; width:100%; min-height:46px; margin-bottom:5px }
+.trip b { color:var(--accent); margin-left:6px }
+.trip>svg { margin-left:auto }
+.tray-mini { width:57px; display:inline-flex }
+.tray-mini .aligner { height:42px; animation:none }
+.tray-mini.out { transform:translateY(3px) rotate(12deg) }
+.trip-art .aligner { height:130px }
+.choices,.trip-grid,.year-grid { display:grid; gap:8px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.choices button,.trip-grid button,.year-grid button { border:1px solid var(--edge-2); border-radius:15px; background:var(--card-2); color:var(--text); padding:10px 3px; font-size:13px; min-height:44px }
+.choices small,.year-grid small { display:block; font-size:12px; color:var(--muted); margin-top:3px }
+.choices button[aria-pressed=true],.trip-grid .done { background:var(--teal); color:var(--accent); border-color:var(--accent) }
+.trip-grid .current { background:var(--green); color:var(--green-ink) }
+.trip-grid { grid-template-columns:repeat(auto-fit,minmax(43px,1fr)) }
+.year-grid { grid-template-columns:repeat(3,minmax(0,1fr)) }
+.year-grid button { font-size:clamp(11px,3vw,14px) }
+.routine-info { padding:12px; color:var(--accent); border-radius:16px; background:var(--teal); font-size:14px }
+.plan-links { margin-top:-9px; justify-content:space-between }
+.plan-links .pill { font-size:12px }
+@media(prefers-reduced-motion:no-preference) {
+ .tray-mini.out { animation:tray-out .35s ease-out }
+ .choices button,.trip-grid button { animation:grow .22s ease-out }
+ .sheet label:has(input:checked) { color:var(--accent); transition:color .25s }
+}
+@keyframes tray-out { from { transform:translateY(-3px) rotate(-8deg) } }
+
+.welcome { align-items:center; gap:clamp(16px,2.7svh,30px); padding:6px; justify-content:space-evenly }
+.brand-orbit { width:22px; height:22px; border:3px solid var(--accent); border-left-color:transparent; border-radius:50%; transform:rotate(-30deg); display:grid; place-items:center }
+.brand-orbit::after { content:''; width:8px; height:8px; border:2px solid var(--accent); border-radius:50%; border-bottom-color:transparent }
+.orbit-art { display:block; width:100%; height:clamp(166px,33svh,310px); color:var(--muted); background:radial-gradient(closest-side,var(--glow),transparent); overflow:visible }
+.welcome-copy { text-align:center; max-width:370px }
+.welcome-copy h1 { font-size:clamp(28px,8.5vw,43px); letter-spacing:-.05em; font-weight:600; line-height:1.13; margin:0 }
+.welcome-copy em { font-style:normal; color:var(--accent) }
+.welcome-copy p { margin:16px auto 0; color:var(--soft); font-size:15px; max-width:33ch; line-height:1.5 }
+.privacy-line { font-size:12px; color:var(--muted); display:flex; gap:6px; align-items:center; text-align:center }
+.privacy-line svg { flex:none; color:var(--accent) }
+.welcome .btn.block { width:100%; min-height:54px }
+@media(prefers-reduced-motion:no-preference) {
+ .orbit-sweep { animation:trace-ring .94s cubic-bezier(.22,.75,.22,1) both }
+ .orbit-sweep.inner { animation-delay:.1s }
+ .orbit-core { transform-origin:170px 142px; animation:appear-orbit .45s .5s ease-out both }
+}
+@keyframes trace-ring { from {stroke-dasharray:0 600} }
+@keyframes appear-orbit { from {opacity:0; transform:scale(.8)} }

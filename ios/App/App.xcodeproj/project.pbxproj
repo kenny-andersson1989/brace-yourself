@@ -22,6 +22,9 @@
 		4E812313779E8EDC4A804F80 /* WearShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = F55C11B42ECB16DB3442CF02 /* WearShared.swift */; };
 		F05EBD5E60805A6B55A8CC5E /* BraceWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89ABF2FEAB134FB2197C667B /* BraceWidget.swift */; };
 		E440A0CD5A7F4B96688EBF22 /* BraceWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 7FAFB05FA64B7EF0D495DF98 /* BraceWidget.appex */; settings = {ATTRIBUTES = (RemoveHeaderOnCopy, ); }; };
+		BA0000000000000000000001 = {isa = PBXBuildFile; fileRef = BA0000000000000000000002; };
+		BA0000000000000000000003 = {isa = PBXBuildFile; fileRef = BA0000000000000000000004; };
+		BA0000000000000000000005 = {isa = PBXBuildFile; fileRef = BA0000000000000000000006; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -32,6 +35,7 @@
 			remoteGlobalIDString = A2B475B4EE3B346ECE04B2D6;
 			remoteInfo = BraceWidget;
 		};
+		BA000000000000000000000D = {isa = PBXContainerItemProxy; containerPortal = 504EC2FC1FED79650016851F; proxyType = 1; remoteGlobalIDString = BA0000000000000000000007; remoteInfo = BraceWatch; };
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -46,6 +50,7 @@
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BA000000000000000000000C = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = "$(CONTENTS_FOLDER_PATH)/Watch"; dstSubfolderSpec = 16; files = (BA0000000000000000000005, ); name = "Embed Watch Content"; runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -68,6 +73,9 @@
 		F4BF0E860EBC7EC274155EB6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		DB98DD2C795440171DFFD57D /* BraceWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BraceWidget.entitlements; sourceTree = "<group>"; };
 		7FAFB05FA64B7EF0D495DF98 /* BraceWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BraceWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		BA0000000000000000000002 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BraceWatch/BraceWatch.swift; sourceTree = SOURCE_ROOT; };
+		BA0000000000000000000004 = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = BraceWatch/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		BA0000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.application; path = BraceWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -86,6 +94,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BA000000000000000000000A = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -96,6 +105,8 @@
 				504EC3061FED79650016851F /* App */,
 				1292F9F8318D9FBE01295051 /* Shared */,
 				0BFEA067FDCC93627FA618F2 /* BraceWidget */,
+				BA0000000000000000000002,
+				BA0000000000000000000004,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -104,6 +115,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				BA0000000000000000000006,
 				7FAFB05FA64B7EF0D495DF98 /* BraceWidget.appex */,
 			);
 			name = Products;
@@ -157,11 +169,13 @@
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
 				385317F2ABF3C10D621E0A51 /* Embed Foundation Extensions */,
+				BA000000000000000000000C,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				DF860D61C4CB4C5242C030DA /* PBXTargetDependency */,
+				BA000000000000000000000E,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -188,6 +202,7 @@
 			productReference = 7FAFB05FA64B7EF0D495DF98 /* BraceWidget.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		BA0000000000000000000007 = {isa = PBXNativeTarget; buildConfigurationList = BA0000000000000000000008; buildPhases = (BA0000000000000000000009, BA000000000000000000000A, BA000000000000000000000B, ); buildRules = (); dependencies = (); name = BraceWatch; productName = BraceWatch; productReference = BA0000000000000000000006; productType = "com.apple.product-type.application"; };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -221,6 +236,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
+				BA0000000000000000000007,
 				504EC3031FED79650016851F /* App */,
 				A2B475B4EE3B346ECE04B2D6 /* BraceWidget */,
 			);
@@ -248,6 +264,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BA000000000000000000000B = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (BA0000000000000000000003, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -272,6 +289,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BA0000000000000000000009 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (BA0000000000000000000001, ); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -281,6 +299,7 @@
 			target = A2B475B4EE3B346ECE04B2D6 /* BraceWidget */;
 			targetProxy = E7FEF1C418035015E7D7DF4D /* PBXContainerItemProxy */;
 		};
+		BA000000000000000000000E = {isa = PBXTargetDependency; target = BA0000000000000000000007; targetProxy = BA000000000000000000000D; };
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
@@ -417,6 +436,7 @@
 			baseConfigurationReference = 958DCC722DB07C7200EA8C5F /* debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "Mint Ocean Sand Coral";
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -440,6 +460,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "Mint Ocean Sand Coral";
 				CODE_SIGN_ENTITLEMENTS = App/App.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -511,6 +532,42 @@
 			};
 			name = Release;
 		};
+		BA000000000000000000000F = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Brace Yourself";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = se.braceyourself.app;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = se.braceyourself.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			}; name = Debug; };
+		BA0000000000000000000010 = {isa = XCBuildConfiguration; buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Brace Yourself";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = se.braceyourself.app;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = se.braceyourself.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			}; name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -541,6 +598,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		BA0000000000000000000008 = {isa = XCConfigurationList; buildConfigurations = (BA000000000000000000000F, BA0000000000000000000010, ); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */

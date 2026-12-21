@@ -1,3 +1,4 @@
+import { activeBreak } from './routine.js';
 // Påminnelser schemaläggs i telefonen. Varje gång något ändras tas alla bort och läggs in på nytt,
 // så att de alltid följer det aktuella schemat. iOS tillåter högst 64 väntande, så vi håller oss under.
 
@@ -30,13 +31,18 @@ export function plan(state, now = new Date()) {
   } else if (sched) {
     // Skenan är ute: påminn var N:e minut tills den sitter i igen (högst tolv timmar).
     const o = currentOut(state);
+    const routine = activeBreak(state);
+    if (routine) {
+      add('out', new Date(routine.finish), routine.night ? t('Rengör skenorna inför natten') : t('Pausen är slut'),
+        routine.night ? t('Kom ihåg att rengöra skenorna när du borstar tänderna.') : t('Sätt i skenan igen.'));
+    }
     if (o && r.outTooLong) {
       const step = Math.max(5, s.outMinutes);
       const count = Math.min(24, Math.floor((12 * 60) / step));
       // Äter man skjuts påminnelserna fram till måltiden är slut.
       const eatingUntil = state.eatingUntil && state.eatingUntil > o.s ? state.eatingUntil : 0;
       const first = eatingUntil ? Math.ceil((eatingUntil - o.s) / 60000) : step;
-      for (let k = 1; k <= count; k++) {
+      for (let k = routine ? 2 : 1; k <= count; k++) {
         const mins = first + step * (k - 1);
         const time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} ${t('t')}${mins % 60 ? ` ${mins % 60} min` : ''}`;
         add('out', new Date(o.s + mins * 60000), t`Skenan har varit ute i ${time}`,
@@ -87,7 +93,9 @@ export function plan(state, now = new Date()) {
     if (r.clean) {
       for (let i = 0; i < 10; i++) {
         s.cleanTimes.forEach((tm, j) => {
-          add('clean', at(addDays(today, i), tm),
+          const scheduled = at(addDays(today,i),tm);
+          if (j === 1 && routine?.night && routine.finish > +now && Math.abs(+scheduled-routine.finish) <= 5*60000) return;
+          add('clean', scheduled,
             j === 0 ? t('God morgon! Borsta tänderna och rengör skenan') : t('Borsta tänderna och rengör skenan inför natten'),
             t('Borsta skenan mjukt med kallt eller ljummet vatten. Inte varmt, då kan den slå sig.'));
         });
@@ -105,9 +113,19 @@ export function plan(state, now = new Date()) {
     }
   }
 
+  if (s.weeklyReport && !state.retainer) {
+    for (let d=0; d<14; d++) {
+      const when = at(addDays(today,d),'19:00');
+      if (when.getDay() === 0) add('weekly',when,t('Din veckorapport'),t('Se din bärtid och dina pauser från de senaste sju hela dagarna.'),'weekly');
+    }
+  }
   items.sort((a, b) => a.at - b.at);
   // Blir det för många behålls de närmaste. Resten läggs in nästa gång appen öppnas.
-  return items.slice(0, MAX).map((it, i) => ({ ...it, id: i + 1 }));
+  const selected = items.slice(0, MAX);
+  const timer = activeBreak(state);
+  const alert = timer && items.find(n=>n.kind==="out" && +n.at===timer.finish);
+  if (alert && !selected.includes(alert)) selected[MAX-1]=alert;
+  return selected.map((it, i) => ({ ...it, id: i + 1 }));
 }
 
 export async function permission() {

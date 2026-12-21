@@ -114,6 +114,17 @@ register({
       el.querySelector('[data-x="tagB"]').textContent = t`Skena ${list[b].idx + 1}`;
     };
     el.querySelector('[data-x="cut"]').addEventListener('input', (e) => el.querySelector('.compare').style.setProperty('--cut', e.target.value + '%'));
+    const surface = el.querySelector('.compare');
+    surface.style.touchAction = 'pan-y';
+    const move = e => {
+      const rect = surface.getBoundingClientRect();
+      const cut = Math.round(Math.max(0, Math.min(1,(e.clientX-rect.left)/rect.width))*100);
+      el.querySelector('[data-x="cut"]').value = cut;
+      surface.style.setProperty('--cut',cut+'%');
+    };
+    surface.onpointerdown = e => { surface.setPointerCapture(e.pointerId); move(e); };
+    surface.onpointermove = e => { if(surface.hasPointerCapture(e.pointerId)) move(e); };
+    surface.ondragstart = () => false;
     el.querySelector('#cmp-a').addEventListener('change', (e) => { a = Number(e.target.value); show(); });
     el.querySelector('#cmp-b').addEventListener('change', (e) => { b = Number(e.target.value); show(); });
     el.querySelector('[data-x="close"]').addEventListener('click', closeOverlay);

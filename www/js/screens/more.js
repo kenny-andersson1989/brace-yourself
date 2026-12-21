@@ -1,3 +1,5 @@
+import { seal, unseal } from '../vault.js';
+import { settings as studioSettings } from '../studio.js';
 // Mer: bärtidsmål, påminnelser med sina tider, tema och språk, iPhonen, rapport, säkerhetskopia och om appen.
 
 import { ctx, set, go, register } from '../core.js';
@@ -51,7 +53,7 @@ export function render() {
       <span class="title">${t('Bärtid')}</span>
       ${num('wearGoal', t('Mål per dag'), t('t'), 12, 24)}
       <div>${sw('outTooLong', t('Påminn när skenan är ute'), t`Var ${om}:e minut tills du har satt i den igen`,
-        num('outMinutes', t('Minuter mellan påminnelserna'), 'min', 10, 120, 5) + num('eatMinutes', t('När du äter, vänta'), 'min', 15, 120, 5))}</div>
+        num('outMinutes', t('Minuter mellan påminnelserna'), 'min', 10, 120, 5))}</div>
     </section>
 
     <section class="card">
@@ -92,10 +94,12 @@ export function render() {
       </div>
     </section>
 
+    ${studioSettings(st)}
     <section class="card">
       <span class="title">${t('Dela och spara')}</span>
       <div class="list">
         <button class="item" data-act="report"><span class="badge">${icon('file', 18)}</span><span style="flex:1"><span class="title" style="display:block;font-size:14px">${t('Rapport till tandläkaren')}</span><span class="small muted">${t('PDF med schema, bärtid, anteckningar och foton')}</span></span>${icon('chevron', 18)}</button>
+        <button class="item" data-act="backup" data-secure="yes"><span class="badge">${icon('shield',18)}</span><span style="flex:1"><b>${t('Krypterad kopia')}</b><span class="small muted" style="display:block">iCloud Drive · ${t('Lösenord')}</span></span>${icon('chevron',18)}</button>
         <button class="item" data-act="backup"><span class="badge">${icon('download', 18)}</span><span style="flex:1"><span class="title" style="display:block;font-size:14px">${t('Spara säkerhetskopia')}</span><span class="small muted">${t('En fil med allt, även foton. Spara den i Filer eller iCloud.')}</span></span>${icon('chevron', 18)}</button>
         <label class="item" style="cursor:pointer"><span class="badge">${icon('upload', 18)}</span><span style="flex:1"><span class="title" style="display:block;font-size:14px">${t('Läs in säkerhetskopia')}</span><span class="small muted">${t('Ersätter allt som finns i appen nu')}</span></span>${icon('chevron', 18)}
           <input type="file" accept="application/json,.json" class="sr-only" data-restore></label>
@@ -125,9 +129,9 @@ export function onSettingChange(el) {
   }
   if (el.dataset.setting) {
     const k = el.dataset.setting;
-    const v = el.type === 'number' ? Number(el.value) : el.value;
+    const v = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
     if (el.type === 'number' && !(v >= Number(el.min) && v <= Number(el.max))) { toast(t`Välj ett värde mellan ${el.min} och ${el.max}`); return; }
-    if (!v && v !== 0) return;
+    if (!v && v !== 0 && v !== false) return;
     set((st) => ({ ...st, settings: { ...st.settings, [k]: v } }));
     return;
   }
@@ -181,12 +185,32 @@ export function validateBackup(data) {
   return store.fromSaved(x);
 }
 
+function passwordPrompt(create) {
+  const title=create?t('Krypterad kopia'):t('Öppna säkerhetskopia');
+  return new Promise(resolve=>{
+    const el=openSheet(`<h2 class="h2">${title}</h2><p class="small soft">${create?t('Minst 12 tecken. Spara lösenordet säkert. Det kan inte återställas. Välj Spara i Filer och iCloud Drive i delningsmenyn.'):t('Ange lösenordet för kopian.')}</p>
+      <input class="input" type="password" aria-label="${t('Lösenord')}" autocomplete="${create?'new-password':'current-password'}">
+      ${create?`<input class="input" type="password" placeholder="${t('Upprepa lösenordet')}" autocomplete="new-password">`:''}
+      <button class="btn" data-accept>${t('Fortsätt')}</button><button class="btn ghost" data-act="close-sheet">${t('Avbryt')}</button>`,{label:title,onClose:()=>resolve(null)});
+    el.querySelector('[data-accept]').onclick=()=>{
+      const [a,b]=el.querySelectorAll('input');
+      if(!a.value || (create&&(a.value.length<12||a.value!==b.value))){toast(t('Kontrollera lösenordet'));return;}
+      resolve(a.value);closeSheet();
+    };
+  });
+}
+
 export async function onRestore(el) {
   const f = el.files?.[0];
   el.value = '';
   if (!f) return;
   try {
-    const data = JSON.parse(await f.text());
+    let data = JSON.parse(await f.text());
+    if(data?.format==='brace-vault-1'){
+      const pass=await passwordPrompt(false);
+      if(!pass)return;
+      try{data=await unseal(data,pass);}catch{toast(t('Fel lösenord eller skadad fil'));return;}
+    }
     const next = validateBackup(data);
     // Kalenderbehörighet och kalenderkoppling är lokala för denna enhet.
     next.settings.calendar = ctx.state.settings.calendar;
@@ -249,17 +273,19 @@ register({
       if (!/cancel/i.test(String(e?.message))) toast(t('Rapporten kunde inte skapas'));
     }
   },
-  backup: async () => {
-    toast(t('Packar säkerhetskopian…'));
+  backup: async ({secure}) => {
+    const pass=secure ? await passwordPrompt(true) : null;
+    if(secure&&!pass)return;
     try {
-      if (!await confirmSheet({title:t('Spara säkerhetskopia'), text:t('Filen innehåller dina foton och anteckningar i klartext. Spara den på en privat plats.'), ok:t('Fortsätt')})) return;
+      if (!secure && !await confirmSheet({title:t('Spara säkerhetskopia'), text:t('Filen innehåller dina foton och anteckningar i klartext. Spara den på en privat plats.'), ok:t('Fortsätt')})) return;
+      toast(t('Packar säkerhetskopian…'));
       const rows = await photos.exportAll();
       const list = [];
       for (const {blob, ...row} of rows) {
         list.push({...row, data: 'data:image/jpeg;base64,' + await blobToBase64(blob)});
       }
       const json = JSON.stringify({ app: 'braceyourself', version: 1, savedAt: new Date().toISOString(), state: ctx.state, photos: list });
-      await shareFile(`Brace-Yourself-sakerhetskopia-${todayStr()}.json`, new Blob([json], { type: 'application/json' }), t('Säkerhetskopia från Brace Yourself'));
+      await shareFile(`Brace-Yourself-${secure?'vault':'sakerhetskopia'}-${todayStr()}.json`, new Blob([secure?await seal(json,pass):json], { type: 'application/json' }), t('Säkerhetskopia från Brace Yourself'));
     } catch (e) {
       console.error(e);
       if (!/cancel/i.test(String(e?.message))) toast(t('Säkerhetskopian kunde inte sparas'));

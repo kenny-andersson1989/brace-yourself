@@ -19,6 +19,10 @@ struct BracePayload: Codable {
     var out: Double? = nil      // när skenan togs ut, om den är ute
     var inSince: Double? = nil  // när skenan sattes i
     var outMinutes: Int? = nil
+    var pauseLeft: Double? = nil
+    var pauseAt: Double? = nil
+    var until: Double? = nil
+    var cleanAtNight: Bool? = nil
     var retainer: String? = nil // tid för retainern, i retainerfasen
     var lang: String? = nil     // "sv" eller "en", samma språk som appen
     var at: Double? = nil
@@ -66,6 +70,12 @@ enum BraceStore {
         guard var p = load() else { return .notSetUp }
         if (p.out != nil) == out { return .already }
         let now = nowMs()
+        if !out, let balance = p.pauseLeft, let start = p.pauseAt {
+            p.pauseLeft = max(0,balance - max(0,now-start))
+        }
+        p.pauseAt = now
+        p.until = nil
+        p.cleanAtNight = false
         if out { p.out = now; p.inSince = nil } else { p.out = nil; p.inSince = now }
         p.at = now
         save(p)
@@ -80,6 +90,8 @@ enum BraceStore {
 @available(iOS 16.1, *)
 struct WearActivityAttributes: ActivityAttributes {
     public struct ContentState: Codable, Hashable {
+        var budgetEnd: Date?
+        var clean: Bool?
         var since: Date   // när skenan togs ut
         var limit: Date   // när den har varit ute för länge
     }
@@ -97,11 +109,17 @@ enum WearActivity {
             return
         }
         let since = Date(timeIntervalSince1970: out / 1000)
-        if running.contains(where: { abs($0.content.state.since.timeIntervalSince(since)) < 1 }) { return }
+        let mins = Double(p?.outMinutes ?? 30)
+        let end = max(out + 1000,p?.until ?? (out + mins * 60000))
+        let deadline = (p?.pauseAt ?? out) + (p?.pauseLeft ?? mins * 60000)
+        let state = WearActivityAttributes.ContentState(budgetEnd:Date(timeIntervalSince1970:deadline/1000),
+            clean:p?.cleanAtNight,since:since,limit:Date(timeIntervalSince1970:end/1000))
+        if let current = running.first(where: { abs($0.content.state.since.timeIntervalSince(since)) < 1 }) {
+            Task { await current.update(ActivityContent(state:state,staleDate:nil)) }
+            return
+        }
         Task { for a in running { await a.end(nil, dismissalPolicy: .immediate) } }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let mins = Double(p?.outMinutes ?? 30)
-        let state = WearActivityAttributes.ContentState(since: since, limit: since.addingTimeInterval(mins * 60))
         _ = try? Activity.request(attributes: WearActivityAttributes(idx: p?.idx ?? 0),
                                   content: ActivityContent(state: state, staleDate: nil), pushType: nil)
     }

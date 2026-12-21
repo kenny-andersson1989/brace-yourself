@@ -9,7 +9,7 @@ import { isNative } from '../native.js';
 import { t, getLang } from '../i18n.js';
 
 // Genomskinlig skena byggd av spegelvända, individuella tandfickor.
-function aligner() {
+export function aligner() {
   const pockets = [[18,116,38,47,-7],[52,108,32,43,-17],[78,92,28,40,-30],[95,71,26,34,-38],[106,50,24,30,-33],[113,30,22,26,-26],[117,12,20,23,-23]];
   const side = pockets.map(([x,y,w,h,r]) => `<g transform="translate(${x} ${y}) rotate(${r}) scale(${w/40} ${h/48})">
     <path d="M-19 0Q-16 -9 -6 -5Q0 -2 9 -6Q19 -8 19 2L17 32Q16 42 8 43L-11 43Q-19 42 -19 32Z" fill="url(#ice)" stroke="currentColor" stroke-opacity=".7"/>
@@ -25,17 +25,50 @@ function aligner() {
 
 const form = { total: 20, current: 1, startedOn: todayStr(), interval: 10, wearGoal: 22, changeTime: '20:00', midnight: false, step: 0 };
 
+function orbit() {
+  const ticks=Array.from({length:60},(_,i)=>`<path transform="rotate(${6*i} 170 142)" d="M170 24v${i%5===0?9:4}" stroke="currentColor" opacity="${i%5===0 ? 0.52 : 0.22}" stroke-linecap="round" stroke-width="1.5"/>`).join('');
+  return `<svg class="orbit-art" aria-hidden="true" viewBox="0 0 340 284">
+    <defs>
+      <linearGradient id="trackA" x1="0" x2="1" y1="0" y2="1">
+        <stop stop-color="#bfffe8"/><stop offset=".45" stop-color="#56e4bd"/><stop offset="1" stop-color="#098478"/>
+      </linearGradient>
+      <linearGradient id="trackB" x1="0" x2="1" y1="1" y2="0">
+        <stop stop-color="#4265ad"/><stop offset=".5" stop-color="#82c7ff"/><stop offset="1" stop-color="#bdfbff"/>
+      </linearGradient>
+      <radialGradient id="glass" cx=".28" cy=".2" r=".92">
+        <stop stop-color="#fff" stop-opacity=".85"/><stop offset=".46" stop-color="#b8ffe6" stop-opacity=".22"/><stop offset="1" stop-color="#42a699" stop-opacity=".08"/>
+      </radialGradient>
+      <path id="spark" d="M0 -12Q1 -1 10 0Q1 1 0 12Q-1 1 -10 0Q-1 -1 0 -12"/>
+    </defs>
+    ${ticks}
+    <circle cx="170" cy="142" r="95" fill="none" stroke="var(--track)" stroke-width="17" opacity=".66"/>
+    <circle cx="170" cy="142" r="70" fill="none" stroke="var(--track)" stroke-width="14" opacity=".55"/>
+    <g transform="rotate(-90 170 142)" stroke-linecap="round" fill="none">
+      <circle class="orbit-sweep" cx="170" cy="142" r="95" stroke="url(#trackA)" stroke-width="17" stroke-dasharray="489 600"/>
+      <circle class="orbit-sweep inner" cx="170" cy="142" r="70" stroke="url(#trackB)" stroke-width="14" stroke-dasharray="276 442"/>
+    </g>
+    <circle cx="84" cy="102" r="6" fill="#e1fff6"/>
+    <circle cx="120" cy="191" r="4.5" fill="#e3f7ff"/>
+    <g class="orbit-core"><circle cx="170" cy="142" r="45" fill="url(#glass)" stroke="var(--accent)" stroke-opacity=".38"/>
+      <path d="M150 143l13 13 27-29" stroke="var(--accent)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    </g>
+    <g fill="var(--accent)"><use href="#spark" transform="translate(284 59)"/><use href="#spark" transform="translate(299 77) scale(.5)"/><use href="#spark" transform="translate(54 218) scale(.75)"/></g>
+  </svg>`;
+}
+
 export function render() {
   const f = form;
   if (f.step === 0) {
     return `
       <div class="welcome">
-        <div class="wordmark">${icon('tooth', 25)} Brace Yourself</div>
-        ${aligner()}
-        <h1 class="lead" style="padding:0;font-size:32px">${t('Håll koll på dina <b>skenor</b>, din <b>bärtid</b> och dina <b>framsteg</b>.')}</h1>
-        <p class="soft">${t('Skriv in hur många skenor du har och hur ofta du byter. Appen räknar ut alla datum, påminner dig i tid och flyttar schemat om du behåller en skena längre.')}</p>
-        <p class="small muted">${t('Allt sparas bara på din telefon.')}</p>
-        <button class="btn block" data-act="setup-next">${t('Kom igång')}</button>
+        <div class="wordmark"><span class="brand-orbit" aria-hidden="true"></span>Brace Yourself</div>
+        ${orbit()}
+        <div class="welcome-copy">
+          <h1>${t('Din behandling.')}<br><em>${t('En dag i taget.')}</em></h1>
+          <p>${t('Håll koll på bärtiden, se nästa skenbyte och följ ditt leende i bilder.')}</p>
+        </div>
+        <div class="privacy-line">${icon('shield',16)} ${t('Inget konto behövs. Dina bilder sparas lokalt.')}</div>
+        <button class="btn block" data-act="setup-next">${t('Kom igång')} ${icon('chevron',17)}</button>
         <div class="seg" role="group" aria-label="${t('Språk')}" style="align-self:center">${[['sv', 'Svenska'], ['en', 'English']].map(([v, txt]) => `<button type="button" aria-pressed="${getLang() === v}" data-act="lang" data-v="${v}">${txt}</button>`).join('')}</div>
       </div>`;
   }

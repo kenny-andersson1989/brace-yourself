@@ -1,3 +1,4 @@
+import { weekly, checkZone } from './studio.js';
 // Startpunkt: menyn, ritning av skärmar och gemensam hantering av klick och fält.
 
 import { ctx, set, go, actions, register, syncAll } from './core.js';
@@ -27,6 +28,8 @@ const tabs = document.getElementById('tabs');
 let lastTab = null;
 
 function render({ scrollTop = false } = {}) {
+  const h=new Date().getHours();
+  document.documentElement.dataset.daypart=h<6||h>=21?'night':h<11?'morning':h>=17?'evening':'day';
   const setup = !ctx.state.setupDone;
   document.body.classList.toggle('no-tabs', setup || !!document.querySelector('#overlay-root .overlay'));
   const tab = TABS.find((t) => t.id === ctx.tab) || TABS[0];
@@ -101,6 +104,7 @@ async function drain() {
 
 async function resume() {
   await drain();
+  checkZone();
   if (!ctx.state.setupDone) { render(); return; }
   if (!sheetOpen() && !document.querySelector('#overlay-root .overlay')) render();
   syncAll();
@@ -109,12 +113,13 @@ onEvents(() => resume());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
 plugin('App')?.addListener('appStateChange', ({ isActive }) => { if (isActive) resume(); });
 
-onTap((tab) => go(tab));
+onTap((tab) => tab==='weekly' ? weekly() : go(tab));
 
 // Statusraden får en tonad bakgrund när innehållet skrollas under den.
 window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', window.scrollY > 8), { passive: true });
 
 applyLook(ctx.state.settings);
+checkZone();
 onSystemModeChange(() => applyLook(ctx.state.settings));
 render();
 drain().then((changed) => { if (changed) render(); if (ctx.state.setupDone) syncAll(); });

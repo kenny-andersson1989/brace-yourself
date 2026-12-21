@@ -14,3 +14,22 @@ workflows:
     scripts:
       - name: Bygg och skicka till App Store Connect
         script: BUILD_NUMBER=$((PROJECT_BUILD_NUMBER + 10)) ./build-ios.sh
+  verify-ios:
+    name: Kontrollera iPhone och Watch utan publicering
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Tester och ikoner
+        script: |
+          set -eu
+          npm ci
+          npm test
+          node scripts/icons.mjs
+          npx cap sync ios
+      - name: Bygg lokalt utan signering
+        script: |
+          set -eu
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build

@@ -2,6 +2,25 @@
 // test/i18n.test.js checks that every text in the app has a translation here.
 
 export default {
+  'Din behandling.': 'Your treatment.',
+  'En dag i taget.': 'One day at a time.',
+  'Håll koll på bärtiden, se nästa skenbyte och följ ditt leende i bilder.': 'Track wear time, see your next change and follow your smile in photos.',
+  'Inget konto behövs. Dina bilder sparas lokalt.': 'No account needed. Photos stay on your device.',
+  'Krypterad kopia': 'Encrypted backup',
+  'Öppna säkerhetskopia': 'Open backup',
+  'Minst 12 tecken. Spara lösenordet säkert. Det kan inte återställas. Välj Spara i Filer och iCloud Drive i delningsmenyn.': 'Use at least 12 characters. Keep your password safe. It cannot be recovered. Choose Save to Files and iCloud Drive when sharing.',
+  'Lösenord': 'Password',
+  'Upprepa lösenordet': 'Repeat password',
+  'Ange lösenordet för kopian.': 'Enter the backup password.',
+  'Kontrollera lösenordet': 'Check the password',
+  'Fel lösenord eller skadad fil': 'Wrong password or damaged file',
+
+  'Rengör skenorna inför natten': 'Clean your aligners before bed',
+  'Kom ihåg att rengöra skenorna när du borstar tänderna.': 'Remember to clean your aligners when brushing your teeth.',
+  'Din veckorapport': 'Your weekly report',
+  'Pausen är slut': 'Break finished',
+  'Sätt i skenan igen.': 'Put your aligner back in.',
+  'Se din bärtid och dina pauser från de senaste sju hela dagarna.': 'Review wear time and breaks from the last seven complete days.',
   'Start för skena {0}': 'Start aligner {0}',
   'Följ tiderna i din behandlingsplan.': 'Follow your treatment schedule.',
   'Räkna från midnatt': 'Count from midnight',

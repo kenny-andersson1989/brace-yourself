@@ -1,3 +1,4 @@
+import { remaining, activeBreak } from './routine.js';
 // Kopplingen till telefonen utanför webbvyn: widgeten, Live Activity, snabbvalen på appikonen,
 // Siri och Genvägar (allt via WidgetData i NativeBridge.swift) och iPhonens kalender (CalendarSync).
 // I en vanlig webbläsare finns inga av dem, och då gör funktionerna här ingenting.
@@ -24,6 +25,10 @@ export function payload(state, now = Date.now()) {
     out: o ? o.s : null,
     inSince: o ? null : wear.inSince(state) || null,
     outMinutes: state.settings.outMinutes,
+    pauseLeft: remaining(state,now).left,
+    pauseAt: now,
+    until: activeBreak(state)?.finish ?? null,
+    cleanAtNight: !!activeBreak(state)?.night,
     retainer: state.retainer ? state.retainer.time : null,
     lang: getLang(),
     at: now,
@@ -35,7 +40,7 @@ export async function syncWidget(state) {
   const W = plugin('WidgetData');
   if (!W) return;
   const p = payload(state);
-  const json = p ? JSON.stringify({ ...p, at: 0 }) : '';
+  const json = p ? JSON.stringify({ ...p, at: 0, pauseAt:0, pauseLeft:Math.floor(p.pauseLeft/60000) }) : '';
   if (json === lastJson) return;
   lastJson = json;
   try { await W.set({ json: p ? JSON.stringify(p) : '' }); } catch (e) { console.warn('Widgeten kunde inte uppdateras', e); }
