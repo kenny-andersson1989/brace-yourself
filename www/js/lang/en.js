@@ -2,6 +2,7 @@
 // test/i18n.test.js checks that every text in the app has a translation here.
 
 export default {
+  'Start för skena {0}': 'Start aligner {0}',
   'Följ tiderna i din behandlingsplan.': 'Follow your treatment schedule.',
   'Räkna från midnatt': 'Count from midnight',
   'Annars börjar bärtiden nu. Tidigare pauser kan fyllas i under Logg.': 'Otherwise tracking starts now. Earlier breaks can be added in the log.',

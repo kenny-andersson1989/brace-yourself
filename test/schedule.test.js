@@ -84,3 +84,11 @@ test('paus: schemat står still och flyttas när behandlingen fortsätter', asyn
   assert.equal(after.pause, null);
   assert.equal(schedule(after, '2026-03-08').next.start, add(before, 5));
 });
+
+test('sista bytet och sista periodens slut ligger ett intervall isär', () => {
+  const state = setup(defaults(), { total:20, interval:10, current:5, startedOn:'2026-12-01', wearGoal:22, changeTime:'20:00' });
+  const result = schedule(state, '2026-12-02');
+  assert.equal(result.next.start,'2026-12-11');
+  assert.equal(result.list[19].start,'2027-04-30');
+  assert.equal(result.finishDate,'2027-05-10');
+});

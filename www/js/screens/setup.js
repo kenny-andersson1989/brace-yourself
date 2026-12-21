@@ -3,7 +3,7 @@
 import { ctx, set, register } from '../core.js';
 import * as store from '../store.js';
 import { esc, icon, toast } from '../ui.js';
-import { todayStr, fmtLong, addDays } from '../dates.js';
+import { todayStr, fmtFull, addDays } from '../dates.js';
 import { requestPermission, reschedule } from '../notify.js';
 import { isNative } from '../native.js';
 import { t, getLang } from '../i18n.js';
@@ -100,10 +100,13 @@ function summary() {
     return `<p class="small" style="color:var(--warn)">${t('Kontrollera siffrorna: skenan du har nu kan inte vara högre än det totala antalet.')}</p>`;
   }
   const next = addDays(f.startedOn, iv);
-  const last = addDays(f.startedOn, iv * (total - cur + 1));
-  return `<p class="soft" style="padding:0 4px">${cur < total
-    ? t`Nästa byte blir <b class="nowrap">${esc(fmtLong(next))}</b>, och sista skenan är klar <b class="nowrap">${esc(fmtLong(last))}</b>.`
-    : t`Det här är din sista skena. Den är klar <b class="nowrap">${esc(fmtLong(last))}</b>.`}</p>`;
+  const lastStart = addDays(f.startedOn, iv * (total - cur));
+  const last = addDays(lastStart, iv);
+  return `<div class="milestones" aria-live="polite">
+    ${cur+1 < total ? `<div><span>${t('Nästa byte')}</span><b>${esc(fmtFull(next))}</b></div>` : ''}
+    <div><span>${t`Start för skena ${total}`}</span><b>${esc(fmtFull(lastStart))}</b></div>
+    <div><span>${t('Sista skenan klar')}</span><b>${esc(fmtFull(last))}</b></div>
+  </div>`;
 }
 
 register({

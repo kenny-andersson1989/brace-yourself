@@ -4,7 +4,7 @@
 import { ctx, set, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
 import { todayStr, fmtShort, fmtDay, fmtFull, fmtLong, relDays, diffDays, fmtDuration, fmtTime, parseDate, addDays, monthName, weekdayNames } from '../dates.js';
-import { dayStatus, dayEvents, streak, monthGrid, monthSummary, monthOf, alignerOn } from '../calendar.js';
+import { dayStatus, dayEvents, streak, monthGrid, monthSummary, monthOf } from '../calendar.js';
 import { getLang } from '../i18n.js';
 import { changeTo, keepUntil, pause } from '../schedule.js';
 import { addPhase, uid } from '../store.js';
@@ -53,7 +53,7 @@ export function render() {
     : '') + rest.map(row).join('');
   const streakN = streak(st);
 
-  const left = s.total - s.curIdx - 1;
+
   return `
     <header class="top-bar"><h1 class="h2">${t('Schema')}</h1>
       ${streakN ? `<span class="chip">${icon('check', 14, 2.4)} ${t`${tn(streakN, 'dag', 'dagar')} i rad`}</span>` : ''}</header>
@@ -66,7 +66,10 @@ export function render() {
         <div style="text-align:right"><div class="label">${s.next ? t('Nästa byte') : t('Sista skenan klar')}</div>
           <div class="title">${esc(s.next ? fmtDay(s.current.end) : fmtDay(s.current.plannedEnd))}</div></div></div>
       <div class="bar"><div style="width:${(s.progress * 100).toFixed(1)}%"></div></div>
-      <div class="small muted">${t`${Math.round(s.progress * 100)} % klart.`} ${left ? t`${tn(left, 'skena', 'skenor')} kvar efter den här, klar ${esc(fmtFull(s.finishDate))}.` : t('Det här är sista skenan.')}</div>
+      <div class="milestones">
+        <div><span>${t`Start för skena ${s.total}`}</span><b>${esc(fmtFull(s.list[s.total-1].start))}</b></div>
+        <div><span>${t('Sista skenan klar')}</span><b>${esc(fmtFull(s.finishDate))}</b></div>
+      </div>
       ${s.next ? `<button class="btn block ${s.changeDue ? "" : "ghost"}" data-act="change-now">${t`Byt till skena ${s.curIdx + 2} nu`}</button>` : ''}
       <div class="list">
         ${[['keep', 'timer', 'Behåll längre', 'Flytta nästa byte och alla efter'],
@@ -162,6 +165,13 @@ function setupDrag(cal) {
   src.addEventListener('pointercancel', end);
 }
 
+function trayIcon() {
+  return `<svg width="20" height="16" viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 4Q1 21 16 21T29 4Q27 0 24 4Q24 15 16 15T8 4Q5 0 3 4Z" fill="currentColor" fill-opacity=".19" stroke-width="2.1"/>
+    <path d="M16 15v6m-5-7-2 5m12-5 2 5M7 9l-4 2m22-2 4 2" stroke-width="1.6"/>
+  </svg>`;
+}
+
 function calendarCard(st, s) {
   const today = todayStr();
   if (!view) view = monthOf(today);
@@ -173,34 +183,46 @@ function calendarCard(st, s) {
   const key = (yy, mm) => yy * 12 + mm;
   const canPrev = key(y, m) > key(range.from.y, range.from.m);
   const canNext = key(y, m) < key(range.to.y, range.to.m);
+  const agenda = [];
   const cells = monthGrid(y, m, weekStart).map((d) => {
     if (!d) return '<span></span>';
     const ds = dayStatus(st, d);
     const ev = dayEvents(st, s, d);
     const cls = ['cal-day', ds.status, ds.level || '', d === today ? 'is-today' : '', d < today && ds.status === 'none' ? 'past' : '',
       s.next && d === s.next.start && !s.paused ? 'movable' : ''].join(' ');
-    const marks = (ev.change != null || ev.finish ? '<i class="mk change"></i>' : '') + (ev.appts.length ? '<i class="mk appt"></i>' : '');
-    const label = [fmtLong(d), statusLabel(ds), ev.change != null ? t`Byte till skena ${ev.change + 1}` : '', ev.appts.length ? t('Tandläkarbesök') : ''].filter(Boolean).join(', ');
-    // Färgbandet under dagarna visar vilken skena som används; det byter ton vid varje byte.
-    const al = alignerOn(s, d);
-    const band = al ? `<i class="band ${al.idx % 2 ? 'b' : 'a'} ${al.start === d ? 'first' : ''} ${al.end && addDays(d, 1) === al.end ? 'last' : ''}"></i>` : '';
-    return `<div class="cal-cell">${band}<button class="${cls}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}" style="--p:${Math.round((ds.pct || 0) * 100)}"><span>${parseDate(d).getDate()}</span>${marks}</button></div>`;
+    const change = ev.change !== null;
+    const event = change ? t`Byte till skena ${ev.change + 1}` : ev.finish ? t('Sista skenan klar') : '';
+    const visit = ev.appts.length ? t('Tandläkarbesök') : '';
+    const label = [fmtLong(d), event, visit, statusLabel(ds)].filter(Boolean).join(', ');
+    const symbol = change ? trayIcon() : ev.finish ? icon('check',16) : '';
+    if (event || visit) {
+      agenda.push(`<button class="agenda-row" data-act="cal-day" data-d="${d}">
+        <span class="agenda-date">${esc(fmtShort(d))}</span>
+        <span class="agenda-symbol">${symbol || icon('calendar',16)}</span>
+        <span>${[event,visit].filter(Boolean).join(' · ')}</span>${icon('chevron',14)}</button>`);
+    }
+    const weekend = [0,6].includes(parseDate(d).getDay());
+    return `<div class="cal-cell"><button class="${cls} ${change?'swap-date':''} ${weekend?'weekend':''}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}" ${d===today?'aria-current="date"':''}>
+      <span class="cal-digit">${parseDate(d).getDate()}</span>
+      <span class="cal-mark">${symbol}${visit?'<i class="visit-dot"></i>':''}</span>
+    </button></div>`;
   }).join('');
   const sum = monthSummary(st, y, m);
   return `<section class="card" id="cal">
-    <div class="between">
-      <button class="iconbtn" data-act="cal-move" data-d="-1" aria-label="${t('Föregående månad')}" ${canPrev ? '' : 'disabled'}><span style="display:inline-flex;transform:rotate(180deg)">${icon('chevron', 20)}</span></button>
-      <span class="title">${esc(monthName(m))} ${y}</span>
-      <button class="iconbtn" data-act="cal-move" data-d="1" aria-label="${t('Nästa månad')}" ${canNext ? '' : 'disabled'}>${icon('chevron', 20)}</button>
+    <div class="month-nav">
+      <h2>${esc(monthName(m))} <span>${y}</span></h2>
+      <button class="iconbtn" data-act="cal-move" data-d="-1" aria-label="${t('Föregående månad')}" ${canPrev ? '' : 'disabled'}><span style="display:inline-flex;transform:rotate(180deg)">${icon('chevron', 21)}</span></button>
+      <button class="iconbtn" data-act="cal-move" data-d="1" aria-label="${t('Nästa månad')}" ${canNext ? '' : 'disabled'}>${icon('chevron', 21)}</button>
     </div>
     <div class="cal cal-head" aria-hidden="true">${heads.map((h) => `<span>${esc(h.slice(0, getLang() === 'en' ? 1 : 2))}</span>`).join('')}</div>
-    <div class="cal">${cells}</div>
+    <div class="cal month-body">${cells}</div>
     <div class="cal-legend small muted">
+      <span>${trayIcon()} ${t('Byte')}</span><span><i class="visit-dot"></i>${t('Tandläkare')}</span>
       <span><i class="dot met"></i>${t('Målet nått')}</span><span><i class="dot near"></i>${t('Nära')}</span><span><i class="dot far"></i>${t('Långt under')}</span>
-      <span><i class="mk change"></i>${t('Byte')}</span><span><i class="mk appt"></i>${t('Tandläkare')}</span>
     </div>
+    ${agenda.length ? `<div class="agenda">${agenda.join('')}</div>` : ''}
     ${sum.counted ? `<p class="small soft">${t`${sum.met} av ${sum.counted} dagar nådde målet den här månaden.`}</p>` : ''}
-    ${s.next && !s.paused ? `<p class="small muted">${t('Håll fingret på nästa bytesdag och dra den till en annan dag för att flytta bytet.')}</p>` : ''}
+    ${s.next && !s.paused && monthOf(s.next.start).m===m && monthOf(s.next.start).y===y ? `<p class="small muted">${t('Håll fingret på nästa bytesdag och dra den till en annan dag för att flytta bytet.')}</p>` : ''}
     ${(view.y !== monthOf(today).y || view.m !== monthOf(today).m) ? `<button class="btn ghost small" data-act="cal-today">${t('Till idag')}</button>` : ''}
   </section>`;
 }
@@ -242,7 +264,7 @@ function daySheet(d) {
   }
 
   const events = [];
-  if (ev.change != null) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('tooth', 18)}</span><span style="flex:1" class="title">${d <= today ? t`Bytte till skena ${ev.change + 1}` : t`Byte till skena ${ev.change + 1}`}</span></div>`);
+  if (ev.change != null) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('tooth', 18)}</span><span style="flex:1" class="title">${s.list[ev.change].status !== 'upcoming' ? t`Bytte till skena ${ev.change + 1}` : t`Byte till skena ${ev.change + 1}`}</span></div>`);
   if (ev.finish) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('check', 18)}</span><span style="flex:1" class="title">${t('Sista skenan klar')}</span></div>`);
   events.push(...ev.appts.map(apptRow));
   const chew = st.chewies?.[d];
@@ -320,6 +342,9 @@ register({
     const n = new Date(view.y, view.m + Number(d), 1);
     view = { y: n.getFullYear(), m: n.getMonth() };
     ctx.render();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.querySelector('#cal .month-body')?.animate([{opacity:.35, transform:`translateX(${Number(d)*14}px)`},{opacity:1,transform:'none'}],{duration:210,easing:'ease-out'});
+    }
   },
   'cal-today': () => { view = null; ctx.render(); },
   'appt-edit': ({ id }) => apptSheet(ctx.state.appointments.find((a) => a.id === id)),
