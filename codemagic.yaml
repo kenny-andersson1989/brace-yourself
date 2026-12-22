@@ -33,3 +33,26 @@ workflows:
         script: |
           set -eu
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+  store-images:
+    name: App Store screenshots
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Capture simulator screenshots in isolated checkout
+        script: |
+          set -eu
+          export SCREEN_DIR="$PWD/store-images"
+          mkdir -p "$SCREEN_DIR"
+          temp=$(mktemp -d)
+          git archive HEAD | tar -x -C "$temp"
+          cd "$temp"
+          npm ci
+          node scripts/icons.mjs
+          npx cap sync ios
+          python3 scripts/store-images.py
+    artifacts:
+      - store-images/*.png
+      - store-images/*.zip
