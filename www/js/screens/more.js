@@ -313,6 +313,17 @@ export async function onRestore(el) {
 }
 
 register({
+  privacy: () => {
+    const title=tr('Integritetspolicy','Privacy policy');
+    const sections=[
+      [tr('På din enhet','On your device'),tr('Brace Yourself sparar din plan, bärtid, besök, inställningar, anteckningar och foton lokalt. Appen kräver inget konto. Utvecklaren samlar inte in dessa uppgifter och appen innehåller ingen reklam eller spårning.','Brace Yourself stores your plan, wear time, appointments, preferences, notes and photos locally. No account is needed. The developer does not collect these data. The app contains no ads or tracking.')],
+      [tr('Kamera och applås','Camera and app lock'),tr('Kameran används för dina framstegsbilder. Bildjämförelser bearbetas på enheten. Om du aktiverar applås kontrollerar iOS din identitet utan att lämna ut biometriska uppgifter till appen.','The camera takes progress photos. Comparisons are processed on your device. If you enable app lock, iOS verifies your identity without giving the app your biometric data.')],
+      [tr('Utanför appen','Outside the app'),tr('Notiser, widgetar, låsskärmen och Apple Watch kan visa delar av din plan och paustid även med applås. Om du väljer att kopiera byten och besök till kalendern kan ditt kalenderkonto synka dem till andra enheter. Behörigheter kan ändras i iPhones inställningar.','Notifications, widgets, the Lock Screen and Apple Watch may show parts of your plan and break timing even with app lock on. If you copy changes and appointments to your calendar, your calendar account may sync them across devices. Manage permissions in iPhone Settings.')],
+      [tr('Kopior och radering','Copies and deletion'),tr('Du väljer själv vart rapporter, filmer och säkerhetskopior skickas. Även enhetens säkerhetskopior kan innehålla appdata. Använd Radera allt och börja om i Inställningar för att rensa appens lokala data. Radera delade filer och externa kopior separat.','You choose where to send reports, videos and backups. Device backups may also contain app data. Use the reset option in Settings to erase local app data. Delete shared files and external copies separately.')],
+    ];
+    openSheet(`<div class="between"><h2 class="h2">${title}</h2><button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>
+      ${sections.map(([heading,body])=>`<h3>${heading}</h3><p class="small soft">${body}</p>`).join('')}`,{label:title});
+  },
   'iphone-tips': () => openSheet(`
     <h2 class="h2">${t('Widget, Siri och låsskärmen')}</h2>
     <div class="list">
