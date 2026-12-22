@@ -1,3 +1,4 @@
+import { jaws, zones, jawName, zoneName, entries, allMarks, describe, kinds, kindName, changeMark } from '../trayMarks.js';
 import { trayView, mountTray } from '../trayView.js';
 import { aligner } from './setup.js';
 import { celebrateProgress } from '../studio.js';
@@ -22,22 +23,38 @@ const FIT = [
 ];
 const fitLabel = (id) => t(FIT.find((f) => f.id === id)?.label || '');
 
-let page = null;
-const hasNote = n => !!(n?.text?.trim() || n?.fit || n?.sore);
+let selected=null, jaw='upper', pose={};
+function selectTray(idx){
+  if(!ctx.sched.list[idx])return;
+  selected=idx;
+  const note=ctx.state.notes[idx];
+  if(!entries(note,jaw).length)jaw=allMarks(note)[0]?.jaw||jaw;
+  ctx.render();
+}
+export function leave(){selected=null;jaw='upper';pose={};}
+const hasNote = n => !!(n?.text?.trim() || n?.fit || n?.sore || allMarks(n).length);
 export function render() {
   const s = ctx.sched;
   if (!s) return '';
   const size=globalThis.matchMedia?.('(max-height: 695px)').matches ? 12 : 24;
-  const start=Math.floor((page!=null && s.list[page]?page:s.curIdx)/size)*size;
+  if(!s.list[selected])selected=null;
+  const idx=selected??s.curIdx;
+  const note=ctx.state.notes[idx];
+  const start=Math.floor(idx/size)*size;
   const progress=Math.floor(100*s.progress);
   const days=Math.max(0,diffDays(todayStr(),s.finishDate));
   return `<h1 class="sr-only">${tr('Min behandlingsresa','My journey')}</h1>
-    ${trayView(s.curIdx+1,aligner())}
+    <div class="tray-bar">
+      <button class="plain" data-act="tray-note">${t('Skena')} ${idx+1} ${icon('pencil',14)}</button>
+      <div class="seg">${jaws.map(j=>`<button data-act="tray-jaw" data-jaw="${j}" aria-pressed="${jaw===j}">${jawName(j)}${entries(note,j).length?' •':''}</button>`).join('')}</div>
+    </div>
+    ${trayView(idx+1,aligner(),s.progress)}
+    ${entries(note,jaw).length?`<div class="tray-key">${kinds.filter(k=>entries(note,jaw).some(m=>m.kind===k)).map(k=>`<span data-kind="${k}">${kindName(k)}</span>`).join('')}</div>`:''}
     <section class="journey-summary">
       <div class="journey-percent num">${progress}%</div>
       <span class="small soft">${s.paused?tr('Pausad','Paused'):s.finished?t('Sista skenan klar'):days===1?tr('1 dag kvar','1 day left'):days+tr(' dagar kvar',' days left')}</span>
       <div class="route"><i style="width:${progress}%"></i></div>
-      <div class="between small"><b>${t('Skena')} ${s.curIdx+1} ${tr('av','of')} ${s.total}</b>
+      <div class="between small"><b>${tr('Nu','Now')} · ${t('Skena')} ${s.curIdx+1} ${tr('av','of')} ${s.total}</b>
         <span class="journey-end">${s.paused?tr('Pausad','Paused'):tr('Klar','Ends')} · ${fmtFull(s.paused?s.paused.since:s.finishDate)}</span></div>
     </section>
     <section class="journey-steps">
@@ -46,7 +63,7 @@ export function render() {
         <span class="small soft" aria-live="polite">${tr('Skenor','Aligners')} ${start+1}–${Math.min(start+size,s.total)}</span>
         <button class="iconbtn" data-act="trip-date" data-i="${start+size}" ${start+size>=s.total?'disabled':''} aria-label="${tr('Fler skenor','More aligners')}">›</button>
       </div>`:''}
-      <div class="trip-grid">${s.list.slice(start,start+size).map(it=>`<button class="${it.status}" data-act="journal" data-i="${it.idx}" ${it.idx===s.curIdx?'aria-current="step"':''} aria-label="${t('Skena')} ${it.idx+1}">${it.idx+1}${hasNote(ctx.state.notes[it.idx])?'<i class="note-dot"></i>':''}</button>`).join('')}</div>
+      <div class="trip-grid">${s.list.slice(start,start+size).map(it=>`<button class="${it.status}" data-act="journal" aria-pressed="${it.idx===idx}" data-i="${it.idx}" ${it.idx===s.curIdx?'aria-current="step"':''} aria-label="${t('Skena')} ${it.idx+1}">${it.idx+1}${hasNote(ctx.state.notes[it.idx])?'<i class="note-dot"></i>':''}</button>`).join('')}</div>
     </section>
     <div class="journey-actions">
       <button class="plain edit-plan" data-act="plan-options">${icon('pencil',16)} ${tr('Ändra behandlingsplan','Edit plan')}</button>
@@ -54,26 +71,58 @@ export function render() {
     </div>`;
 }
 export function mounted() {
-  page=null;
-  mountTray(area=>openJournal(ctx.sched.curIdx,area));
+  const idx=selected??ctx.sched.curIdx;
+  mountTray(area=>openMark(idx,area||1),jaw,()=>ctx.state.notes[idx]?.marks?.[jaw],pose);
   celebrateProgress();
 }
-async function openJournal(idx,area) {
+function openMark(idx,id){
+  const note=ctx.state.notes[idx];
+  const old=entries(note,jaw).find(m=>m.id===id);
+  let kind=old?.kind,level=old?.level||1;
+  const title=t('Skena')+' '+(idx+1)+' · '+tr('Markera område','Mark area');
+  const panel=openSheet(`<div class="between"><b>${title}</b><button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>
+    <div class="seg">${jaws.map(j=>`<button data-arch="${j}" aria-pressed="${jaw===j}">${jawName(j)}</button>`).join('')}</div>
+    <select class="input" aria-label="${tr('Område','Area')}">${zones.map(z=>`<option value="${z}" ${id===z?'selected':''}>${zoneName(z)}${note?.marks?.[jaw]?.[z]?' •':''}</option>`).join('')}</select>
+    <div class="choices tray-kinds">${kinds.map(k=>`<button data-kind="${k}">${kindName(k)}</button>`).join('')}</div>
+    <div class="field"><span class="label">${tr('Intensitet','Intensity')}</span>
+      <div class="seg">${[1,2,3,4,5].map(n=>`<button data-level="${n}">${n}</button>`).join('')}</div>
+      <div class="between small muted"><span>${tr('Låg','Low')}</span><span>${tr('Hög','High')}</span></div>
+    </div>
+    <button class="btn" data-save>${tr('Spara markering','Save marker')}</button>
+    ${old?`<button class="plain" data-clear>${tr('Ta bort markering','Remove marker')}</button>`:''}
+    <button class="plain" data-act="tray-note">${icon('pencil',14)} ${t('Anteckning')}</button>`,{label:title});
+  panel.classList.add("mark-panel");
+  const save=panel.querySelector('[data-save]');
+  function refresh(){
+    save.disabled=!kind;
+    for(const b of panel.querySelectorAll('[data-kind]'))b.setAttribute('aria-pressed',b.dataset.kind===kind);
+    for(const b of panel.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',Number(b.dataset.level)===level);
+  }
+  for(const b of panel.querySelectorAll('[data-arch]'))b.onclick=()=>{
+    if(jaw===b.dataset.arch)return;
+    jaw=b.dataset.arch;
+    ctx.render();
+    openMark(idx,id);
+  };
+  panel.querySelector('select').onchange=e=>openMark(idx,Number(e.target.value));
+  for(const b of panel.querySelectorAll('[data-kind]'))b.onclick=()=>{kind=b.dataset.kind;refresh();};
+  for(const b of panel.querySelectorAll('[data-level]'))b.onclick=()=>{level=Number(b.dataset.level);refresh();};
+  function commit(value){
+    const marks=changeMark(ctx.state.notes[idx],jaw,id,value,level);
+    closeSheet();
+    set(st=>({...st,notes:{...st.notes,[idx]:{...st.notes[idx],marks}}}));
+  }
+  save.onclick=()=>commit(kind);
+  if(old)panel.querySelector('[data-clear]').onclick=()=>commit(null);
+  refresh();
+}
+async function openJournal(idx) {
   const item=ctx.sched?.list[idx];
   if(!item)return;
   const panel=openSheet(`<div class="between"><b>${t('Skena')} ${idx+1}</b>
     <span class="small soft">${item.start?fmtFull(item.start):'—'}</span>
     <button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>
-    <div class="note-photos" hidden></div>${journal(idx,area)}`,{label:t('Anteckning')});
-  const insert=panel.querySelector('[data-insert-area]');
-  if(insert)insert.onclick=()=>{
-    const field=panel.querySelector('[data-note]');
-    field.value+=(field.value && !field.value.endsWith('\n')?'\n':'')+area+' \u2013 ';
-    onNoteInput(field);
-    insert.remove();
-    field.focus();
-    field.setSelectionRange(field.value.length,field.value.length);
-  };
+    <div class="note-photos" hidden></div>${journal(idx)}`,{label:t('Anteckning')});
   const list=(await photos.all()).filter(p=>p.idx===idx);
   if(!panel.isConnected||!list.length)return;
   const strip=panel.querySelector('.note-photos');
@@ -81,17 +130,19 @@ async function openJournal(idx,area) {
   strip.innerHTML=list.map(p=>`<button class="plain" data-act="photo-open" data-id="${esc(p.id)}"><img alt="${t('Foto')} · ${fmtDay(p.date)}"></button>`).join('');
   strip.querySelectorAll('img').forEach(async(img,i)=>img.src=await photos.url(list[i].id));
 }
-function journal(idx,area) {
+function journal(idx) {
   const note=ctx.state.notes[idx] || {};
   return `<section class="card journal" data-idx="${idx}">
-      <div class="between"><span class="title">${t`Hur känns skena ${idx + 1}?`}</span>${note.fit || note.text || note.sore ? `<span class="chip">${t('Sparad')}</span>` : ''}</div>
+      <div class="between"><span class="title">${t`Hur känns skena ${idx + 1}?`}</span>${hasNote(note) ? `<span class="chip">${t('Sparad')}</span>` : ''}</div>
+      ${allMarks(note).map(m=>`<button class="plain mark-row" data-act="tray-mark" data-jaw="${m.jaw}" data-zone="${m.id}" data-kind="${m.kind}">${esc(describe(m))}</button>`).join('')}
+      <button class="plain mark-row" data-act="tray-mark" data-jaw="${jaw}" data-zone="1">+ ${tr('Markera område','Mark area')}</button>
       <div class="field"><span class="label">${t('Ömhet')}</span>
         <div class="seg" role="group" aria-label="${t('Ömhet från 1 till 5')}">${[1, 2, 3, 4, 5].map((n) => `<button aria-pressed="${note.sore === n}" data-act="note-sore" data-v="${n}" style="flex:1;padding:0">${n}</button>`).join('')}</div>
         <div class="between small muted"><span>${t('Ingen')}</span><span>${t('Mycket')}</span></div></div>
       <div class="field"><span class="label">${t('Passform')}</span>
         <div class="seg" role="group" aria-label="${t('Passform')}">${FIT.map((f) => `<button aria-pressed="${note.fit === f.id}" data-act="note-fit" data-v="${f.id}">${t(f.label)}</button>`).join('')}</div></div>
       <div class="field"><div class="between"><label for="note-text">${t('Anteckning')}</label>
-          ${area?`<button class="pill area-suggestion" data-insert-area>${icon('plus',14)} ${esc(area)}</button>`:''}</div>
+        </div>
         <textarea class="input" id="note-text" data-note placeholder="${t('T.ex. ömt vid framtänderna första dagen')}">${esc(note.text || '')}</textarea></div>
 
     </section><button class="btn" data-act="close-sheet">${t('Klar')}</button>`;
@@ -134,12 +185,21 @@ register({
       <p>${a.best?fmtShort(a.best.start)+' – '+fmtShort(a.best.end)+' · '+fmtDuration(a.best.sum/7):'—'}</p>
       <button class="btn ghost" data-act="week-report">${t('Din veckorapport')}</button>`);
   },
-  'trip-date':({i})=>{
-    if(!ctx.sched.list[Number(i)])return;
-    page=Number(i);
+  'trip-date':({i})=>selectTray(Number(i)),
+  'tray-jaw':data=>{jaw=data.jaw;ctx.render();},
+  'tray-note':()=>openJournal(selected??ctx.sched.curIdx),
+  'tray-mark':data=>{
+    const idx=Number(document.querySelector('.journal').dataset.idx);
+    selected=idx;
+    jaw=data.jaw;
     ctx.render();
+    openMark(idx,Number(data.zone));
   },
-  journal:({i}={})=>openJournal(i==null?ctx.sched.curIdx:Number(i)),
+  journal:({i}={})=>{
+    const idx=i==null?ctx.sched.curIdx:Number(i);
+    if(i!=null && idx!==(selected??ctx.sched.curIdx))selectTray(idx);
+    else openJournal(idx);
+  },
   history:async()=>{
     const panel=openSheet(historyDetails());
     const list=await photos.all();
@@ -200,6 +260,7 @@ function perAligner(st, s) {
       <div class="between"><span class="title" style="font-size:14px">${t`Skena ${it.idx + 1}`}${it.status === 'current' ? ` <span class="chip">${t('Nu')}</span>` : ''}</span>
         <span class="num small" style="${avg != null && avg < goal ? 'color:var(--warn)' : ''}">${avg != null ? fmtDuration(avg, { short: true }) : '–'}</span></div>
       ${n.sore || fit ? `<div class="row" style="gap:8px">${n.sore ? `<span class="soremeter" aria-label="${t`Ömhet ${n.sore} av 5`}">${[1, 2, 3, 4, 5].map((k) => `<i class="${k <= n.sore ? 'on' : ''}"></i>`).join('')}</span><span class="small muted">${t`Ömhet ${n.sore}/5`}</span>` : ''}${fit ? `<span class="small muted">· ${esc(fit)}</span>` : ''}</div>` : ''}
+      ${allMarks(n).map(m=>`<span class="small soft">${esc(describe(m))}</span>`).join('')}
       <div class="diary" data-diary="${it.idx}"></div>
       ${n.text ? `<div class="small soft">${esc(n.text)}</div>` : ''}</div>`;
   }).filter(Boolean);

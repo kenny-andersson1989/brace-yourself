@@ -143,3 +143,30 @@ test('Svep i kalendern byter en månad i taget och ignorerar korta rörelser',()
     assert.equal(calendar.render(),first);
   } finally { globalThis.document=original; }
 });
+
+test('Vald skena visar sina egna markeringar och byter till käken med besvär',async()=>{
+  const {actions}=await import('../www/js/core.js');
+  const {changeMark,allMarks}=await import('../www/js/trayMarks.js');
+  treatment();
+  const notes=ctx.state.notes;
+  notes[0]={text:'Tidigare anteckning',marks:changeMark(null,'upper',1,'pain',3)};
+  notes[1]={marks:changeMark(null,'lower',7,'gap',2)};
+  const original=ctx.sched.curIdx;
+  try {
+    actions.journal({i:'0'});
+    assert.match(journey.render(),/data-kind="pain"/);
+    actions.journal({i:'1'});
+    assert.match(journey.render(),/data-jaw="lower" aria-pressed="true"/);
+    assert.match(journey.render(),/data-kind="gap"/);
+    assert.doesNotMatch(journey.render(),/data-kind="pain"/);
+    assert.match(calendar.visitSummary(),/Underkäke · Bakre kindtänder · vänster · Glapp 2\/5/);
+    actions['tray-jaw']({jaw:'upper'});
+    assert.doesNotMatch(journey.render(),/data-kind="gap"/);
+    assert.equal(ctx.sched.curIdx,original);
+    notes[0].marks=changeMark(notes[0],'lower',1,'rub',4);
+    notes[0].marks=changeMark(notes[0],'upper',1,null);
+    assert.deepEqual(allMarks(notes[0]),[{jaw:'lower',id:1,kind:'rub',level:4}]);
+    assert.equal(notes[0].text,'Tidigare anteckning');
+    assert.equal(allMarks(notes[1])[0].kind,'gap');
+  } finally {journey.leave();}
+});

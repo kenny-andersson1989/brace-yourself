@@ -1,3 +1,4 @@
+import { allMarks, describe } from '../trayMarks.js';
 import { allowsMotion } from '../motion.js';
 import { average } from '../wear.js';
 import { tr } from '../changes.js';
@@ -37,7 +38,7 @@ export function visitSummary(id) {
   const st=ctx.state;
   const visit=st.appointments.find(a=>a.id===id) || nextVisit(st);
   const avg=average(st,7);
-  const notes=Object.entries(st.notes).reverse().filter(([,n])=>n.text || n.fit || n.sore);
+  const notes=Object.entries(st.notes).reverse().filter(([,n])=>n.text || n.fit || n.sore || allMarks(n).length);
   return `<div class="between"><h2 class="h2">${tr('Inför besöket','Visit summary')}</h2>
     <button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>
     ${visit?`<button class="plain between" data-act="appt-edit" data-id="${esc(visit.id)}">${esc(visit.title||t('Tandläkarbesök'))} · ${fmtDay(visit.date)} ${esc(visit.time||'')} ${icon('chevron',15)}</button>`:''}
@@ -46,6 +47,7 @@ export function visitSummary(id) {
       <span class="summary-text">${esc(st.questions||tr('Skriv en fråga','Add a question'))}</span></button>
     ${notes.map(([idx,n])=>`<section class="card"><b>${t('Skena')} ${Number(idx)+1}</b>
       <span class="soft">${[({bra:t('Sitter bra'),tryck:t('Trycker'),glapp:t('Glappar')})[n.fit],n.sore?t('Ömhet')+' '+Number(n.sore)+'/5':''].filter(Boolean).join(' · ')}</span>
+      ${allMarks(n).map(m=>`<span class="summary-text">${esc(describe(m))}</span>`).join('')}
       ${n.text?`<span class="summary-text">${esc(n.text)}</span>`:''}</section>`).join('')}`;
 }
 register({

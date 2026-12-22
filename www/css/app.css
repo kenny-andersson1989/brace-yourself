@@ -1201,7 +1201,7 @@ body {
   display:block; font-size:11px; font-weight:500; color:var(--muted);
   white-space:nowrap; pointer-events:none;
 }
-.area-suggestion { min-height:36px; font-size:12px; color:var(--accent); background:var(--glass-selected) }
+
 @media(max-height:620px) {
   .tray-ready:not(.turned) > .tray-stage .tray-hint { font-size:10px }
 }
@@ -1454,3 +1454,39 @@ body {
 }
 @keyframes goal-pulse { 50% { transform:scale(1.09); color:var(--accent) } }
 .ring-success ~ .dial-text strong { animation:goal-pulse 1.1s ease-in-out }
+
+.tray-bar,.tray-bar .plain,.tray-key,.tray-key span,.mark-row,.tray-kinds button {
+  display:flex; align-items:center; gap:6px; justify-content:center;
+}
+.tray-bar { justify-content:space-between; padding-inline:3px }
+.tray-bar .plain { color:var(--accent); min-height:40px; font-size:14px }
+.tray-bar .seg { flex-wrap:nowrap }
+.tray-bar .seg button { padding:0 clamp(6px,2.4vw,14px); font-size:clamp(11px,3.2vw,14px) }
+.tray-key { color:var(--soft); font-size:12px; gap:12px; flex-wrap:wrap }
+[data-kind=pain] { --ink-mark:#ff5865 }
+[data-kind=gap] { --ink-mark:#448fff }
+[data-kind=pressure] { --ink-mark:#ffad32 }
+[data-kind=rub] { --ink-mark:#b66df2 }
+:is(.tray-key,.tray-kinds) [data-kind]::before,.mark-row[data-kind]::before {
+  content:""; width:8px; height:8px; background:var(--ink-mark); border-radius:50%; flex:none;
+}
+.mark-panel .seg { flex-wrap:nowrap }
+.mark-panel .seg button { flex:1; padding:0 }
+.mark-panel .plain,.mark-row { min-height:40px; color:var(--accent) }
+.mark-row { font-size:13px }
+.mark-panel .btn:disabled { opacity:.4 }
+.trip-grid .current[aria-pressed=true] { outline:2px solid var(--accent); outline-offset:1px }
+.journey-image { isolation:isolate }
+.journey-image::before {
+  content:""; position:absolute; inset:6% 14%; border-radius:50%; pointer-events:none; z-index:-1;
+  background:radial-gradient(ellipse,var(--glow),transparent 70%);
+  opacity:calc(.12 + var(--treatment,0) * .8);
+}
+@media (prefers-reduced-motion:no-preference) {
+  .journey-summary .route i { box-shadow:0 0 9px var(--accent); animation:journey-light 5s ease-in-out infinite }
+  @keyframes journey-light { 50% { box-shadow:0 0 3px var(--accent) } }
+}
+@media(max-height:740px) {
+  .tray-bar .seg button,.tray-bar .plain { height:35px; min-height:35px }
+  .tray-key { font-size:11px; gap:8px }
+}

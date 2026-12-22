@@ -1,7 +1,7 @@
 import { ctx, set } from './core.js';
 import { toast } from './ui.js';
-import { getLang } from './i18n.js';
-export const tr = (sv, en) => getLang() === 'sv' ? sv : en;
+import { tr } from './i18n.js';
+export { tr };
 
 // Never overwrite a later edit or an event received from the widget.
 export function reversible(next, message) {

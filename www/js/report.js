@@ -1,3 +1,5 @@
+import { allMarks, describe, zones, tint } from './trayMarks.js';
+import { tr } from './changes.js';
 // PDF-rapport att visa tandläkaren: schema, bärtid per skena, anteckningar och foton framifrån.
 
 import { schedule } from './schedule.js';
@@ -84,6 +86,25 @@ export async function buildReport(state) {
         } else text(c, cols[i], y, { size: 9, bold: weight, color: it.status === 'upcoming' ? GREY : INK });
       });
       y += c6Height(doc, cells[6], W - M - cols[6]);
+    }
+    const marked=sched.list.flatMap(it=>allMarks(state.notes[it.idx]).map(m=>({...m,idx:it.idx})));
+    if(marked.length){
+      need(25);
+      y+=8;
+      text(tr('Markerade områden','Marked areas'),M,y,{bold:true});
+      y+=8;
+      for(const m of marked){
+        need(13);
+        if(y===M)y+=6;
+        // Frontal arch diagram, with the patient's right on the left.
+        zones.forEach((id,i)=>{
+          const active=id===m.id;
+          doc.setFillColor(...(active?tint(m).slice(0,3):[207,216,220]));
+          doc.circle(M+2+i*3.4,y+2-.75*(i-3)**2,active?1.6:1.15,'F');
+        });
+        text(t('Skena')+' '+(m.idx+1)+'   '+describe(m),M+29,y,{size:9});
+        y+=12;
+      }
     }
     if (state.phases.length > 1) { y += 2; text(t('* extra omgång'), M, y, { size: 8, color: GREY }); y += 4; }
   }

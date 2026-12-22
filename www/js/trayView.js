@@ -10,35 +10,36 @@ function rememberRotation(box){
   try{localStorage.setItem(hintKey,'1');}catch{/* Storage is optional. */}
 }
 
-export function trayView(number,fallback){
-  const help=tr('Dra för att rotera. Tryck på ett område för att anteckna.','Drag to rotate. Tap an area to add a note.');
+export function trayView(number,fallback,progress=0){
+  const help=tr('Dra för att rotera. Tryck på ett område för att markera.','Drag to rotate. Tap an area to mark it.');
   const reset=tr('Återställ vyn','Reset view');
   const label=tr('Skena ','Aligner ')+number;
-  return `<div class="journey-image">
+  return `<div class="journey-image" style="--treatment:${progress}">
     <button class="tray-stage" type="button" aria-label="${label}. ${help}" aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home">
       ${fallback}<canvas aria-hidden="true"></canvas>
-      <span class="tray-hint" aria-hidden="true">${tr('Dra för att rotera','Drag to rotate')}<br>${tr('Tryck för att anteckna','Tap to add a note')}</span>
+      <span class="tray-hint" aria-hidden="true">${tr('Dra för att rotera','Drag to rotate')}<br>${tr('Tryck för att markera','Tap to mark')}</span>
     </button>
     <button class="iconbtn tray-reset" type="button" aria-label="${reset}">${icon('flip',18)}</button>
   </div>`;
 }
 
-export function mountTray(openNote){
+export function mountTray(openNote,jaw,getMarks,pose={}){
   const box=document.querySelector('.journey-image');
   if(!box)return;
   try{box.classList.toggle('tray-learned',localStorage.getItem(hintKey)==='1');}catch{/* Keep the hint. */}
   const stage=box.querySelector('.tray-stage');
   const canvas=stage.querySelector('canvas');
-  const renderer=trayRenderer(canvas);
+  const renderer=trayRenderer(canvas,jaw);
   if(!renderer){
     stage.onclick=()=>openNote();
     return;
   }
-  let yaw=0,pitch=startPitch,gesture,frame,tap;
+  let yaw=pose.yaw??0,pitch=pose.pitch??startPitch,gesture,frame,tap;
   const render=()=>{
     frame=0;
     if(!box.isConnected)return;
-    renderer.draw(yaw,pitch,!!gesture?.moved,1);
+    pose.yaw=yaw; pose.pitch=pitch;
+    renderer.draw(yaw,pitch,getMarks());
     box.classList.add('tray-ready');
     const turned=yaw!==0||pitch!==startPitch;
     if(turned)rememberRotation(box);
@@ -67,9 +68,7 @@ export function mountTray(openNote){
       const bounds=stage.querySelector('.tray-hint').getBoundingClientRect();
       if(x<bounds.left||x>bounds.right||y<bounds.top||y>bounds.bottom)return;
     }
-    const names=[null,tr('Framtänder','Incisors'),tr('Hörntand','Canine'),
-      tr('Främre kindtänder','Premolars'),tr('Bakre kindtänder','Molars')];
-    openNote(names[area]);
+    openNote(area);
   }
 
   stage.onpointerdown=e=>{

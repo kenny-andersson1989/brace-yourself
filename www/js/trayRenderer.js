@@ -1,6 +1,6 @@
 import { buildTray } from './trayMesh.js';
-
-let mesh;
+import { tint } from './trayMarks.js';
+const meshes=new Map();
 const {sin,cos,abs,min,max}=Math;
 const sq=x=>x*x;
 const softbox=(x,y)=>1/(1+sq(x*x)+sq(y*y));
@@ -20,10 +20,11 @@ function highlight(x,y,z,edge){
 // A small, on-demand triangle renderer. It also works in web views without WebGL.
 // Store the nearest surface for hit testing, plus the transmitted highlights
 // from deeper surfaces. No sorting when the near and far sides change places.
-export function trayRenderer(canvas){
+export function trayRenderer(canvas,jaw="upper"){
   const context=canvas.getContext('2d');
   if(!context)return null;
-  mesh??=buildTray();
+  if(!meshes.has(jaw))meshes.set(jaw,buildTray(jaw));
+  const mesh=meshes.get(jaw);
   const {position,normal,region,edge}=mesh;
   const X=new Float32Array(region.length),Y=X.slice(),Z=X.slice(),light=X.slice();
   let image,depth,front,through,hit;
@@ -37,23 +38,22 @@ export function trayRenderer(canvas){
     hit=new Uint8Array(w*h);
   }
   let lastView;
-  function draw(yaw,pitch,dragging=false,zoom=1){
+  function draw(yaw,pitch,marks={}){
     const W=canvas.clientWidth,H=canvas.clientHeight;
-    const indices=dragging?mesh.coarse:mesh.indices;
+    const indices=mesh.indices;
     if(!W||!H)return;
     const dark=canvas.ownerDocument?.documentElement.dataset.mode!=='light';
-    const view=[yaw,pitch,dragging,zoom,W,H,dark].join('/');
+    const view=[yaw,pitch,JSON.stringify(marks),W,H,dark].join('/');
     if(view===lastView)return;
     lastView=view;
-    const density=min(dragging?1.18:2.6,Math.sqrt((dragging?140000:660000)/(W*H)));
+    const density=min(2.6,Math.sqrt(660000/(W*H)));
     const width=Math.round(W*density),height=Math.round(H*density);
     size(width,height);
     depth.fill(-Infinity); through.fill(0); hit.fill(0);
     const ca=cos(yaw),sa=sin(yaw),cb=cos(pitch),sb=sin(pitch);
     let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity;
-    const vertices=dragging?mesh.sampled.length:region.length;
-    for(let j=0;j<vertices;j++){
-      const i=dragging?mesh.sampled[j]:j;
+
+    for(let i=0;i<region.length;i++){
       const n=3*i;
       const x=position[n],y=position[n+1],z=position[n+2];
       const rotated=ca*z-sa*x;
@@ -67,10 +67,9 @@ export function trayRenderer(canvas){
       const rz=ca*nz-sa*nx;
       light[i]=highlight(ca*nx+sa*nz,cb*ny-sb*rz,sb*ny+cb*rz,edge[i]);
     }
-    const scale=zoom*min(width*.93/(right-left),height*.94/(bottom-top),width/64,height/31);
+    const scale=min(width*.93/(right-left),height*.94/(bottom-top),width/64,height/31);
     const centerX=(left+right)*.5,centerY=(top+bottom)*.5;
-    for(let j=0;j<vertices;j++){
-      const i=dragging?mesh.sampled[j]:j;
+    for(let i=0;i<region.length;i++){
       X[i]=width*.5+scale*(X[i]-centerX);
       Y[i]=height*.5+scale*(Y[i]-centerY);
     }
@@ -99,6 +98,7 @@ export function trayRenderer(canvas){
       }
     }
     const pixels=image.data;
+    const colors=Array.from({length:8},(_,id)=>tint(marks[id]));
     for(let i=0;i<hit.length;i++){
       const n=i*4;
       if(!hit[i]){pixels[n+3]=0;continue;}
@@ -108,6 +108,13 @@ export function trayRenderer(canvas){
       pixels[n+1]=base+49+148*l;
       pixels[n+2]=base+50+131*l;
       pixels[n+3]=dark?45+208*l:145+92*l;
+      const color=colors[hit[i]];
+      if(color){
+        // Keep the glass highlights visible over the colored surface.
+        const mix=color[3]*(1-.35*min(1,l));
+        for(let c=0;c<3;c++)pixels[n+c]+=(color[c]-pixels[n+c])*mix;
+        pixels[n+3]=max(pixels[n+3],175);
+      }
     }
     context.putImageData(image,0,0);
   }

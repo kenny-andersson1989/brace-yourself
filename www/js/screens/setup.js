@@ -29,7 +29,7 @@ export function mounted() {
     if(!canvas.isConnected)return;
     const t=allowsMotion() && !document.hidden ? Math.min(1,Math.max(0,(now-start)/1350)) : 1;
     const curve=(1-t)**3;
-    renderer.draw(-1.22*curve,.68+.58*curve,t<1);
+    renderer.draw(-1.22*curve,.68+.58*curve);
     canvas.parentElement.classList.add('ready');
     if(t<1)requestAnimationFrame(turn);
   }

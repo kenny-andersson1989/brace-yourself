@@ -6,6 +6,7 @@ import en from './lang/en.js';
 
 let lang = 'sv';
 export const getLang = () => lang;
+export const tr = (sv, en) => lang === 'sv' ? sv : en;
 
 // 'auto' följer telefonens språk: svenska om den är på svenska, annars engelska.
 export function resolveLang(setting) {

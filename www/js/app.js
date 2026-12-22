@@ -37,6 +37,7 @@ function render({ scrollTop = false } = {}) {
   const tab = TABS.find((t) => t.id === ctx.tab) || TABS[0];
   const screen = setup ? setupScreen : tab.screen;
   if (lastTab === 'idag' && screen !== today) today.unmount();
+  if(lastTab==='logg' && screen!==logScreen)logScreen.leave();
   const first = lastTab !== (setup ? 'setup' : tab.id);
   lastTab = setup ? 'setup' : tab.id;
 
