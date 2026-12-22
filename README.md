@@ -1,5 +1,7 @@
 # Brace Yourself · Support
 
+[English](support-en.md)
+
 Har du en fråga om appen? Skriv till [kontakt@bildagboken.com](mailto:kontakt@bildagboken.com?subject=Brace%20Yourself) och ange **Brace Yourself** i ämnesraden. Support på svenska och engelska.
 
 Beskriv gärna vad som hände och vilken version av iOS du använder. Undvik att skicka tandbilder, uppgifter om din hälsa, lösenord eller säkerhetskopior.

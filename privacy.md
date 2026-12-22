@@ -1,5 +1,7 @@
 # Brace Yourself · Integritetspolicy
 
+[English](privacy-en.md)
+
 Brace Yourself är en app från Kenny Andersson. Appen fungerar utan konto och skickar inga behandlingsuppgifter, bilder eller användningsdata till utvecklaren. Den innehåller varken annonser eller spårning.
 
 ## Uppgifter på din enhet
