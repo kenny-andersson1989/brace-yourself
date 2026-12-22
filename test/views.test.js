@@ -107,8 +107,39 @@ test('behandlingsplanen finns i Min resa och besöket har egen förberedelse',()
   ctx.state.notes[3]={fit:'glapp',sore:4,text:'Fråga <om>'};
   ctx.state.questions='Kan jag byta?';
   assert.match(journey.render(),/data-act="plan-options"/);
-  assert.doesNotMatch(calendar.render(),/data-act="plan-options"/);
+  assert.doesNotMatch(calendar.render(),/data-act="(?:plan-options|questions)"/);
+  assert.match(journey.render(),/data-act="plan-options"[\s\S]*data-act="questions"/);
+  assert.doesNotMatch(journey.render(),/tray-modal|tray-expand/);
   assert.match(today.render(),/data-act="prepare"/);
   const summary=calendar.visitSummary('one');
   for(const key of ['Glappar','4\/5','Fråga &lt;om&gt;','Kan jag byta?','15:45'])assert.ok(summary.includes(key));
+});
+
+test('Svep i kalendern byter en månad i taget och ignorerar korta rörelser',()=>{
+  treatment();
+  const original=globalThis.document, handlers={};
+  const cal={
+    addEventListener(name,fn){ handlers[name]=fn; },
+    querySelector(selector){ return selector.includes('cal-move'); }
+  };
+  globalThis.document={getElementById:()=>cal,querySelector:()=>null};
+  const swipe=(x,y)=>{
+    handlers.touchstart({touches:[{clientX:150,clientY:200}]});
+    handlers.touchend({touches:[],changedTouches:[{clientX:150+x,clientY:200+y}]});
+  };
+  try {
+    const first=calendar.render();
+    calendar.mounted();
+    swipe(2,-12);
+    assert.equal(calendar.render(),first);
+    swipe(2,-90);
+    const next=calendar.render();
+    assert.notEqual(next,first);
+    swipe(0,90);
+    assert.equal(calendar.render(),first);
+    swipe(-90,0);
+    assert.equal(calendar.render(),next);
+    swipe(90,0);
+    assert.equal(calendar.render(),first);
+  } finally { globalThis.document=original; }
 });

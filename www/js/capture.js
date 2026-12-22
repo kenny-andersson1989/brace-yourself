@@ -13,17 +13,10 @@ export const angleLabel = (id) => t(ANGLES.find((a) => a.id === id)?.label || ''
 
 // Kamerans stödlinjer ligger ovanför videon och följer inte med i fotot.
 export function faceGuide() {
-  const side = `
-    <path d="M142 20 C73 27 39 85 43 165 C46 222 55 266 79 298 Q118 349 150 351" opacity=".52"/>
-    <path d="M24 161h29 M68 161h63" stroke-dasharray="5 8" opacity=".65"/>
-    <path d="M78 157 Q99 143 122 157 M148 187 Q145 201 140 210 Q138 216 147 217 Q155 218 160 222"/>
-    <path d="M160 247 C141 244 124 252 96 244 Q116 279 160 279
-             M99 248 Q121 262 160 262" fill="currentColor" fill-opacity=".09"/>
-    <path d="M140 248v12 M122 250l1 7 M149 264v14 M132 262l1 13 M115 257l3 11" stroke-width="1.4" opacity=".65"/>`;
-  return `<svg class="face-guide" viewBox="0 0 320 380" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-    ${side}<g transform="translate(320 0) scale(-1 1)">${side}</g>
-    <path d="M160 248v13 M150 351q10 2 20 0"/>
-    <path d="M160 82v55" stroke-dasharray="4 9" opacity=".5"/>
+  return `<svg class="face-guide" viewBox="0 0 240 96" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M22 30 Q43 33 65 29 C91 24 105 24 120 26 C135 24 149 24 175 29 Q197 33 218 30 C187 89 53 89 22 30Z"/>
+    <path d="M27 33 Q120 67 213 33" stroke-dasharray="4 6" opacity=".7"/>
+    <path d="M120 9v23 M120 67v20 M5 30h9 M226 30h9"/>
   </svg>`;
 }
 
@@ -31,8 +24,8 @@ export function photoGuide() {
   openSheet(`<h2 class="h2">${t('Så blir fotona bra')}</h2>
     <div class="guide-example">${faceGuide()}</div>
     <p>${t('Stå vänd mot ett fönster eller tänd en lampa framför dig. Undvik blixt, den ger reflexer.')}</p>
-    <p>${tr('Håll mobilen rakt framför ansiktet. Flytta den tills ögonen och näsan följer linjerna. Le så att både övre och nedre tandraden syns.', 'Hold the phone straight in front of you. Line up your eyes and nose with the guide. Smile to show both rows of teeth.')}</p>
-    <p class="small soft">${tr('Guiden syns bara i kameran. Nästa gång kan du också passa in ansiktet mot ditt förra foto.', 'The guide is not saved. Next time you can also line up with your previous photo.')}</p>
+    <p>${tr('Håll mobilen rakt fram. Passa in leendet i konturen och centrera framtänderna mellan strecken. Visa båda tandraderna.', 'Hold the phone straight. Fit your smile inside the outline and center your front teeth between the marks. Show both rows of teeth.')}</p>
+    <p class="small soft">${tr('Guiden syns bara i kameran. Nästa gång kan du också passa in leendet mot ditt förra foto.', 'The guide is not saved. Next time you can also line up with your previous photo.')}</p>
     <button class="btn" data-act="close-sheet">${t('Stäng')}</button>`);
 }
 register({'photo-guide':photoGuide});
@@ -100,7 +93,7 @@ export function openCapture({idx,title,onDone}) {
     control('flip').disabled=!!preview;
     control('hint').textContent=preview?t('Fotot du just tog'):
       !live?'':mode==='previous'?t('Passa in tänderna mot spökbilden'):
-      mode==='guide'?tr('Passa in ögon och näsa. Visa båda tandraderna.','Align eyes and nose. Show both rows of teeth.'):t('Framifrån');
+      mode==='guide'?tr('Centrera framtänderna. Visa båda tandraderna.','Center your front teeth. Show both rows of teeth.'):t('Framifrån');
     for(const key of ['guide','previous','off'])control(key).setAttribute('aria-pressed',String(mode===key));
   }
 

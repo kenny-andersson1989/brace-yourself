@@ -48,7 +48,10 @@ export function render() {
       </div>`:''}
       <div class="trip-grid">${s.list.slice(start,start+size).map(it=>`<button class="${it.status}" data-act="journal" data-i="${it.idx}" ${it.idx===s.curIdx?'aria-current="step"':''} aria-label="${t('Skena')} ${it.idx+1}">${it.idx+1}${hasNote(ctx.state.notes[it.idx])?'<i class="note-dot"></i>':''}</button>`).join('')}</div>
     </section>
-    <button class="plain edit-plan" data-act="plan-options">${icon('pencil',16)} ${tr('Ändra behandlingsplan','Edit plan')}</button>`;
+    <div class="journey-actions">
+      <button class="plain edit-plan" data-act="plan-options">${icon('pencil',16)} ${tr('Ändra behandlingsplan','Edit plan')}</button>
+      <button class="plain edit-plan" data-act="questions">${tr('Frågor till tandläkaren','Dentist questions')}${ctx.state.questions?.trim()?' •':''}</button>
+    </div>`;
 }
 export function mounted() {
   page=null;

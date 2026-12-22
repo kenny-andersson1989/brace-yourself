@@ -9,7 +9,6 @@ function rememberRotation(box){
   box.classList.add('tray-learned');
   try{localStorage.setItem(hintKey,'1');}catch{/* Storage is optional. */}
 }
-const expand='<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6m-16 4v6h6M20 4l-7 7M4 20l7-7"/></svg>';
 
 export function trayView(number,fallback){
   const help=tr('Dra för att rotera. Tryck på ett område för att anteckna.','Drag to rotate. Tap an area to add a note.');
@@ -21,21 +20,6 @@ export function trayView(number,fallback){
       <span class="tray-hint" aria-hidden="true">${tr('Dra för att rotera','Drag to rotate')}<br>${tr('Tryck för att anteckna','Tap to add a note')}</span>
     </button>
     <button class="iconbtn tray-reset" type="button" aria-label="${reset}">${icon('flip',18)}</button>
-    <button class="iconbtn tray-expand" type="button" aria-label="${tr('Visa skenan i helskärm','Expand aligner')}">${expand}</button>
-    <dialog class="tray-modal" aria-label="${label} ${tr('i 3D','in 3D')}">
-      <header class="between"><div><h2 class="h2">${label}</h2>
-        <p class="small soft">${tr('Generell 3D-modell','Generic 3D model')}</p></div>
-        <button class="iconbtn" type="button" data-tray-close aria-label="${tr('Stäng','Close')}">${icon('close')}</button>
-      </header>
-      <div class="tray-large"></div>
-      <p class="small soft">${help}</p>
-      <div class="tray-tools row">
-        <span aria-hidden="true">−</span>
-        <input aria-label="${tr('Förstoring','Zoom')}" type="range" min="1" max="2.25" step=".05" value="1">
-        <span aria-hidden="true">+</span>
-        <button class="iconbtn" type="button" data-tray-reset aria-label="${reset}">${icon('flip',18)}</button>
-      </div>
-    </dialog>
   </div>`;
 }
 
@@ -44,8 +28,6 @@ export function mountTray(openNote){
   if(!box)return;
   try{box.classList.toggle('tray-learned',localStorage.getItem(hintKey)==='1');}catch{/* Keep the hint. */}
   const stage=box.querySelector('.tray-stage');
-  const dialog=box.querySelector('dialog');
-  const zoom=dialog.querySelector('input');
   const canvas=stage.querySelector('canvas');
   const renderer=trayRenderer(canvas);
   if(!renderer){
@@ -56,7 +38,7 @@ export function mountTray(openNote){
   const render=()=>{
     frame=0;
     if(!box.isConnected)return;
-    renderer.draw(yaw,pitch,!!gesture?.moved,dialog.open?Number(zoom.value):1);
+    renderer.draw(yaw,pitch,!!gesture?.moved,1);
     box.classList.add('tray-ready');
     const turned=yaw!==0||pitch!==startPitch;
     if(turned)rememberRotation(box);
@@ -64,7 +46,7 @@ export function mountTray(openNote){
   };
   const redraw=()=>{if(!frame)frame=requestAnimationFrame(render);};
   const reset=()=>{
-    yaw=0;pitch=startPitch;zoom.value='1';
+    yaw=0;pitch=startPitch;
     redraw();
   };
   const resize=new ResizeObserver(redraw);
@@ -87,7 +69,6 @@ export function mountTray(openNote){
     }
     const names=[null,tr('Framtänder','Incisors'),tr('Hörntand','Canine'),
       tr('Främre kindtänder','Premolars'),tr('Bakre kindtänder','Molars')];
-    if(dialog.open)dialog.close();
     openNote(names[area]);
   }
 
@@ -119,7 +100,6 @@ export function mountTray(openNote){
     // Opening on pointerup would send the following touch click to the sheet backdrop.
     if(tap)noteAt(tap.x,tap.y);
     else if(e.detail===0){
-      if(dialog.open)dialog.close();
       openNote();
     }
     tap=null;
@@ -134,19 +114,6 @@ export function mountTray(openNote){
     e.preventDefault();
     redraw();
   };
-  box.querySelector('.tray-expand').onclick=()=>{
-    dialog.querySelector('.tray-large').append(stage);
-    dialog.showModal();
-    redraw();
-  };
   box.querySelector('.tray-reset').onclick=reset;
-  dialog.querySelector('[data-tray-reset]').onclick=reset;
-  dialog.querySelector('[data-tray-close]').onclick=()=>dialog.close();
-  dialog.onclose=()=>{
-    box.prepend(stage);
-    zoom.value='1';
-    redraw();
-  };
-  zoom.oninput=redraw;
   redraw();
 }

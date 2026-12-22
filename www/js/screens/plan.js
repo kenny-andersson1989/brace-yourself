@@ -28,7 +28,6 @@ export function render() {
   if(!s)return '';
   return `${calendarCard(st,s)}
     <div class="calendar-links">
-      <button class="plain" data-act="questions">${tr('Frågor','Questions')}${st.questions?' •':''}</button>
       ${view.y!==monthOf(todayStr()).y || view.m!==monthOf(todayStr()).m ? `<button class="plain" data-act="cal-today">${t('Idag')}</button>` : ''}
       ${nextVisit(st)?.date<=addDays(todayStr(),1)?`<button class="plain" data-act="prepare">${tr('Inför besöket','Visit summary')}</button>`:''}
     </div>`;
@@ -150,7 +149,7 @@ function options() {
 let view = null;
 let showAll = false;
 
-function showMonth(next){
+function showMonth(next,axis="X"){
   const direction=Math.sign(12*(next.y-view.y)+next.m-view.m);
   const old=document.querySelector('#cal .month-body');
   view=next;
@@ -162,39 +161,70 @@ function showMonth(next){
   old.classList.add('month-exit');
   grid.after(old);
   const timing={duration:330,easing:'cubic-bezier(.22,.75,.22,1)'};
-  const move=x=>'translateX('+x*direction+'%)';
+  const move=x=>'translate'+axis+'('+x*direction+'%)';
   const exit=old.animate([{opacity:1,transform:'none'},{opacity:0,transform:move(-45)}],timing);
   exit.onfinish=exit.oncancel=()=>old.remove();
   grid.animate([{opacity:0,transform:move(55)},{opacity:1,transform:'none'}],timing);
   document.querySelector('.month-nav h1').animate([{opacity:.3,transform:move(8)},{opacity:1,transform:'none'}],timing);
 }
 
+// Behåll spärren mot tröghetsscroll när månaden ritas om.
+let lastWheel=-Infinity, wheelSum=0, wheelMoved=false;
+function moveMonth(d,axis){
+  const n=new Date(view.y,view.m+Number(d),1);
+  showMonth({y:n.getFullYear(),m:n.getMonth()},axis);
+}
+
 export function mounted() {
-  // Svep åt sidan i kalendern för att byta månad, som i iPhonens kalender.
-  const cal = document.getElementById('cal');
-  let x0 = null, y0 = 0;
-  cal?.addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
-  cal?.addEventListener('touchend', (e) => {
-    if (x0 == null || dragging) { x0 = null; return; }
-    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
-    x0 = null;
-    if (Math.abs(dx) < 50 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    cal.querySelector(`[data-act="cal-move"][data-d="${dx < 0 ? 1 : -1}"]:not([disabled])`)?.click();
-  });
-  setupDrag(cal);
+  const cal=document.getElementById('cal');
+  if (!cal) return;
+  const move=(delta,axis)=>{
+    const d=delta<0?1:-1;
+    if (cal.querySelector('[data-act="cal-move"][data-d="'+d+'"]:not([disabled])')) moveMonth(d,axis);
+  };
+  let start;
+  cal.addEventListener('touchstart', e=>{
+    start=e.touches.length===1 ? e.touches[0] : null;
+  }, {passive:true});
+  cal.addEventListener('touchcancel', ()=>{ start=null; });
+  cal.addEventListener('touchend', e=>{
+    const from=start;
+    start=null;
+    if (!from || dragging || e.touches.length) return;
+    const dx=e.changedTouches[0].clientX-from.clientX, dy=e.changedTouches[0].clientY-from.clientY;
+    const vertical=Math.abs(dy)>Math.abs(dx);
+    const delta=vertical?dy:dx;
+    if (Math.abs(delta)<45 || Math.abs(delta)<1.4*Math.abs(vertical?dx:dy)) return;
+    if (e.cancelable) e.preventDefault();
+    move(delta,vertical?'Y':'X');
+  }, {passive:false});
+  cal.addEventListener('wheel', e=>{
+    if (e.ctrlKey || dragging || Math.abs(e.deltaY)<=Math.abs(e.deltaX)) return;
+    e.preventDefault();
+    if (e.timeStamp-lastWheel>200) { wheelSum=0; wheelMoved=false; }
+    lastWheel=e.timeStamp;
+    wheelSum+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);
+    if (!wheelMoved && Math.abs(wheelSum)>=40) {
+      wheelMoved=true;
+      move(-wheelSum,'Y');
+    }
+  }, {passive:false});
+  setupDrag(cal,()=>{start=null;});
 }
 
 // Håll fingret på nästa bytesdag en halv sekund, dra till en ny dag och släpp: bytet flyttas dit,
 // och alla senare byten flyttas lika mycket.
 let dragging = false;
-function setupDrag(cal) {
+function setupDrag(cal,cancelSwipe) {
   const src = cal?.querySelector('.cal-day.movable');
   if (!src) return;
-  let timer = null, target = null;
+  let timer = null, target = null, x, y;
   const dayAt = (x, y) => document.elementFromPoint(x, y)?.closest('.cal-day');
   const clear = () => cal.querySelectorAll('.drop').forEach((el) => el.classList.remove('drop'));
   src.addEventListener('pointerdown', (e) => {
+    x=e.clientX; y=e.clientY;
     timer = setTimeout(() => {
+      cancelSwipe();
       dragging = true; target = null;
       src.classList.add('lifted'); cal.classList.add('dragging');
       haptic('MEDIUM');
@@ -202,7 +232,10 @@ function setupDrag(cal) {
     }, 450);
   });
   src.addEventListener('pointermove', (e) => {
-    if (!dragging) return;
+    if (!dragging) {
+      if (Math.hypot(e.clientX-x,e.clientY-y)>10) clearTimeout(timer);
+      return;
+    }
     e.preventDefault();
     const el = dayAt(e.clientX, e.clientY);
     const d = el?.dataset.d;
@@ -324,7 +357,6 @@ function daySheet(d) {
   if (ev.change != null) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('tooth', 18)}</span><span style="flex:1" class="title">${s.list[ev.change].status !== 'upcoming' ? t`Bytte till skena ${ev.change + 1}` : t`Byte till skena ${ev.change + 1}`}</span></div>`);
   if (ev.finish) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('check', 18)}</span><span style="flex:1" class="title">${t('Sista skenan klar')}</span></div>`);
   events.push(...ev.appts.flatMap(a=>[apptRow(a),`<button class="btn ghost small" data-act="prepare" data-id="${esc(a.id)}">${tr('Inför besöket','Visit summary')}</button>`]));
-  if(ev.appts.length)events.push(`<button class="btn ghost" data-act="questions">${tr('Frågor till tandläkaren','Questions for the dentist')}${st.questions?' •':''}</button>`);
   const chew = chewRow(st, d, s);
   if (chew) events.push(chew);
 
@@ -398,10 +430,7 @@ register({
     set((st) => pause(st));
     toast(t('Behandlingen är pausad'));
   },
-  'cal-move': ({ d }) => {
-    const n = new Date(view.y,view.m+Number(d),1);
-    showMonth({y:n.getFullYear(),m:n.getMonth()});
-  },
+  'cal-move': ({ d }) => moveMonth(d),
   'cal-today': () => { closeSheet(); showMonth(monthOf(todayStr())); },
   'appt-edit': ({ id }) => apptSheet(ctx.state.appointments.find((a) => a.id === id)),
   'appt-save': ({ id }) => {
