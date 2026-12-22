@@ -317,7 +317,7 @@ register({
     const [th, tm] = to.split(':').map(Number);
     const s = parseDate(day); s.setHours(fh, fm, 0, 0);
     let e = parseDate(day); e.setHours(th, tm, 0, 0);
-    if (e <= s) e = new Date(parseDate(addDays(day, 1)).getTime() + (th * 60 + tm) * 60000); // över midnatt
+    if (e <= s) { e = parseDate(addDays(day, 1)); e.setHours(th,tm,0,0); } // över midnatt
     if (e.getTime() > Date.now()) { toast(t('Sluttiden kan inte vara senare än nu')); return; }
     const entry = { s: s.getTime(), e: e.getTime() };
     if(ctx.state.out.some((o,j)=>(i===''||j!==Number(i)) && entry.s<(o.e??Infinity) && entry.e>o.s)){

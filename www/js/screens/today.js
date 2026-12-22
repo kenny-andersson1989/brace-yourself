@@ -2,7 +2,7 @@ import { goalText } from '../pauseDial.js';
 export { unmountRing as unmount } from '../wearRing.js';
 import { updateNumber } from '../motion.js';
 import { reversible, tr } from '../changes.js';
-import { activeBreak, returnBy } from '../routine.js';
+import { activeBreak, returnBy, remaining } from '../routine.js';
 import { budget as pauseBudget, chooseDuration, projection, checklist, celebrateProgress } from '../studio.js';
 // Idag: nästa byte, bärtid med knapp för att ta ut och sätta i skenan, dagens tidslinje.
 
@@ -134,7 +134,7 @@ function wearCard(st, s) {
 
   const extendedEnd = Math.max(now,b?.finish||0)+300000;
   const extension = !due && firstDay ? tr('Paus till ','Break until ')+fmtTime(extendedEnd) : o ? goalText(st,extendedEnd,now) : '';
-  const hint = !due && firstDay ? tr('Första dagen · ','First day · ')+fmtDuration(Math.max(0,(24-st.settings.wearGoal)*H-d.out))+tr(' paustid kvar',' break time left') : !due ? tr('Ingen paustid kvar','No break time left') : due>=parseDate(addDays(today,1)).getTime() ? tr('Målet är nått','Goal reached') : tr('Sätt tillbaka senast ','Put back by ')+fmtTime(due);
+  const hint = !due && firstDay ? tr('Första dagen · ','First day · ')+fmtDuration(remaining(st,now).left)+tr(' paustid kvar',' break time left') : !due ? tr('Ingen paustid kvar','No break time left') : due>=parseDate(addDays(today,1)).getTime() ? tr('Målet är nått','Goal reached') : tr('Sätt tillbaka senast ','Put back by ')+fmtTime(due);
   return `<section class="dial-card ${o?'outside':''}">
     <button class="dial-link" data-act="timeline" title="${t('Visa dagens tidslinje')}">
       ${glassRing({at:now,worn:d.worn,goal,start:o?.s||0,finish:b?.finish||0,interval:st.settings.outMinutes*60000})}

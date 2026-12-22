@@ -38,15 +38,25 @@ export function payload(state, now = Date.now()) {
   };
 }
 
-let lastJson = '';
+let lastJson;
+let widgetWrites=Promise.resolve();
 export async function syncWidget(state) {
   const W = plugin('WidgetData');
   if (!W) return;
   const p = payload(state);
   const json = p ? JSON.stringify({ ...p, at: 0, pauseAt:0, pauseLeft:Math.floor(p.pauseLeft/60000) }) : '';
-  if (json === lastJson) return;
-  lastJson = json;
-  try { await W.set({ json: p ? JSON.stringify(p) : '' }); } catch (e) { console.warn('Widgeten kunde inte uppdateras', e); }
+  // Serialize bridge writes, including retries after a failed update.
+  widgetWrites=widgetWrites.then(async()=>{
+    if(json===lastJson)return;
+    try {
+      await W.set({json:p?JSON.stringify(p):''});
+      lastJson=json;
+    } catch (e) {
+      lastJson=undefined;
+      console.warn('Widgeten kunde inte uppdateras',e);
+    }
+  });
+  return widgetWrites;
 }
 
 // Det som gjorts i widgeten, med Siri eller med snabbvalen medan appen var stängd: [{ t: 'out'|'in', at } | { t: 'tab', v }].

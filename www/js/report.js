@@ -28,6 +28,17 @@ export async function buildReport(state) {
   };
   const need = (h) => { if (y + h > 297 - M) { doc.addPage(); y = M; } };
 
+  function wrapped(value,x,size){
+    doc.setFontSize(size);
+    const lines=doc.splitTextToSize(value||' ',W-M-x);
+    for(const line of lines){
+      need(4.5);
+      text(line,x,y,{size});
+      y+=4.5;
+    }
+    y+=1;
+  }
+
   text('Brace Yourself', M, y + 4, { size: 20, bold: true });
   text(t`Rapport ${fmtFull(todayStr())}`, W - M, y + 4, { size: 10, color: GREY, align: 'right' });
   y += 14;
@@ -79,13 +90,8 @@ export async function buildReport(state) {
         [note.fit && t({ bra: 'Sitter bra', tryck: 'Trycker', glapp: 'Glappar' }[note.fit]), note.text].filter(Boolean).join('. '),
       ];
       const weight = it.status === 'current';
-      cells.forEach((c, i) => {
-        if (i === 6) {
-          const lines = doc.splitTextToSize(c, W - M - cols[6]).slice(0, 2);
-          text(lines.join('\n'), cols[i], y, { size: 8, color: INK });
-        } else text(c, cols[i], y, { size: 9, bold: weight, color: it.status === 'upcoming' ? GREY : INK });
-      });
-      y += c6Height(doc, cells[6], W - M - cols[6]);
+      cells.slice(0,6).forEach((c,i)=>text(c,cols[i],y,{size:9,bold:weight,color:it.status==='upcoming'?GREY:INK}));
+      wrapped(cells[6],cols[6],8);
     }
     const marked=sched.list.flatMap(it=>allMarks(state.notes[it.idx]).map(m=>({...m,idx:it.idx})));
     if(marked.length){
@@ -115,8 +121,7 @@ export async function buildReport(state) {
     for (const a of [...state.appointments].sort((p, q) => (p.date < q.date ? -1 : 1))) {
       need(6);
       text(`${fmtFull(a.date)}${a.time ? ' ' + a.time : ''}`, M, y, { size: 9 });
-      text([a.title, a.note].filter(Boolean).join(' – '), M + 50, y, { size: 9 });
-      y += 5.5;
+      wrapped([a.title,a.note].filter(Boolean).join(' – '),M+50,9);
     }
   }
 
@@ -158,11 +163,4 @@ export async function buildReport(state) {
     text(`${i} / ${pages}`, W - M, 297 - 8, { size: 7, color: GREY, align: 'right' });
   }
   return doc.output('blob');
-}
-
-function c6Height(doc, s, width) {
-  if (!s) return 5.5;
-  doc.setFontSize(8);
-  const n = Math.min(2, doc.splitTextToSize(s, width).length);
-  return n > 1 ? 9 : 5.5;
 }

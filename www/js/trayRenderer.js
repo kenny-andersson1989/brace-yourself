@@ -80,19 +80,24 @@ export function trayRenderer(canvas,jaw="upper"){
       if(abs(det)<.001)continue;
       const x0=max(0,Math.ceil(min(x,X[b],X[c]))),x1=min(width-1,max(x,X[b],X[c]));
       const y0=max(0,Math.ceil(min(y,Y[b],Y[c]))),y1=min(height-1,max(y,Y[b],Y[c]));
+      if(x0>x1 || y0>y1)continue;
       const du=vy/det,dv=-uy/det;
+      const za=Z[a],zb=Z[b]-za,zc=Z[c]-za;
+      const la=light[a],lb=light[b]-la,lc=light[c]-la;
+      const zone=region[a];
       for(let py=y0;py<=y1;py++){
         let u=(x0-x)*du-(py-y)*vx/det,v=(x0-x)*dv+(py-y)*ux/det;
+        const row=py*width;
         for(let px=x0;px<=x1;px++,u+=du,v+=dv){
           if(u<0||v<0||u+v>1)continue;
-          const i=py*width+px;
-          const z=Z[a]+u*(Z[b]-Z[a])+v*(Z[c]-Z[a]);
-          const intensity=light[a]+u*(light[b]-light[a])+v*(light[c]-light[a]);
+          const i=row+px;
+          const z=za+u*zb+v*zc;
+          const intensity=la+u*lb+v*lc;
           through[i]+=intensity;
           if(z>depth[i]){
             depth[i]=z;
             front[i]=intensity;
-            hit[i]=region[a];
+            hit[i]=zone;
           }
         }
       }

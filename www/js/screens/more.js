@@ -3,7 +3,7 @@ import { seal, unseal } from '../vault.js';
 import { ctx, set, go, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
 import { permission, requestPermission, reschedule } from '../notify.js';
-import { isNative, shareFile, blobToBase64, plugin } from '../native.js';
+import { isNative, clearExports, shareFile, blobToBase64, plugin } from '../native.js';
 import { buildReport } from '../report.js';
 import * as photos from '../photos.js';
 import * as store from '../store.js';
@@ -254,6 +254,10 @@ export function validateBackup(data) {
       !data.photos.every(p => typeof p.id === 'string' && p.id && Number.isInteger(p.idx) &&
         typeof p.data === 'string' && p.data.startsWith('data:image/jpeg;base64,')) ||
       new Set(data.photos.map(p => p.id)).size !== data.photos.length) throw Error('data');
+  for(let i=1;i<x.out.length;i++){
+    const previous=x.out[i-1];
+    if(previous.e==null || x.out[i].s<previous.e)throw Error('overlapping pauses');
+  }
   return store.fromSaved(x);
 }
 
@@ -386,6 +390,7 @@ register({
     if (!ok) return;
     if (ctx.state.settings.calendar) await removeCalendar();
     await photos.clearAll();
+    await clearExports();
     store.clear();
     resetForm();
     set(store.defaults());

@@ -17,7 +17,8 @@ export function preferredPause(settings) {
 export function remaining(st, now = Date.now()) {
   const date = todayStr(new Date(now));
   const stats = day(st,date,now);
-  const total = Math.max(0,(24 - st.settings.wearGoal)*hour);
+  const span = +parseDate(addDays(date,1)) - +parseDate(date);
+  const total = Math.max(0,span - st.settings.wearGoal*hour);
   return {total, left:Math.max(0,total-(stats?.out||0))};
 }
 

@@ -8,7 +8,7 @@ import { t } from './i18n.js';
 import { applyLook, onSystemModeChange } from './appearance.js';
 import { icon, closeSheet, sheetOpen } from './ui.js';
 import { onTap } from './notify.js';
-import { plugin } from './native.js';
+import { plugin, clearExports } from './native.js';
 import * as setupScreen from './screens/setup.js';
 import * as today from './screens/today.js';
 import * as planScreen from './screens/plan.js';
@@ -165,6 +165,7 @@ window.addEventListener('scroll', () => document.body.classList.toggle('scrolled
 applyLook(ctx.state.settings);
 onSystemModeChange(() => applyLook(ctx.state.settings));
 render();
+clearExports();
 drain().then((changed) => { if (changed) render(); if (ctx.state.setupDone) syncAll(); });
 
 // Ta bort Capacitors startskärm när första skärmen är ritad.

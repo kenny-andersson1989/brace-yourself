@@ -8,14 +8,35 @@ export async function haptic(style = 'LIGHT') {
   try { await plugin('Haptics')?.impact({ style }); } catch { /* inte viktigt */ }
 }
 
+const activeExports=new Set();
+export async function clearExports(){
+  const files=plugin('Filesystem');
+  if(!files)return;
+  try {
+    const {files:entries}=await files.readdir({directory:'CACHE',path:''});
+    for(const {name} of entries){
+      if(!/^Brace-Yourself-(?:(?:rapport|film|vault|sakerhetskopia)-)?\d{4}-\d{2}-\d{2}\.(?:jpg|pdf|json|mp4|webm)$/.test(name)||activeExports.has(name))continue;
+      try{await files.deleteFile({directory:'CACHE',path:name});}catch{/* Retry next launch. */}
+    }
+  } catch {/* Cache unavailable. */}
+}
+
 // Sparar en fil och öppnar delningsmenyn (iPhone), eller laddar ner den (webbläsare).
 export async function shareFile(filename, blob, title) {
   const Filesystem = plugin('Filesystem');
   const Share = plugin('Share');
   if (Filesystem && Share) {
     const data = await blobToBase64(blob);
-    const res = await Filesystem.writeFile({ path: filename, data, directory: 'CACHE' });
-    await Share.share({ title, files: [res.uri] });
+    if(activeExports.has(filename))throw Error('Export in progress');
+    activeExports.add(filename);
+    const file={path:filename,directory:'CACHE'};
+    try {
+      const res=await Filesystem.writeFile({...file,data});
+      await Share.share({title,files:[res.uri]});
+    } finally {
+      try { await Filesystem.deleteFile(file); } catch { /* Retry next launch. */ }
+      activeExports.delete(filename);
+    }
     return;
   }
   const url = URL.createObjectURL(blob);
