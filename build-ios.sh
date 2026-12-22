@@ -92,6 +92,7 @@ with zipfile.ZipFile(sys.argv[1]) as ipa:
         defaults = next(x for x in manifest["NSPrivacyAccessedAPITypes"] if x["NSPrivacyAccessedAPIType"] == "NSPrivacyAccessedAPICategoryUserDefaults")
         if "1C8F.1" not in defaults["NSPrivacyAccessedAPITypeReasons"]:
             raise SystemExit("App Group saknar deklaration")
+    one(root + r"public/fonts/OFL[.]txt")
     for lang in ("sv", "en"):
         one(root + lang + r"[.]lproj/InfoPlist[.]strings")
 PY
