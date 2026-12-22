@@ -43,7 +43,7 @@ test('senaste inställningen vinner när schemaläggningar överlappar',async ()
   const LN = {
     checkPermissions:async()=>({display:'granted'}),
     getPending:async()=>({notifications:[]}),
-    schedule:async({notifications})=>scheduled.push(notifications[0].schedule.at.getHours())
+    schedule:async({notifications})=>scheduled.push(notifications[0].schedule.on.hour)
   };
   globalThis.window={Capacitor:{isNativePlatform:()=>true, Plugins:{LocalNotifications:LN}}};
   const upload = time => {

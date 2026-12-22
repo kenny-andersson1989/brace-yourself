@@ -1,11 +1,17 @@
-import { addDays, todayStr, parseDate, at } from './dates.js';
+import { addDays, todayStr, parseDate } from './dates.js';
 import { currentOut, takeOut, day } from './wear.js';
 
 const hour = 3600000;
-export const presets = { coffee:15, lunch:30, dinner:45, brush:5 };
-export function minutes(s, key) {
-  const value = Number(s.breaks?.[key] ?? (key === 'dinner' ? s.eatMinutes : undefined));
-  return Number.isInteger(value) && value >= 1 && value <= 180 ? value : presets[key];
+export const maxPause = 1440;
+export const arcMinutes = n => (n-1)%60+1;
+// Continue through twelve o'clock instead of jumping back to zero.
+export function dialDelta(previous, current) {
+  return (current - previous + 90) % 60 - 30;
+}
+
+export function preferredPause(settings) {
+  const n = settings.pauseMinutes;
+  return Number.isInteger(n) && n >= 1 && n <= maxPause ? n : 30;
 }
 
 export function remaining(st, now = Date.now()) {
@@ -15,16 +21,36 @@ export function remaining(st, now = Date.now()) {
   return {total, left:Math.max(0,total-(stats?.out||0))};
 }
 
-export function startBreak(st, key, now = Date.now(), customMinutes) {
-  if (key !== 'custom' && !Object.hasOwn(presets,key)) return st;
-  const duration = key === 'custom' ? customMinutes : minutes(st.settings,key);
-  if (!Number.isInteger(duration) || duration < 1 || duration > 1440) return st;
-  const next = takeOut(st,now);
+export function startBreak(st, duration, now = Date.now()) {
+  if (st.retainer || currentOut(st) || !Number.isInteger(duration) || duration < 1 || duration > maxPause) return st;
   const finish = now + duration*60000;
-  const date = todayStr(new Date(now));
-  const evening = at(date,st.settings.cleanTimes[1] || '21:30').getTime();
-  const night = key === 'brush' && (now >= Math.min(evening,at(date,'17:00').getTime()) || new Date(now).getHours()<4);
-  return {...next, eatingUntil:finish, routine:{key, night, start:currentOut(next).s, finish}};
+  return {...takeOut(st,now), settings:{...st.settings,pauseMinutes:duration},
+    eatingUntil:finish, routine:{start:now,finish}};
+}
+
+export function forecast(st,finish,now=Date.now()) {
+  const midnight=+parseDate(addDays(todayStr(new Date(now)),1));
+  const balance=remaining(st,now).left-Math.max(0,Math.min(finish,midnight)-now);
+  return {left:Math.max(0,balance),over:Math.max(0,-balance)};
+}
+
+// Räkna bara den återstående delen av pausen, även om den redan är igång.
+export function projectedGoal(st,finish,now=Date.now()) {
+  const date=todayStr(new Date(now));
+  const midnight=+parseDate(addDays(date,1));
+  const worn=day(st,date,now)?.worn ?? 0;
+  const need=Math.max(0,st.settings.wearGoal*hour-worn);
+  if (!need) return {reached:true};
+  const at=Math.min(midnight,Math.max(now,finish))+need;
+  return at>midnight ? {short:at-midnight} : {at};
+}
+
+export function extendBreak(st,now=Date.now()) {
+  const o=currentOut(st);
+  if(!o || st.retainer)return st;
+  const active=activeBreak(st);
+  const finish=Math.max(now,active?.finish||now)+300000;
+  return {...st,eatingUntil:finish,routine:{start:o.s,...active,finish}};
 }
 
 export function activeBreak(st) {

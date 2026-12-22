@@ -7,11 +7,11 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 
 ## Huvudvyer
 
-- **Idag** visar bärtid, nästa byte och de sju senaste avslutade dagarna. Tryck på ringen för att lägga till en glömd paus eller på veckoraden för statistik.
-- **Kalender** visar månadens byten och besök. Tryck på månadsnamnet för årsöversikten eller på kortet under kalendern för agendan.
-- **Foton** visar frontbilder. Kamerans guide, förra fotot och fri vy kan växlas utan att guiden sparas. Äldre vinklar finns kvar i galleriet.
-- **Min resa** visar behandlingen i grupper om tolv skenor. Välj ett nummer för att se startdatum. Anteckna gäller aktuell skena.
-- **Mer** visar inställningar, rutiner och export i en sammanhängande lista.
+- **Överblick** visar dagens bärtid, kvarvarande paustid, nästa byte och inbokade besök. Tryck på ringen för att öppna tidslinjen.
+- **Kalender** visar månadens byten och besök. Tryck på ett datum för att se dagens händelser.
+- **Foton** visar frontbilder. Jämför två foton med reglaget eller spela upp hela serien. Centreringen lämnar originalen orörda.
+- **Min resa** visar behandlingen, en vridbar skena och anteckningarna för varje skena. Här ändrar du behandlingsplanen.
+- **Inställningar** visar inställningar, rutiner och export i en sammanhängande lista.
 
 ## Funktioner
 
@@ -20,8 +20,7 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 
 - **Kalender** visar bärtidsmål, bytesdagar och besök. Håll och dra nästa bytesdag för att flytta den.
 - **Påminnelser** (i telefonen): dagen innan och samma dag som bytet, borsta tänderna och rengör skenan
-  morgon och kväll (tiderna ändras under Mer), var 30:e minut medan skenan är ute (valbart
-  intervall), tuggkuddar de första dagarna, dagen innan och två timmar innan tandläkarbesök, och
+  morgon och kväll (tiderna ändras under Inställningar), när pausen tar slut och sedan med valbart intervall, tuggkuddar de första dagarna, dagen innan och två timmar innan tandläkarbesök, och
   retainer på kvällen.
 
 - **Bärtid:** knapp för att ta ut och sätta i skenan, dagens bärtid, tid ute mot målet, veckokurva och
@@ -41,7 +40,7 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 
 - **Paus:** pausa behandlingen vid sjukdom eller när du väntar på skenor; schemat flyttas när du fortsätter.
 
-- **Äter:** en knapp när skenan är ute som skjuter upp påminnelserna under måltiden.
+- **Ta ut skenan** öppnar ett hjul där ett varv motsvarar en timme. Tryck på siffran för att skriva in minuter. Appen minns det senaste valet. Förläng en pågående paus med fem minuter i appen eller på låsskärmen.
 
 - **Beställ nya skenor:** påminnelse när ett valt antal skenor är kvar.
 
@@ -55,7 +54,7 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 
 - **Teman:** grön, blå, beige och röd, var och en i mörkt och ljust läge (eller som telefonen).
 
-- **Språk:** svenska och engelska, efter telefonen eller valt under Mer. Widgeten och Siri-svaren följer med.
+- **Språk:** svenska och engelska, efter telefonen eller valt under Inställningar. Widgeten och Siri-svaren följer med.
 
 - **Säkerhetskopia:** en fil med allt, även foton, som kan sparas i Filer eller iCloud och läsas in igen.
 
@@ -79,7 +78,7 @@ så den fungerar utan internet.
 | `www/js/i18n.js`, `www/js/lang/en.js` | Språk: svenskan står i koden med `t('…')`, engelskan slås upp i `en.js` |
 | `www/js/appearance.js` | Tema, mörkt/ljust läge och språk; färgerna finns i `app.css` |
 | `www/js/device.js` | Data till widgeten, händelser från widget/Siri/snabbval, kalendern |
-| `www/js/screens/` | Skärmarna: Idag, Kalender, Foton, Min resa, Mer och första starten |
+| `www/js/screens/` | Skärmarna: Överblick, Kalender, Foton, Min resa, Inställningar och första starten |
 | `ios/App/Shared/WearShared.swift` | Delas av appen och widgeten: App Group-lagringen, Live Activity och Siri-knapparna |
 | `ios/App/App/NativeBridge.swift` | Appens egna plugins: WidgetData, CalendarSync och snabbvalen |
 | `ios/App/App/Shortcuts.swift` | Fraserna för Siri |

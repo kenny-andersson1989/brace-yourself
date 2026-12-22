@@ -6,7 +6,7 @@ import SwiftUI
 import AppIntents
 import ActivityKit
 
-private let green = Color(red: 0, green: 1, blue: 0.482)
+private let green = Color(red: 0.47, green: 0.94, blue: 0.78)
 private let bg = Color(red: 0.012, green: 0.027, blue: 0.035)
 private let muted = Color(red: 0.55, green: 0.60, blue: 0.61)
 private let warn = Color(red: 1, green: 0.72, blue: 0.3)
@@ -77,6 +77,11 @@ private let clock: DateFormatter = {
     return f
 }()
 
+private func breakTimer(_ p: BracePayload, _ start: Double) -> Text {
+    let end = p.until ?? (start + Double(p.outMinutes ?? 30) * 60000)
+    return Text(timerInterval: date(start)...date(max(start + 1000, end)), countsDown: true)
+}
+
 // MARK: - Vyer
 
 struct WearLine: View {
@@ -85,8 +90,8 @@ struct WearLine: View {
         if let out = p.out {
             HStack(spacing: 4) {
                 Image(systemName: "timer")
-                Text(L("Ute ", "Out "))
-                Text(date(out), style: .timer).monospacedDigit()
+                Text(L("Kvar ", "Left "))
+                breakTimer(p, out).monospacedDigit()
             }
             .font(.caption.weight(.semibold))
             .foregroundStyle(warn)
@@ -120,11 +125,18 @@ struct ChangeBlock: View {
 struct ToggleButton: View {
     let out: Bool
     var body: some View {
-        Button(intent: ToggleWearIntent()) {
-            Label(out ? "Sätt i" : "Ta ut", systemImage: out ? "checkmark" : "timer")
-                .font(.caption.weight(.semibold))
-                .frame(maxWidth: .infinity)
+        Group {
+            if out {
+                Button(intent: PutInIntent()) {
+                    Label(L("Sätt i","Put in"), systemImage: "checkmark").frame(maxWidth: .infinity)
+                }
+            } else {
+                Button(intent: TakeOutIntent()) {
+                    Label(L("Ta ut","Take out"), systemImage: "timer").frame(maxWidth: .infinity)
+                }
+            }
         }
+        .font(.caption.weight(.semibold))
         .tint(out ? green : Color(red: 0.04, green: 0.19, blue: 0.21))
         .foregroundStyle(out ? bg : green)
     }
@@ -147,7 +159,7 @@ struct BraceWidgetView: View {
                     if let out = p.out {
                         VStack(spacing: 0) {
                             Image(systemName: "timer").font(.caption2)
-                            Text(date(out), style: .timer).font(.system(size: 11, weight: .semibold)).monospacedDigit()
+                            breakTimer(p, out).font(.system(size: 11, weight: .semibold)).monospacedDigit()
                                 .multilineTextAlignment(.center)
                         }
                     } else if let n = daysUntil(p.next, from: entry.date), p.retainer == nil {
@@ -163,14 +175,20 @@ struct BraceWidgetView: View {
             case .accessoryRectangular:
                 VStack(alignment: .leading, spacing: 1) {
                     Text(p.retainer != nil ? L("Retainerfas", "Retainer phase") : L("Skena \(p.idx) av \(p.total)", "Aligner \(p.idx) of \(p.total)")).font(.headline).widgetAccentable()
-                    Text(shortChange(p, entry.date)).font(.caption)
                     if let out = p.out {
-                        (Text(L("Ute ", "Out ")) + Text(date(out), style: .timer)).font(.caption).monospacedDigit()
+                        HStack {
+                            breakTimer(p, out).monospacedDigit().minimumScaleFactor(0.7)
+                            Button(intent: PutInIntent()) {
+                                Image(systemName: "checkmark.circle.fill")
+                            }.accessibilityLabel(L("Sätt i skenan","Put aligner back"))
+                        }
+                    } else {
+                        Text(shortChange(p, entry.date)).font(.caption)
                     }
                 }
             case .accessoryInline:
                 if let out = p.out {
-                    Text(L("Skenan ute", "Aligner out") + " ") + Text(date(out), style: .timer)
+                    Text(L("Paus kvar", "Break left") + " ") + breakTimer(p, out)
                 } else {
                     Text(p.retainer != nil ? L("Retainer i natt", "Retainer tonight") : L("Skena", "Aligner") + " \(p.idx) · \(shortChange(p, entry.date))")
                 }
@@ -216,6 +234,26 @@ struct BraceHomeWidget: Widget {
 
 // MARK: - Tid ute (Live Activity)
 
+private struct PauseActions: View {
+    let since: Date
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(intent: ExtendPauseIntent(since: since)) {
+                Text("+5 min").monospacedDigit()
+            }
+            .tint(green.opacity(0.18))
+            .foregroundStyle(green)
+            Button(intent: PutInIntent()) {
+                Label(L("Sätt i skenan","Put aligner back"), systemImage: "checkmark")
+                    .frame(maxWidth: .infinity)
+            }
+            .tint(green)
+            .foregroundStyle(bg)
+        }
+        .font(.subheadline.weight(.semibold))
+    }
+}
+
 struct WearLockView: View {
     let context: ActivityViewContext<WearActivityAttributes>
     var body: some View {
@@ -226,7 +264,7 @@ struct WearLockView: View {
                     Text(L("Sätt i den senast \(clock.string(from: context.state.limit))", "Put it in by \(clock.string(from: context.state.limit))")).font(.caption).foregroundStyle(muted)
                 }
                 Spacer()
-                Text(context.state.since, style: .timer)
+                Text(timerInterval: context.state.since...context.state.limit, countsDown: true)
                     .font(.system(size: 30, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(green).multilineTextAlignment(.trailing).frame(maxWidth: 130)
             }
@@ -241,17 +279,13 @@ struct WearLockView: View {
             if context.state.clean == true {
                 Text(L("Kom ihåg att rengöra skenorna","Remember to clean your aligners")).font(.caption).foregroundStyle(.white)
             }
-            ProgressView(timerInterval: context.state.since...context.state.limit, countsDown: false) {
+            ProgressView(timerInterval: context.state.since...context.state.limit, countsDown: true) {
                 EmptyView()
             } currentValueLabel: {
                 EmptyView()
             }
             .tint(green)
-            Button(intent: PutInIntent()) {
-                Label("Sätt i skenan", systemImage: "checkmark").font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity)
-            }
-            .tint(green)
-            .foregroundStyle(bg)
+            PauseActions(since: context.state.since)
         }
         .padding(16)
     }
@@ -266,31 +300,27 @@ struct WearLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label("Ute", systemImage: "timer").foregroundStyle(green).font(.subheadline.weight(.semibold))
+                    Label(L("Paus kvar","Break left"), systemImage: "timer").foregroundStyle(green).font(.subheadline.weight(.semibold))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
-                    Text(context.state.since, style: .timer).monospacedDigit().foregroundStyle(green)
+                    Text(timerInterval: context.state.since...context.state.limit, countsDown: true).monospacedDigit().foregroundStyle(green)
                         .multilineTextAlignment(.trailing).frame(maxWidth: 90)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 8) {
-                        ProgressView(timerInterval: context.state.since...context.state.limit, countsDown: false) {
+                        ProgressView(timerInterval: context.state.since...context.state.limit, countsDown: true) {
                             EmptyView()
                         } currentValueLabel: {
                             EmptyView()
                         }
                         .tint(green)
-                        Button(intent: PutInIntent()) {
-                            Label("Sätt i skenan", systemImage: "checkmark").frame(maxWidth: .infinity)
-                        }
-                        .tint(green)
-                        .foregroundStyle(bg)
+                        PauseActions(since: context.state.since)
                     }
                 }
             } compactLeading: {
                 Image(systemName: "timer").foregroundStyle(green)
             } compactTrailing: {
-                Text(context.state.since, style: .timer).monospacedDigit().foregroundStyle(green).frame(maxWidth: 52)
+                Text(timerInterval: context.state.since...context.state.limit, countsDown: true).monospacedDigit().foregroundStyle(green).minimumScaleFactor(0.65).frame(maxWidth: 60)
             } minimal: {
                 Image(systemName: "timer").foregroundStyle(green)
             }

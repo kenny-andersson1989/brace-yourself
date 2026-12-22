@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults, setup } from '../www/js/store.js';
-import { todayStr } from '../www/js/dates.js';
+import { todayStr, addDays } from '../www/js/dates.js';
 
 globalThis.localStorage = { getItem: () => null };
 const { ctx } = await import('../www/js/core.js');
 const today = await import('../www/js/screens/today.js');
 const calendar = await import('../www/js/screens/plan.js');
+const { icon } = await import('../www/js/ui.js');
 const journey = await import('../www/js/screens/log.js');
 const photos = await import('../www/js/screens/photosView.js');
 
@@ -16,24 +17,32 @@ function treatment() {
   });
 }
 
-test('Idag visar tidslinjen och Min resa visar veckan även med gamla sparade snabbval', () => {
+test('Överblick öppnar tidslinjen via ringen och Min resa saknar veckokort även med gamla sparade snabbval', () => {
   treatment();
   ctx.state.settings.shortcuts = ['routines','journal'];
   const html = today.render();
-  assert.match(html,/class="day-strip"/);
+  assert.match(html,/class="dial-link" data-act="timeline"/);
   assert.doesNotMatch(html,/week-day|pause-options|correct-return/);
-  assert.equal(journey.render().match(/class="week-day /g)?.length, 7);
+  assert.doesNotMatch(journey.render(),/week-strip|Senaste veckan/);
+  assert.doesNotMatch(html,/day-strip|Överblick<\/h1>|<h2>Kommande|stroke-dasharray="1 9/);
+  assert.match(html,/class="dial-link"[^]*class="pause-link" data-act="timeline"[^]*class="overview-events"[^]*data-act="take-out"/);
+  assert.match(html,/Skena 33<\/b><span>Dag 1 av 7/);
+  assert.doesNotMatch(html,/Skena 33 \/ 70/);
+  assert.doesNotMatch(html,/data-act="appt-edit"/);
   assert.doesNotMatch(html, /data-act="(?:routines|journal|journey|shortcuts)"/);
 });
 
 test('en lång behandling visar aktuell grupp och en separat kalender', () => {
   treatment();
   const html = journey.render();
-  assert.equal(html.match(/aria-label="Skena \d+"/g)?.length, 12);
-  assert.match(html, /aria-pressed="true" aria-label="Skena 33"/);
+  assert.equal(html.match(/aria-label="Skena \d+"/g)?.length, 24);
+  assert.match(html, /aria-current="step" aria-label="Skena 33"/);
   assert.match(html, /clear-aligner.png/);
   const month = calendar.render();
-  assert.match(month, />Kalender<\/h1>/);
+  assert.match(month, /<h1><button class="plain" data-act="year"/);
+  assert.doesNotMatch(month, /calendar-preview|data-act="agenda"/);
+  assert.doesNotMatch(html, /class="top-bar"/);
+  assert.doesNotMatch(html, /data-act="history"|>Anteckna/);
   assert.doesNotMatch(month, /data-act="journey"|clear-aligner.png/);
 });
 
@@ -42,5 +51,64 @@ test('fotofliken erbjuder bara frontfoto och har kvar galleriet', () => {
   const html = photos.render();
   assert.match(html, /data-act="capture"/);
   assert.match(html, /data-act="gallery"/);
-  assert.doesNotMatch(html, /data-act="angle"|angle-select|data-count/);
+  assert.doesNotMatch(html, /data-act="angle"|angle-select|data-count|>Foton<\/h1>/);
+});
+
+test('Kommande visar bara närmaste besöket, även i retainerfasen',()=>{
+  treatment();
+  const date=addDays(todayStr(),1);
+  ctx.state.appointments=[
+    {id:'late',date,time:'14:30'},
+    {id:'old',date:addDays(date,-2)},
+    {id:'first',date,time:'09:15',title:'Kontroll & foto'}
+  ];
+  const html=today.render();
+  assert.match(html,/Kommande/);
+  assert.match(html,/Kontroll &amp; foto/);
+  assert.match(html,/09:15/);
+  assert.doesNotMatch(html,/data-id="(late|old)"/);
+  assert.ok(html.indexOf('Kontroll')<html.indexOf('Nästa byte'));
+  ctx.state.retainer={since:todayStr(),time:'21:00'};
+  assert.match(today.render(),/09:15/);
+});
+
+test('Min resa markerar anteckningar på rätt skena och anpassar antalet rader',()=>{
+  treatment();
+  ctx.state.notes[31]={text:'Kontroll'};
+  globalThis.matchMedia=()=>({matches:true});
+  try {
+    const html=journey.render();
+    assert.equal(html.match(/data-act="journal"/g).length,12);
+    assert.match(html,/data-i="31"[^>]+>32<i class="note-dot"/);
+    assert.equal(html.match(/note-dot/g).length,1);
+  } finally {delete globalThis.matchMedia;}
+});
+
+test('kalendern visar tanden och skennumret även när bytesdagen har ett besök', () => {
+  treatment();
+  ctx.state.appointments = [{id:'one',date:todayStr(),time:'14:30'}];
+  const html = calendar.render();
+  assert.ok(html.includes(icon('tooth', 15, 2) + '<b class="tray-number">33</b><i class="visit-dot"></i>'));
+  assert.match(html,/Byte till skena 33, Tandläkarbesök/);
+});
+
+test('besök finns på datumet utan separat månadsagenda',()=>{
+  treatment();
+  ctx.state.appointments=[{id:'one',date:todayStr(),title:'Kontroll',time:'13:00'}];
+  const html=calendar.render();
+  assert.match(html,/data-act="cal-day"[^>]+Tandläkarbesök/);
+  assert.match(html,/class="visit-dot"/);
+  assert.doesNotMatch(html,/Månadens agenda|agenda-row/);
+});
+
+test('behandlingsplanen finns i Min resa och besöket har egen förberedelse',()=>{
+  treatment();
+  ctx.state.appointments=[{id:'one',date:addDays(todayStr(),1),time:'15:45'}];
+  ctx.state.notes[3]={fit:'glapp',sore:4,text:'Fråga <om>'};
+  ctx.state.questions='Kan jag byta?';
+  assert.match(journey.render(),/data-act="plan-options"/);
+  assert.doesNotMatch(calendar.render(),/data-act="plan-options"/);
+  assert.match(today.render(),/data-act="prepare"/);
+  const summary=calendar.visitSummary('one');
+  for(const key of ['Glappar','4\/5','Fråga &lt;om&gt;','Kan jag byta?','15:45'])assert.ok(summary.includes(key));
 });

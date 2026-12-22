@@ -1,4 +1,4 @@
-import { remaining, activeBreak } from './routine.js';
+import { remaining, activeBreak, startBreak, preferredPause, extendBreak } from './routine.js';
 // Kopplingen till telefonen utanför webbvyn: widgeten, Live Activity, snabbvalen på appikonen,
 // Siri och Genvägar (allt via WidgetData i NativeBridge.swift) och iPhonens kalender (CalendarSync).
 // I en vanlig webbläsare finns inga av dem, och då gör funktionerna här ingenting.
@@ -25,6 +25,9 @@ export function payload(state, now = Date.now()) {
     out: o ? o.s : null,
     inSince: o ? null : wear.inSince(state) || null,
     outMinutes: state.settings.outMinutes,
+    pauseMinutes: preferredPause(state.settings),
+    deferNotifications: !!state.settings.deferNotifications,
+    repeatBreak: !!state.settings.remind.outTooLong,
     pauseLeft: remaining(state,now).left,
     pauseAt: now,
     until: activeBreak(state)?.finish ?? null,
@@ -65,7 +68,16 @@ export function applyEvents(state, events) {
   let st = state;
   let tab = null;
   for (const e of events) {
-    if (e.t === 'out') st = wear.takeOut(st, Number(e.at) || Date.now());
+    if (e.t === 'out' && !st.retainer && !wear.currentOut(st)) {
+      const now=Number(e.at)||Date.now();
+      st=Number.isInteger(e.minutes)&&e.minutes>0&&e.minutes<=1440
+        ? startBreak(st,e.minutes,now) : wear.takeOut(st,now);
+    }
+    else if (e.t === 'extend' && !st.retainer && Number.isFinite(e.start) && wear.currentOut(st)?.s === e.start && Number.isFinite(e.at) && e.at >= e.start) {
+      // Only accept the next deadline for this pause. A replay must not add another five minutes.
+      const extended = extendBreak(st,e.at);
+      if (extended.routine.finish === e.until) st = extended;
+    }
     else if (e.t === 'in') st = wear.putIn(st, Number(e.at) || Date.now());
     else if (e.t === 'tab' && e.v) tab = String(e.v);
   }

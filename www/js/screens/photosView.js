@@ -1,3 +1,5 @@
+import { allowsMotion } from '../motion.js';
+import { preparePhoto, comparisonBlob } from '../comparison.js';
 import { tr } from '../changes.js';
 // Foton: frontbilder och galleri med tidigare vinklar, jämförelse före/efter och bildspel genom hela behandlingen.
 
@@ -29,14 +31,13 @@ export function render() {
   const s = ctx.sched;
   if (!s) return '';
   return `
-    <header class="top-bar"><h1 class="h2">${t('Foton')}</h1>
-      <button class="pill" data-act="photo-guide">${tr('Fototips','Tips')}</button>
-      <button class="iconbtn" data-act="gallery" aria-label="${tr('Galleri','Gallery')}">${icon('grid',20)}</button></header>
+    <header class="top-bar photo-head"><h1 class="h2 hidden"></h1>
+      <div class="row hidden" data-compare-tools>
+        <button class="iconbtn" data-act="compare" aria-label="${t('Jämför')}">${icon('compare')}</button>
+        <button class="iconbtn" data-act="slideshow" aria-label="${t('Spela upp')}">${icon('play')}</button>
+      </div>
+      <button class="iconbtn" data-act="gallery" aria-label="${tr('Galleri','Gallery')}">${icon('grid')}</button></header>
     <div id="viewer" aria-live="polite"></div>
-    <div class="grid2 hidden" data-compare-tools>
-      <button class="btn ghost small" data-act="compare">${icon('compare', 16)} ${t('Jämför')}</button>
-      <button class="btn ghost small" data-act="slideshow">${icon('play', 16)} ${t('Spela upp')}</button>
-    </div>
     <button class="btn block" data-act="capture">${icon('camera',18)} ${t('Ta foto')} · ${t('Skena')} ${s.curIdx+1}</button>`;
 }
 
@@ -44,35 +45,103 @@ export async function mounted() {
   const box=document.getElementById('viewer');
   const all=await photos.all();
   if(!box?.isConnected)return;
-  const list=all.filter(p=>p.angle===angle);
-  document.querySelector('[data-compare-tools]').classList.toggle('hidden',new Set(list.map(p=>p.idx)).size<2);
+  const list=all.filter(p=>p.angle===angle).sort((a,b)=>a.at-b.at);
+  document.querySelector('[data-compare-tools]').classList.toggle('hidden',list.length<2);
   if(!list.length){
     box.innerHTML=`<div class="empty">${smileIcon()}<b>${tr('Ditt första leende','Your first smile')}</b>
       <p class="small soft">${tr('Titta rakt fram och visa båda tandraderna. Guiden i kameran hjälper dig.','Look straight ahead and smile to show both rows of teeth.')}</p></div>`;
     return;
   }
-  let index=list.findIndex(p=>p.id===selected);
-  if(index<0)index=list.length-1;
-  function show(i){
-    if(i<0||i>=list.length)return;
-    const p=list[index=i];
-    selected=p.id;
-    box.innerHTML=`<button class="focus-photo" data-act="zoom" data-id="${esc(p.id)}"><img alt="${t('Foto')}" data-src="${esc(p.id)}"></button>
-      <div class="between"><button class="iconbtn" data-step="-1" ${i?'':'disabled'} aria-label="${tr('Föregående','Previous')}">‹</button>
-      <span>${t('Skena')} ${p.idx+1} · ${fmtDay(p.date)}</span>
-      <button class="iconbtn" data-step="1" ${i===list.length-1?'disabled':''} aria-label="${tr('Nästa','Next')}">›</button></div>
-      <div class="strip">${list.slice(Math.max(0,i-2),i+3).map(x=>`<button data-index="${list.indexOf(x)}" aria-label="${t('Skena')} ${x.idx+1}" aria-pressed="${x===p}"><img alt="" data-src="${esc(x.id)}"></button>`).join('')}</div>`;
-    box.querySelectorAll('img').forEach(async img=>img.src=await photos.url(img.dataset.src));
-    box.querySelectorAll('[data-step]').forEach(btn=>btn.onclick=()=>show(index+Number(btn.dataset.step)));
-    box.querySelectorAll('[data-index]').forEach(btn=>btn.onclick=()=>show(Number(btn.dataset.index)));
+  mountViewer(box,list);
+}
+
+// Decode before swapping. A slow earlier request must never replace a newer photo.
+async function displayPhoto(frame,photo,center=true){
+  const request=photo.id+'-'+center;
+  frame.dataset.request=request;
+  let image;
+  const current=()=>frame.isConnected && frame.dataset.request===request;
+  try{
+    const src=await photos.url(photo.id);
+    if(!current())return;
+    if(center){
+      const prepared=await preparePhoto(src);
+      image=prepared.crop || prepared.image;
+    }else image=await photos.loadImage(src);
+    image.setAttribute('aria-label',t('Foto'));
+    image.draggable=false;
+  }catch{
+    if(current())frame.textContent=tr('Bilden kunde inte visas.','Unable to display photo.');
+    return;
   }
+  if(!current())return;
+  const previous=frame.lastElementChild;
+  frame.replaceChildren(image);
+  frame.classList.toggle('centered',image.tagName==='CANVAS');
+  if(!previous||!allowsMotion())return;
+  previous.setAttribute('aria-hidden','true');
+  frame.prepend(previous);
+  // Keep the previous frame behind the new one so the background never flashes through.
+  for(const animation of previous.getAnimations())animation.cancel();
+  image.animate([{opacity:0},{opacity:1}],{duration:280,easing:'ease-out'}).onfinish=()=>previous.remove();
+}
+
+function photoTimeline(list){
+  if(list.length<2)return '';
+  return `<div class="photo-timeline">
+    <div class="strip"></div>
+    <div class="timeline-track">
+      <span>${esc(fmtShort(list[0].date))}</span>
+      <input type="range" min="0" max="${list.length-1}" step="1" aria-label="${tr('Fototidslinje','Photo timeline')}">
+      <span>${esc(fmtShort(list.at(-1).date))}</span>
+    </div>
+  </div>`;
+}
+
+function mountViewer(box,list){
+  const heading=document.querySelector('.photo-head h1');
+  box.innerHTML=`<button class="focus-photo" data-act="zoom" aria-label="${tr('Förstora foto','Enlarge photo')}"></button>${photoTimeline(list)}`;
+  const frame=box.querySelector('.focus-photo');
+  const strip=box.querySelector('.strip'),slider=box.querySelector('input');
+  let index=-1,stripStart=-1;
+  function show(i){
+    if(i===index||i<0||i>=list.length)return;
+    index=i;
+    const p=list[i];
+    selected=p.id;
+    heading.classList.remove('hidden');
+    heading.innerHTML=`${t('Skena')} ${p.idx+1}<small>${esc(fmtDay(p.date))}</small>`;
+    frame.dataset.id=p.id;
+    displayPhoto(frame,p);
+    if(!slider)return;
+    slider.value=String(i);
+    slider.style.setProperty('--along',100*i/(list.length-1)+'%');
+    slider.setAttribute('aria-valuetext',`${t('Skena')} ${p.idx+1}, ${fmtDay(p.date)} (${i+1}/${list.length})`);
+    const first=Math.max(0,Math.min(i-2,list.length-5));
+    if(first!==stripStart){
+      stripStart=first;
+      const focused=strip.contains(document.activeElement);
+      strip.innerHTML=list.slice(first,first+5).map((photo,j)=>`<button data-index="${first+j}" aria-label="${t('Skena')} ${photo.idx+1}, ${esc(fmtDay(photo.date))}"><img alt=""></button>`).join('');
+      for(const button of strip.children){
+        const n=Number(button.dataset.index);
+        button.onclick=()=>show(n);
+        photos.url(list[n].id).then(src=>{if(button.isConnected)button.firstElementChild.src=src;});
+      }
+      if(focused)strip.children[i-first].focus({preventScroll:true});
+    }
+    for(const button of strip.children)button.setAttribute('aria-pressed',String(Number(button.dataset.index)===i));
+  }
+  if(slider)slider.oninput=()=>show(Number(slider.value));
   let start;
-  box.ontouchstart=e=>start=e.touches[0];
-  box.ontouchend=e=>{
+  frame.ontouchstart=e=>start=e.touches[0];
+  frame.ontouchend=e=>{
+    if(!start)return;
     const end=e.changedTouches[0], dx=end.clientX-start.clientX;
     if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(end.clientY-start.clientY))show(index-Math.sign(dx));
+    start=null;
   };
-  show(index);
+  const initial=list.findIndex(p=>p.id===selected);
+  show(initial<0?list.length-1:initial);
 }
 
 async function gallery(){
@@ -102,11 +171,9 @@ function closeOverlay() {
   document.body.classList.remove('no-tabs');
 }
 
-async function byAligner() {
-  // Senaste frontfotot per skena.
-  const m = new Map();
-  for (const p of (await photos.all()).filter((x) => x.angle === angle)) m.set(p.idx, p);
-  return [...m.values()].sort((a, b) => a.idx - b.idx);
+// Include all front photos, including two shots from the same aligner.
+async function sequence() {
+  return (await photos.all()).filter(p=>p.angle===angle).sort((a,b)=>a.at-b.at);
 }
 
 register({
@@ -117,6 +184,7 @@ register({
     el.querySelector('[data-info]').onclick=()=>{closeOverlay();actions['photo-open']({id});};
     el.querySelector('img').src=await photos.url(id);
   },
+  'capture-new':()=>{ closeSheet(); actions.capture(); },
   capture: () => {
     const s = ctx.sched;
     openCapture({ idx: s.curIdx, title: t('Skena')+' '+(s.curIdx+1), onDone: () => {selected=null; ctx.render();} });
@@ -140,14 +208,14 @@ register({
     ctx.render();
   },
   compare: async () => {
-    const list = await byAligner();
-    if (list.length < 2) { toast(t('Du behöver foton från minst två skenor')); return; }
+    const list=(await photos.all()).filter(p=>p.angle===angle).sort((a,b)=>a.at-b.at);
+    if(list.length<2)return;
     let a = 0, b = list.length - 1;
     const el = overlay(`
       <div class="top"><button class="iconbtn" data-x="close" aria-label="${t('Stäng')}">${icon('close')}</button>
-        <div class="title">${t`Jämför ${esc(angleLabel(angle).toLowerCase())}`}</div><span style="width:44px"></span></div>
+        <button class="pill" data-crop disabled>${tr('Anpassar…','Aligning…')}</button><button class="pill" data-export disabled>${tr('Exportera','Export')}</button></div>
       <div class="compare" style="--cut:50%">
-        <img class="before" alt="${t('Före')}"><img class="after" alt="${t('Efter')}"><div class="line"></div>
+        <img class="before" alt="${t('Före')}"><img class="after" alt="${t('Efter')}"><div class="line" aria-hidden="true"><span>‹ ›</span></div>
         <span class="tag" data-x="tagA" style="left:12px"></span><span class="tag" data-x="tagB" style="right:12px"></span>
       </div>
       <div class="bottom">
@@ -157,11 +225,45 @@ register({
           <div class="field"><label for="cmp-b">${t('Efter')}</label><select class="input" id="cmp-b">${list.map((p, i) => `<option value="${i}" ${i === b ? 'selected' : ''}>${t`Skena ${p.idx + 1}`} · ${esc(fmtShort(p.date))}</option>`).join('')}</select></div>
         </div>
       </div>`);
-    const show = async () => {
-      el.querySelector('.before').src = await photos.url(list[a].id);
-      el.querySelector('.after').src = await photos.url(list[b].id);
-      el.querySelector('[data-x="tagA"]').textContent = t`Skena ${list[a].idx + 1}`;
-      el.querySelector('[data-x="tagB"]').textContent = t`Skena ${list[b].idx + 1}`;
+    const toggle=el.querySelector('[data-crop]'), save=el.querySelector('[data-export]');
+    let version=0, pair, aligned=true;
+    const displayed=()=>pair.map(p=>aligned&&pair.every(item=>item.crop)?p.crop:p.image);
+    function paint(){
+      const canAlign=pair.every(p=>p.crop);
+      toggle.disabled=!canAlign;
+      toggle.textContent=!canAlign?tr('Originalbilder','Originals'):aligned?tr('Visa original','Show originals'):tr('Passa in','Align');
+      displayed().forEach((img,i)=>{
+        const target=el.querySelector(i?'.after':'.before');
+        target.src=img.src || img.toDataURL('image/jpeg',.94);
+        el.querySelector(i?'[data-x="tagB"]':'[data-x="tagA"]').textContent=t('Skena')+' '+(list[i?b:a].idx+1);
+      });
+      save.disabled=false;
+    }
+    const show=async()=>{
+      const generation=++version;
+      save.disabled=toggle.disabled=true;
+      try{
+        const prepared=await Promise.all([a,b].map(async i=>preparePhoto(await photos.url(list[i].id))));
+        if(generation!==version || !el.isConnected)return;
+        pair=prepared;
+        paint();
+      }catch{
+        if(generation===version){
+          el.querySelectorAll('.compare img').forEach(img=>img.removeAttribute('src'));
+          toggle.textContent=tr('Bildfel','Image error');
+        }
+      }
+    };
+    toggle.onclick=()=>{aligned=!aligned;paint();};
+    save.onclick=async()=>{
+      const generation=version;
+      save.disabled=true;
+      try {
+        const labels=[a,b].map((n,i)=>(i?t('Efter'):t('Före'))+' · '+t('Skena')+' '+(list[n].idx+1)+' · '+fmtDay(list[n].date));
+        const blob=await comparisonBlob(displayed(),labels);
+        if(generation===version&&el.isConnected)await shareFile('Brace-Yourself-'+todayStr()+'.jpg',blob,t('Jämför'));
+      }catch{toast(tr('Kunde inte exportera bilden','Could not export image'));}
+      finally{if(generation===version)save.disabled=false;}
     };
     el.querySelector('[data-x="cut"]').addEventListener('input', (e) => el.querySelector('.compare').style.setProperty('--cut', e.target.value + '%'));
     const surface = el.querySelector('.compare');
@@ -181,65 +283,104 @@ register({
     show();
   },
   slideshow: async () => {
-    const list = await byAligner();
+    const list = await sequence();
     if (!list.length) { toast(t('Inga foton att visa än')); return; }
-    let i = 0, timer = null, playing = true;
+    let i = 0, timer = null, playing = true, center=true;
     const el = overlay(`
       <div class="top"><button class="iconbtn" data-x="close" aria-label="${t('Stäng')}">${icon('close')}</button>
         <div class="title" data-x="label"></div><button class="iconbtn" data-x="film" aria-label="${t('Spara film')}">${icon('film', 20)}</button></div>
-      <div class="compare"><img alt="" data-x="img"></div>
+      <div class="compare slideshow-frame" data-x="img"></div>
       <div class="bottom">
         <input type="range" min="0" max="${list.length - 1}" value="0" aria-label="${t('Skena')}" data-x="pos">
         <div class="row" style="justify-content:center;gap:16px">
+          <button class="pill" data-x="center" aria-pressed="true">${tr('Centrera leende','Center smile')}</button>
           <button class="btn teal" data-x="toggle" aria-label="${t('Pausa')}">${icon('pause', 18)}</button>
         </div>
       </div>`);
     const img = el.querySelector('[data-x="img"]');
     const show = async () => {
-      img.src = await photos.url(list[i].id);
+      displayPhoto(img,list[i],center);
       el.querySelector('[data-x="label"]').textContent = `${t`Skena ${list[i].idx + 1}`} · ${fmtShort(list[i].date)}`;
       el.querySelector('[data-x="pos"]').value = i;
     };
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduce = !allowsMotion();
     const tick = () => { i = (i + 1) % list.length; show(); };
-    const play = () => { stop(); timer = setInterval(tick, 700); playing = true; el.querySelector('[data-x="toggle"]').innerHTML = icon('pause', 18); };
-    const stop = () => { clearInterval(timer); timer = null; playing = false; el.querySelector('[data-x="toggle"]').innerHTML = icon('play', 18); };
+    const toggle=el.querySelector('[data-x="toggle"]');
+    const play = () => {
+      clearInterval(timer);
+      timer=setInterval(tick,900); playing=true;
+      toggle.innerHTML=icon('pause',18);
+      toggle.setAttribute('aria-label',t('Pausa'));
+    };
+    const stop = () => {
+      clearInterval(timer); playing=false;
+      toggle.innerHTML=icon('play',18);
+      toggle.setAttribute('aria-label',t('Spela upp'));
+    };
+    el.querySelector('[data-x="center"]').onclick=e=>{
+      center=!center;
+      e.currentTarget.setAttribute('aria-pressed',String(center));
+      show();
+    };
     el.querySelector('[data-x="toggle"]').addEventListener('click', () => (playing ? stop() : play()));
     el.querySelector('[data-x="pos"]').addEventListener('input', (e) => { stop(); i = Number(e.target.value); show(); });
     el.querySelector('[data-x="close"]').addEventListener('click', () => { stop(); closeOverlay(); });
-    el.querySelector('[data-x="film"]').addEventListener('click', () => { stop(); closeOverlay(); actions.film(); });
+    el.querySelector('[data-x="film"]').addEventListener('click', () => { stop(); closeOverlay(); actions.film({center}); });
     show();
     if (!reduce && list.length > 1) play(); else stop();
   },
-  film: () => {
+  film: ({center=true}) => {
     const panel=openSheet(`<h2 class="h2">${t('Spara film')}</h2>
-      <label class="switch">${tr('Mjuka övergångar','Crossfade')}<input type="checkbox" checked></label>
+      <label class="switch">${tr('Centrera leenden','Center smiles')}<input data-center type="checkbox" ${center?'checked':''}></label>
+      <label class="switch">${tr('Mjuka övergångar','Crossfade')}<input data-fade type="checkbox" checked></label>
+      <p class="small soft" data-film-note></p>
       <button class="btn">${t('Spara film')}</button>`);
-    panel.querySelector('button').onclick=()=>{closeSheet();actions.record({fade:panel.querySelector('input').checked});};
+    const crop=panel.querySelector('[data-center]');
+    crop.onchange=()=>panel.querySelector('[data-film-note]').textContent=crop.checked?
+      tr('Endast utsnitten runt leendena används. Originalen sparas oförändrade.','Only the smile crops are used. Originals stay unchanged.'):
+      tr('Hela fotona kommer att synas i filmen.','The video will show the full photos.');
+    crop.onchange();
+    panel.querySelector('button').onclick=()=>{
+      const fade=panel.querySelector('[data-fade]').checked;
+      closeSheet();
+      actions.record({fade,center:crop.checked});
+    };
   },
-  record: async ({fade}) => {
-    const list = await byAligner();
-    if (list.length < 2) { toast(t('Det behövs foton av minst två skenor')); return; }
+  record: async ({fade,center}) => {
+    const list=await sequence();
+    if (list.length<2) { toast(tr('Välj minst två foton','Choose at least two photos')); return; }
     const can = document.createElement('canvas');
     if (!can.captureStream || !window.MediaRecorder) { toast(t('Filmen går inte att skapa på den här enheten')); return; }
     const type = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find((t) => MediaRecorder.isTypeSupported?.(t));
     if (!type) { toast(t('Filmen går inte att skapa på den här enheten')); return; }
-    const el = overlay(`<div class="top"><span style="width:44px"></span><div class="title">${t('Skapar film')}</div><span style="width:44px"></span></div>
+    const el = overlay(`<div class="top"><button class="iconbtn" data-cancel aria-label="${t('Avbryt')}">${icon('close')}</button><div class="title">${t('Skapar film')}</div><span style="width:44px"></span></div>
       <div class="compare" data-x="stage"></div>
       <div class="bottom"><div class="bar"><div data-x="bar" style="width:0%"></div></div><p class="small muted" style="text-align:center" data-x="txt">${t('Spelas in i realtid, vänta en stund.')}</p></div>`);
+    let rec,stream,failed=false;
+    const aborted=()=>!el.isConnected;
+    el.querySelector('[data-cancel]').onclick=()=>{closeOverlay();if(rec?.state==='recording')rec.stop();};
     try {
-      const imgs = [];
-      for (const p of list) imgs.push(await loadImg(await photos.url(p.id)));
-      const W = 1080, H = Math.round(W * (imgs[0].naturalHeight / imgs[0].naturalWidth || 0.75) / 2) * 2;
+      const load=async p=>{
+        const src=await photos.url(p.id);
+        if(!center)return photos.loadImage(src);
+        const {crop}=await preparePhoto(src);
+        if(!crop)throw new Error('missing-crop');
+        return crop;
+      };
+      let current=await load(list[0]);
+      if(aborted())return;
+      const W=1080,H=center?660:Math.min(1920,Math.round(W*current.height/current.width/2)*2);
       can.width = W; can.height = H;
-      can.style.cssText = 'width:100%;height:auto;border-radius:16px';
+      can.style.cssText='width:100%;height:100%;object-fit:contain';
       el.querySelector('[data-x="stage"]').appendChild(can);
       const g = can.getContext('2d');
-      const HOLD = 900, FADE = fade ? 350 : 0, per = HOLD + FADE;
+      const HOLD = 900, FADE = fade ? 350 : 0;
       const draw = (img, alpha, p) => {
         g.globalAlpha = alpha;
-        const r = Math.max(W / img.naturalWidth, H / img.naturalHeight);
-        const w = img.naturalWidth * r, h = img.naturalHeight * r;
+        const r = Math.min(W / img.width, H / img.height);
+        const w = img.width * r, h = img.height * r;
+        g.fillStyle='#030709';
+        g.fillRect(0,0,W,H);
         g.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
         g.globalAlpha = alpha;
         g.fillStyle = 'rgba(3,7,9,.6)'; g.fillRect(24, H - 92, 650, 64);
@@ -247,39 +388,55 @@ register({
         g.fillText(t`Skena ${p.idx + 1}` + " · " + fmtDay(p.date), 44, H - 48);
         g.globalAlpha = 1;
       };
-      const stream = can.captureStream(30);
-      const rec = new MediaRecorder(stream, { mimeType: type });
-      const chunks = [];
-      rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-      const done = new Promise((r) => { rec.onstop = r; });
-      draw(imgs[0], 1, list[0]);
+      stream = can.captureStream(24);
+      rec = new MediaRecorder(stream,{mimeType:type});
+      const chunks=[];
+      rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data);};
+      rec.onerror=()=>{failed=true;};
+      const done=new Promise(resolve=>{rec.onstop=resolve;});
+      draw(current,1,list[0]);
       rec.start(250);
-      const total = per * imgs.length + 600;
-      const t0 = performance.now();
-      await new Promise((resolve) => {
-        const frame = () => {
-          const t = performance.now() - t0;
-          const i = Math.min(imgs.length - 1, Math.floor(t / per));
-          const k = t - i * per;
-          g.fillStyle = '#030709'; g.fillRect(0, 0, W, H);
-          draw(imgs[i], 1, list[i]);
-          if (fade && k > HOLD && i + 1 < imgs.length) draw(imgs[i + 1], (k - HOLD) / FADE, list[i + 1]);
-          el.querySelector('[data-x="bar"]').style.width = `${Math.min(100, (t / total) * 100).toFixed(0)}%`;
-          if (t < total) requestAnimationFrame(frame); else resolve();
-        };
-        requestAnimationFrame(frame);
-      });
+      // Decode only the next image, keeping memory bounded on long treatments.
+      for(let i=0;i<list.length;i++){
+        const [next]=await Promise.all([
+          i+1<list.length?load(list[i+1]):null,
+          new Promise(resolve=>setTimeout(resolve,HOLD))
+        ]);
+        if(aborted())return;
+        if(failed)throw new Error('recorder');
+        if(next && fade){
+          const start=performance.now();
+          await new Promise(resolve=>{
+            const frame=()=>{
+              if(aborted())return resolve();
+              const k=Math.min(1,(performance.now()-start)/FADE);
+              draw(current,1,list[i]);
+              draw(next,k,list[i+1]);
+              if(k===1)resolve();else requestAnimationFrame(frame);
+            };
+            frame();
+          });
+        }
+        if(aborted())return;
+        el.querySelector('[data-x="bar"]').style.width=(i+1)*100/list.length+'%';
+        if(next){current=next;draw(current,1,list[i+1]);}
+      }
       rec.stop();
       await done;
-      const blob = new Blob(chunks, { type: type.split(';')[0] });
+      if(aborted())return;
+      if(failed||!chunks.length)throw new Error('empty-video');
+      const blob=new Blob(chunks,{type:type.split(';')[0]});
       closeOverlay();
       await shareFile(`Brace-Yourself-film-${todayStr()}.${type.includes('mp4') ? 'mp4' : 'webm'}`, blob, t('Film från Brace Yourself'));
     } catch (e) {
-      console.error(e);
-      closeOverlay();
-      if (!/cancel/i.test(String(e?.message))) toast(t('Filmen kunde inte skapas'));
+      if(aborted() && rec?.state==='recording')return;
+      if(el.isConnected)closeOverlay();
+      if(e.message==='missing-crop'){
+        toast(tr('Ett leende kunde inte hittas. Välj hela foton för att spara filmen.','Smile not found. Use full photos to save the video.'));
+      }else if (!/cancel/i.test(String(e?.message)))toast(t('Filmen kunde inte skapas'));
+    } finally {
+      if(rec?.state==='recording')rec.stop();
+      stream?.getTracks().forEach(track=>track.stop());
     }
   },
 });
-
-const loadImg = (src) => new Promise((resolve, reject) => { const i = new Image(); i.onload = () => resolve(i); i.onerror = reject; i.src = src; });

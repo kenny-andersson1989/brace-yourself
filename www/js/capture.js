@@ -70,7 +70,7 @@ export function openCapture({idx,title,onDone}) {
           <button data-c="previous" class="hidden" aria-pressed="false">${tr('Förra fotot','Last photo')}</button>
           <button data-c="off" aria-pressed="false">${tr('Av','Off')}</button>
         </div>
-        <div data-c="shootrow"><button class="shutter" data-c="shoot" aria-label="${t('Ta foto')}" disabled></button></div>
+        <div data-c="shootrow"><button class="plain capture-tips" data-act="photo-guide">${tr('Fototips','Photo tips')}</button><button class="shutter" data-c="shoot" aria-label="${t('Ta foto')}" disabled></button></div>
         <div class="grid2 hidden" data-c="reviewrow">
           <button class="btn ghost" data-c="retake">${t('Ta om')}</button>
           <button class="btn" data-c="use">${icon('check', 18, 2)} ${t('Använd')}</button>

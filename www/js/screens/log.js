@@ -1,8 +1,10 @@
+import { trayView, mountTray } from '../trayView.js';
 import { aligner } from './setup.js';
+import { celebrateProgress } from '../studio.js';
 import { tr } from '../changes.js';
 import { insights } from '../insights.js';
 import { streak } from '../calendar.js';
-import { weekday, fmtDay, fmtShort, fmtFull } from '../dates.js';
+import { diffDays, fmtDay, fmtShort, fmtFull } from '../dates.js';
 import * as photos from '../photos.js';
 // Min resa, statistik, historik och anteckningar. Flikens interna id är logg för befintliga länkar.
 
@@ -10,7 +12,7 @@ import { ctx, set, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
 import { todayStr, fmtDuration, fmtTime, parseDate, addDays } from '../dates.js';
 import * as wear from '../wear.js';
-import { t, getLang } from '../i18n.js';
+import { t } from '../i18n.js';
 
 const H = 3600000;
 const FIT = [
@@ -20,76 +22,73 @@ const FIT = [
 ];
 const fitLabel = (id) => t(FIT.find((f) => f.id === id)?.label || '');
 
-// Sju avslutade kalenderdagar. Dagens pågående bärtid visas i ringen.
-function weekCard(st) {
-  const days=wear.lastDays(st,8).slice(0,-1);
-  const complete=days.filter(d=>d.worn!=null && !d.partial);
-  const avg=complete.length ? complete.reduce((sum,d)=>sum+d.worn,0)/complete.length : null;
-  const goal=st.settings.wearGoal*H;
-  return `<button class="week-strip" data-act="insights">
-    <span class="between"><b>${t('Senaste veckan')}</b><span class="row small">${avg==null?'':t`Snitt ${fmtDuration(avg,{short:true})}`} ${icon('chevron',14)}</span></span>
-    <span class="week-dots">${days.map(d=>{
-      const tracked=d.worn!=null && !d.partial;
-      const label=tracked?fmtDuration(d.worn):'—';
-      const status=!tracked?'':d.worn>=goal?'met':'below';
-      return `<span class="week-day ${status}" aria-label="${esc(fmtDay(d.date))} · ${label}">
-        <span>${esc(weekday(d.date).slice(0,getLang()==='en'?1:2))}</span>
-        <i style="--pct:${tracked?Math.min(100,d.worn/goal*100):0}%"></i>
-        <span class="num">${tracked?Math.floor(d.worn/H)+':'+String(Math.floor(d.worn/60000)%60).padStart(2,'0'):'—'}</span>
-      </span>`;
-    }).join('')}</span>
-  </button>`;
-}
-
-const groupSize = 12;
-let selected = null;
+let page = null;
+const hasNote = n => !!(n?.text?.trim() || n?.fit || n?.sore);
 export function render() {
   const s = ctx.sched;
   if (!s) return '';
-  const item = s.list[selected ?? s.curIdx] || s.current;
-  const start = Math.floor(item.idx / groupSize) * groupSize;
-  const group = s.list.slice(start, start + groupSize);
-  const title = tr('Min behandlingsresa', 'My journey');
-  const progress = Math.floor(100*s.progress);
-  const date = item.start ? fmtFull(item.start) : '—';
-  return `<header class="top-bar"><h1 class="h2">${title}</h1></header>
-    <div class="journey-image">${aligner()}</div>
+  const size=globalThis.matchMedia?.('(max-height: 695px)').matches ? 12 : 24;
+  const start=Math.floor((page!=null && s.list[page]?page:s.curIdx)/size)*size;
+  const progress=Math.floor(100*s.progress);
+  const days=Math.max(0,diffDays(todayStr(),s.finishDate));
+  return `<h1 class="sr-only">${tr('Min behandlingsresa','My journey')}</h1>
+    ${trayView(s.curIdx+1,aligner())}
     <section class="journey-summary">
-      <div class="between"><b>${t`Skena ${s.curIdx+1} / ${s.total}`}</b><b class="num">${progress}%</b></div>
+      <div class="journey-percent num">${progress}%</div>
+      <span class="small soft">${s.paused?tr('Pausad','Paused'):s.finished?t('Sista skenan klar'):days===1?tr('1 dag kvar','1 day left'):days+tr(' dagar kvar',' days left')}</span>
       <div class="route"><i style="width:${progress}%"></i></div>
-      <div class="between small soft"><span>${s.paused?tr('Pausad','Paused'):t('Sista skenan klar')}</span>
-        <span>${s.paused?fmtFull(s.paused.since):fmtFull(s.finishDate)}</span></div>
+      <div class="between small"><b>${t('Skena')} ${s.curIdx+1} ${tr('av','of')} ${s.total}</b>
+        <span class="journey-end">${s.paused?tr('Pausad','Paused'):tr('Klar','Ends')} · ${fmtFull(s.paused?s.paused.since:s.finishDate)}</span></div>
     </section>
-    ${weekCard(ctx.state)}
     <section class="journey-steps">
-      <div class="between">
+      ${s.total>size?`<div class="between">
         <button class="iconbtn" data-act="trip-date" data-i="${start-1}" ${start===0?'disabled':''} aria-label="${tr('Föregående skenor','Previous aligners')}">‹</button>
-        <div class="journey-date" aria-live="polite"><b>${t('Skena')} ${item.idx+1}</b>
-          <span class="small soft">${tr('Start','Start date')} · ${esc(date)}</span></div>
-        <button class="iconbtn" data-act="trip-date" data-i="${start+groupSize}" ${start+groupSize>=s.total?'disabled':''} aria-label="${tr('Fler skenor','More aligners')}">›</button>
-      </div>
-      <div class="trip-grid">${group.map(it=>`<button class="${it.status}" data-act="trip-date" data-i="${it.idx}" aria-pressed="${it.idx===item.idx}" aria-label="${t('Skena')} ${it.idx+1}">${it.idx+1}</button>`).join('')}</div>
+        <span class="small soft" aria-live="polite">${tr('Skenor','Aligners')} ${start+1}–${Math.min(start+size,s.total)}</span>
+        <button class="iconbtn" data-act="trip-date" data-i="${start+size}" ${start+size>=s.total?'disabled':''} aria-label="${tr('Fler skenor','More aligners')}">›</button>
+      </div>`:''}
+      <div class="trip-grid">${s.list.slice(start,start+size).map(it=>`<button class="${it.status}" data-act="journal" data-i="${it.idx}" ${it.idx===s.curIdx?'aria-current="step"':''} aria-label="${t('Skena')} ${it.idx+1}">${it.idx+1}${hasNote(ctx.state.notes[it.idx])?'<i class="note-dot"></i>':''}</button>`).join('')}</div>
     </section>
-    <div class="grid2"><button class="btn ghost small" data-act="history">${tr('Historik','History')}</button>
-      <button class="btn small" data-act="journal">${tr('Anteckna','Note')} · ${s.curIdx+1}</button></div>`;
+    <button class="plain edit-plan" data-act="plan-options">${icon('pencil',16)} ${tr('Ändra behandlingsplan','Edit plan')}</button>`;
 }
-
 export function mounted() {
-  selected = null;
+  page=null;
+  mountTray(area=>openJournal(ctx.sched.curIdx,area));
+  celebrateProgress();
 }
-
-function journal() {
-  const idx=ctx.sched?.curIdx;
-  if(idx==null)return '';
+async function openJournal(idx,area) {
+  const item=ctx.sched?.list[idx];
+  if(!item)return;
+  const panel=openSheet(`<div class="between"><b>${t('Skena')} ${idx+1}</b>
+    <span class="small soft">${item.start?fmtFull(item.start):'—'}</span>
+    <button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>
+    <div class="note-photos" hidden></div>${journal(idx,area)}`,{label:t('Anteckning')});
+  const insert=panel.querySelector('[data-insert-area]');
+  if(insert)insert.onclick=()=>{
+    const field=panel.querySelector('[data-note]');
+    field.value+=(field.value && !field.value.endsWith('\n')?'\n':'')+area+' \u2013 ';
+    onNoteInput(field);
+    insert.remove();
+    field.focus();
+    field.setSelectionRange(field.value.length,field.value.length);
+  };
+  const list=(await photos.all()).filter(p=>p.idx===idx);
+  if(!panel.isConnected||!list.length)return;
+  const strip=panel.querySelector('.note-photos');
+  strip.hidden=false;
+  strip.innerHTML=list.map(p=>`<button class="plain" data-act="photo-open" data-id="${esc(p.id)}"><img alt="${t('Foto')} · ${fmtDay(p.date)}"></button>`).join('');
+  strip.querySelectorAll('img').forEach(async(img,i)=>img.src=await photos.url(list[i].id));
+}
+function journal(idx,area) {
   const note=ctx.state.notes[idx] || {};
-  return `<section class="card journal">
+  return `<section class="card journal" data-idx="${idx}">
       <div class="between"><span class="title">${t`Hur känns skena ${idx + 1}?`}</span>${note.fit || note.text || note.sore ? `<span class="chip">${t('Sparad')}</span>` : ''}</div>
       <div class="field"><span class="label">${t('Ömhet')}</span>
         <div class="seg" role="group" aria-label="${t('Ömhet från 1 till 5')}">${[1, 2, 3, 4, 5].map((n) => `<button aria-pressed="${note.sore === n}" data-act="note-sore" data-v="${n}" style="flex:1;padding:0">${n}</button>`).join('')}</div>
         <div class="between small muted"><span>${t('Ingen')}</span><span>${t('Mycket')}</span></div></div>
       <div class="field"><span class="label">${t('Passform')}</span>
         <div class="seg" role="group" aria-label="${t('Passform')}">${FIT.map((f) => `<button aria-pressed="${note.fit === f.id}" data-act="note-fit" data-v="${f.id}">${t(f.label)}</button>`).join('')}</div></div>
-      <div class="field"><label for="note-text">${t('Anteckning')}</label>
+      <div class="field"><div class="between"><label for="note-text">${t('Anteckning')}</label>
+          ${area?`<button class="pill area-suggestion" data-insert-area>${icon('plus',14)} ${esc(area)}</button>`:''}</div>
         <textarea class="input" id="note-text" data-note placeholder="${t('T.ex. ömt vid framtänderna första dagen')}">${esc(note.text || '')}</textarea></div>
 
     </section><button class="btn" data-act="close-sheet">${t('Klar')}</button>`;
@@ -134,10 +133,10 @@ register({
   },
   'trip-date':({i})=>{
     if(!ctx.sched.list[Number(i)])return;
-    selected=Number(i);
+    page=Number(i);
     ctx.render();
   },
-  journal:()=>openSheet(journal(),{label:t('Anteckning')}),
+  journal:({i}={})=>openJournal(i==null?ctx.sched.curIdx:Number(i)),
   history:async()=>{
     const panel=openSheet(historyDetails());
     const list=await photos.all();
@@ -207,8 +206,14 @@ function perAligner(st, s) {
 }
 
 const updateNote = (patch) => {
-  const idx = ctx.sched.curIdx;
+  const idx=Number(document.querySelector('.journal')?.dataset.idx);
+  if(!ctx.sched?.list[idx])return;
   set((st) => ({ ...st, notes: { ...st.notes, [idx]: { ...(st.notes[idx] || {}), ...patch } } }), {silent:true});
+  const tile=document.querySelector('[data-act="journal"][data-i="'+idx+'"]');
+  if(tile){
+    tile.querySelector('.note-dot')?.remove();
+    if(hasNote(ctx.state.notes[idx]))tile.insertAdjacentHTML('beforeend','<i class="note-dot"></i>');
+  }
   for (const btn of document.querySelectorAll('.journal [data-v]')) {
     const field=btn.dataset.act.slice(5);
     btn.setAttribute('aria-pressed',String(ctx.state.notes[idx][field])===btn.dataset.v);
@@ -217,8 +222,7 @@ const updateNote = (patch) => {
 
 // Texten sparas medan man skriver, utan att skärmen ritas om.
 export function onNoteInput(el) {
-  const idx = ctx.sched.curIdx;
-  set((st) => ({ ...st, notes: { ...st.notes, [idx]: { ...(st.notes[idx] || {}), text: el.value } } }), { silent: true });
+  updateNote({text:el.value});
 }
 
 function outSheet(o, i, day) {
