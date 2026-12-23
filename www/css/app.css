@@ -1490,3 +1490,12 @@ body {
   .tray-bar .seg button,.tray-bar .plain { height:35px; min-height:35px }
   .tray-key { font-size:11px; gap:8px }
 }
+
+.icon-choice {
+  display:flex; align-items:center; gap:14px; width:100%; padding:9px 6px;
+  background:transparent; color:inherit; border:0; font:inherit; text-align:start;
+}
+.icon-choice img { border-radius:23%; box-shadow:0 2px 8px #0003 }
+.icon-choice:disabled { opacity:1 }
+.icon-choice span { margin-inline-start:auto; font-size:21px; font-weight:600 }
+.icon-choice:active:not(:disabled) { opacity:.65 }

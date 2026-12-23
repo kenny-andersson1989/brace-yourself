@@ -13,6 +13,7 @@ public class WidgetDataPlugin: CAPPlugin, CAPBridgedPlugin {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "lockStatus", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "lockChange", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "currentIcon", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "chooseIcon", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "take", returnType: CAPPluginReturnPromise),
@@ -37,6 +38,12 @@ public class WidgetDataPlugin: CAPPlugin, CAPBridgedPlugin {
             }
         }
     }
+    @objc func currentIcon(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            call.resolve(["name": UIApplication.shared.alternateIconName ?? "Original"])
+        }
+    }
+
     @objc func chooseIcon(_ call: CAPPluginCall) {
         guard let name = call.getString("name"), ["Original","Mint","Ocean","Sand","Coral"].contains(name) else { call.reject("icon"); return }
         DispatchQueue.main.async {

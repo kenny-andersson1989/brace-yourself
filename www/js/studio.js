@@ -161,6 +161,22 @@ register({
     const el=sheet(tr('Applås','App lock'),`<p>${tr('Låser appen när den lämnas. Widget, klocka och notiser förblir synliga.','Locks the app in the background. Widgets, watch and notifications remain visible.')}</p><button class="btn" data-lock>${enabled?tr('Stäng av','Disable'):tr('Aktivera','Enable')}</button>`);
     el.querySelector('[data-lock]').onclick=async()=>{try{await bridge.lockChange({enabled:!enabled});closeSheet();toast(t('Klart'));}catch{toast(tr('Låsinställningen ändrades inte.','Lock unchanged.'));}};
   },
-  'choose-icon':()=>sheet(tr('Appikon','App icon'),['Original','Mint','Ocean','Sand','Coral'].map(name=>button('pick-icon',name,`data-name="${name}"`)).join('')),
+  'choose-icon':async()=>{
+    let active;
+    try{active=(await plugin('WidgetData').currentIcon()).name;}catch{}
+    const choices=[
+      ['Original',tr('Original · Standard','Original · Default')],
+      ['Mint',tr('Ismint','Ice Mint')],['Ocean',tr('Norrsken','Aurora')],
+      ['Sand',tr('Champagne','Champagne')],['Coral',tr('Korall','Coral')]
+    ];
+    const rows=choices.map(([name,label])=>{
+      const selected=active===name;
+      const file=name==='Original'?'icon-180':name;
+      return `<button class="icon-choice" data-act="pick-icon" data-name="${name}" aria-pressed="${selected}" ${selected?'disabled':''}>
+        <img src="icons/${file}.png" width="48" height="48" alt="">${label}
+        ${selected?'<span aria-hidden="true">✓</span>':''}</button>`;
+    });
+    sheet(tr('Appikon','App icon'),rows.join(''));
+  },
   'pick-icon':async({name})=>{closeSheet();try{await plugin('WidgetData').chooseIcon({name});}catch{toast(tr('Ikonen kunde inte ändras.','Could not change icon.'));}}
 });
