@@ -1,3 +1,4 @@
+import { activeBreak } from './routine.js';
 // Påminnelser schemaläggs i telefonen. Varje gång något ändras tas alla bort och läggs in på nytt,
 // så att de alltid följer det aktuella schemat. iOS tillåter högst 64 väntande, så vi håller oss under.
 
@@ -5,13 +6,13 @@ import { schedule } from './schedule.js';
 import { addDays, at, todayStr, fmtDay } from './dates.js';
 import { currentOut } from './wear.js';
 import { plugin } from './native.js';
-import { t } from './i18n.js';
+import { t, getLang } from './i18n.js';
 
 const MAX = 60;
 
 // Ren funktion: vilka påminnelser som ska finnas, från och med nu. kind används för att gruppera i listan.
 export function plan(state, now = new Date()) {
-  if (!state.setupDone) return [];
+  if (!state.setupDone || state.settings.deferNotifications) return [];
   const s = state.settings;
   const r = s.remind;
   const today = todayStr(now);
@@ -30,17 +31,22 @@ export function plan(state, now = new Date()) {
   } else if (sched) {
     // Skenan är ute: påminn var N:e minut tills den sitter i igen (högst tolv timmar).
     const o = currentOut(state);
+    const routine = activeBreak(state);
+    if (routine) {
+      add('out', new Date(routine.finish), routine.night ? t('Rengör skenorna inför natten') : t('Pausen är slut'),
+        routine.night ? t('Kom ihåg att rengöra skenorna när du borstar tänderna.') : t('Sätt i skenan igen.'));
+    }
     if (o && r.outTooLong) {
       const step = Math.max(5, s.outMinutes);
       const count = Math.min(24, Math.floor((12 * 60) / step));
-      // Äter man skjuts påminnelserna fram till måltiden är slut.
+      // Upprepade påminnelser räknas från pausens sluttid.
       const eatingUntil = state.eatingUntil && state.eatingUntil > o.s ? state.eatingUntil : 0;
       const first = eatingUntil ? Math.ceil((eatingUntil - o.s) / 60000) : step;
-      for (let k = 1; k <= count; k++) {
+      for (let k = routine ? 2 : 1; k <= count; k++) {
         const mins = first + step * (k - 1);
         const time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} ${t('t')}${mins % 60 ? ` ${mins % 60} min` : ''}`;
         add('out', new Date(o.s + mins * 60000), t`Skenan har varit ute i ${time}`,
-          k === 1 ? t('Borsta tänderna, skölj skenan och sätt i den igen.') : t('Sätt i skenan igen. Bärtiden avgör hur bra behandlingen går.'));
+          k === 1 ? t('Borsta tänderna, skölj skenan och sätt i den igen.') : t('Sätt i skenan igen.'));
       }
     }
 
@@ -54,7 +60,7 @@ export function plan(state, now = new Date()) {
         let when = at(day, s.changeTime);
         if (i === 0 && when <= now) when = at(addDays(today, 1), s.changeTime); // försenat byte: påminn igen imorgon
         add('change', when, i === 0 && sched.overdueDays ? t`Bytet till skena ${it.idx + 1} väntar` : t`Dags att byta till skena ${it.idx + 1}`,
-          t('Ta foton på tänderna först, så syns dina framsteg.'), 'foton');
+          (getLang()==='sv'?'Ta ett foto framifrån för att följa dina framsteg.':'Take a front photo to track your progress.'), 'change:'+it.idx);
       });
       if (!sched.next && !sched.finished) {
         add('change', at(sched.current.plannedEnd, s.changeTime), t('Sista skenan är klar'), t('Grattis! Prata med din tandläkare om nästa steg.'));
@@ -87,7 +93,9 @@ export function plan(state, now = new Date()) {
     if (r.clean) {
       for (let i = 0; i < 10; i++) {
         s.cleanTimes.forEach((tm, j) => {
-          add('clean', at(addDays(today, i), tm),
+          const scheduled = at(addDays(today,i),tm);
+          if (j === 1 && routine?.night && routine.finish > +now && Math.abs(+scheduled-routine.finish) <= 5*60000) return;
+          add('clean', scheduled,
             j === 0 ? t('God morgon! Borsta tänderna och rengör skenan') : t('Borsta tänderna och rengör skenan inför natten'),
             t('Borsta skenan mjukt med kallt eller ljummet vatten. Inte varmt, då kan den slå sig.'));
         });
@@ -100,14 +108,24 @@ export function plan(state, now = new Date()) {
     for (const a of state.appointments) {
       const when = at(a.date, a.time || '09:00');
       const what = a.title || t('Tandläkarbesök');
-      add('appointment', at(addDays(a.date, -1), '18:00'), t`Imorgon: ${what}`, a.time ? t`Kl ${a.time}. Ta med dina skenor.` : t('Ta med dina skenor.'), 'schema');
+      add('appointment', at(addDays(a.date, -1), '18:00'), t`Imorgon: ${what}`, (a.time?a.time+' · ':'')+(getLang()==='sv'?'Se dina frågor och din bärtid inför besöket.':'Review questions and wear time for your visit.'), 'visit:'+a.id);
       if (a.time) add('appointment', new Date(when - 2 * 3600000), what, t`Kl ${a.time}. Ta med dina skenor.`, 'schema');
     }
   }
 
+  if (s.weeklyReport && !state.retainer) {
+    for (let d=0; d<14; d++) {
+      const when = at(addDays(today,d),'19:00');
+      if (when.getDay() === 0) add('weekly',when,t('Din veckorapport'),t('Se din bärtid och dina pauser från de senaste sju hela dagarna.'),'weekly');
+    }
+  }
   items.sort((a, b) => a.at - b.at);
   // Blir det för många behålls de närmaste. Resten läggs in nästa gång appen öppnas.
-  return items.slice(0, MAX).map((it, i) => ({ ...it, id: i + 1 }));
+  const selected = items.slice(0, MAX);
+  const timer = activeBreak(state);
+  const alert = timer && items.find(n=>n.kind==="out" && +n.at===timer.finish);
+  if (alert && !selected.includes(alert)) selected[MAX-1]=alert;
+  return selected.map((it, i) => ({ ...it, id: i + 1 }));
 }
 
 export async function permission() {
@@ -124,13 +142,23 @@ export async function requestPermission() {
   return p.display;
 }
 
+// En paus mäts i förfluten tid. För klockslag använder iOS lokal kalendertid
+// även när appen är stängd. Hela datumet begränsar matchningen till den dagen.
+function notificationSchedule({ kind, at }) {
+  if (kind === 'out') return { at, allowWhileIdle: true };
+  return { on: {
+    year: at.getFullYear(), month: at.getMonth() + 1, day: at.getDate(),
+    hour: at.getHours(), minute: at.getMinutes(), second: at.getSeconds(),
+  } };
+}
+
 let running = null;
-let again = false;
+let queued = null;
 
 export async function reschedule(state) {
   const LN = plugin('LocalNotifications');
   if (!LN) return;
-  if (running) { again = true; return running; }
+  if (running) { queued = state; return running; }
   running = (async () => {
     try {
       if ((await LN.checkPermissions()).display !== 'granted') return;
@@ -142,10 +170,11 @@ export async function reschedule(state) {
       if (list.length) {
         await LN.schedule({
           notifications: list.map((n) => ({
-            id: n.id,
+            // WearShared.swift cancels IDs 9001–9060 on a return outside the app.
+            id: n.kind==='out'?9000+n.id:n.id,
             title: n.title,
             body: n.body,
-            schedule: { at: n.at, allowWhileIdle: true },
+            schedule: notificationSchedule(n),
             extra: { tab: n.tab },
           })),
         });
@@ -156,7 +185,7 @@ export async function reschedule(state) {
   })();
   await running;
   running = null;
-  if (again) { again = false; return reschedule(state); }
+  if (queued) { const latest = queued; queued = null; return reschedule(latest); }
 }
 
 export function onTap(handler) {

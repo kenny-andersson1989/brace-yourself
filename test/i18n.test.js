@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import en from '../www/js/lang/en.js';
@@ -5,7 +6,7 @@ import { allKeys, extract } from './i18n-keys.js';
 import { t, tn, setLang, resolveLang } from '../www/js/i18n.js';
 
 test('varje text i appen har en engelsk översättning', () => {
-  const missing = [...allKeys(new URL('../www/js', import.meta.url).pathname)].filter((k) => !(k in en));
+  const missing = [...allKeys(fileURLToPath(new URL('../www/js', import.meta.url)))].filter((k) => !(k in en));
   assert.deepEqual(missing, []);
 });
 

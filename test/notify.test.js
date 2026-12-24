@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plan } from '../www/js/notify.js';
+import { plan, reschedule } from '../www/js/notify.js';
 import { applyEvents } from '../www/js/device.js';
 import { defaults, setup } from '../www/js/store.js';
 import { todayStr, addDays } from '../www/js/dates.js';
@@ -49,4 +49,71 @@ test('beställ nya skenor när tre är kvar', () => {
   const r = plan(st, new Date()).filter((n) => n.kind === 'reorder');
   assert.equal(r.length, 1);
   assert.equal(r[0].at.toDateString(), new Date(addDays(todayStr(), 20) + 'T10:00').toDateString());
+});
+
+test('påminnelsen om veckorapporten är valfri och leder till rapporten på söndagar kl. 19', () => {
+  const st = base();
+  const weekly = () => plan(st).filter(n => n.kind === 'weekly');
+  assert.equal(weekly().length,0);
+  st.settings.weeklyReport = true;
+  const reminders = weekly();
+  assert.ok(reminders.length > 0);
+  for (const {at,tab} of reminders) {
+    assert.equal(tab,'weekly');
+    assert.equal(at.getDay(),0);
+    assert.equal(at.getHours(),19);
+    assert.equal(at.getMinutes(),0);
+  }
+  st.settings.weeklyReport = false;
+  assert.equal(weekly().length,0);
+});
+
+test('lokal morgontid och samma pausslut efter ett tidszonsbyte', async t => {
+  const zone = process.env.TZ;
+  const now = Date.UTC(2026, 11, 31, 12, 0);
+  t.mock.timers.enable({ apis:['Date'], now });
+  let scheduled;
+  const LocalNotifications = {
+    checkPermissions: async () => ({ display:'granted' }),
+    getPending: async () => ({ notifications:[] }),
+    schedule: async ({notifications}) => { scheduled = notifications; },
+  };
+  globalThis.window = { Capacitor:{ isNativePlatform:()=>true, Plugins:{ LocalNotifications } } };
+  try {
+    process.env.TZ = 'Europe/Stockholm';
+    const st = applyEvents(base(), [{t:'out', at:now, minutes:30}]).state;
+    for (const tz of ['Europe/Stockholm','America/New_York']) {
+      process.env.TZ = tz;
+      await reschedule(st);
+      const morning = scheduled.find(n => n.schedule.on?.hour === 7);
+      const day = tz === 'Europe/Stockholm' ? [2027,1,1] : [2026,12,31];
+      assert.deepEqual(morning.schedule.on, {
+        year:day[0], month:day[1], day:day[2], hour:7, minute:30, second:0,
+      });
+      const pause = scheduled.find(n => n.id > 9000);
+      assert.equal(+pause.schedule.at, now + 30*60000);
+      assert.equal(pause.schedule.on, undefined);
+    }
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+    delete globalThis.window;
+  }
+});
+
+test('ett uppskjutet tillstånd stoppar även den valda pausnotisen tills påminnelser aktiveras', () => {
+  const now = new Date();
+  const st = applyEvents(base(), [{ t:'out', at:+now, minutes:37 }]).state;
+  st.settings.deferNotifications=true;
+  assert.deepEqual(plan(st,now),[]);
+  st.settings.deferNotifications=false;
+  assert.equal(+plan(st,now).find(n=>n.kind==='out').at, +now+37*60000);
+});
+
+test('bara själva bytesnotisen öppnar bekräftelsen för rätt skena', () => {
+  const changes = plan(base()).filter(n=>n.kind==='change');
+  assert.equal(changes[0].tab,'idag');
+  assert.equal(changes[1].tab,'change:3');
+  assert.match(changes[1].body,/foto/);
+  assert.equal(changes[3].tab,'change:4');
 });

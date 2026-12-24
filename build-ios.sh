@@ -61,12 +61,13 @@ fi
 echo "▶ Förbereder projektet"
 npm ci
 npm test
+node scripts/icons.mjs
 npx cap sync ios
 
 echo "▶ Signering"
 keychain initialize
 # Appen och widgeten har var sin profil. Båda id:na och App Group skapas först hos Apple (se app-store.md).
-for ID in "$BUNDLE" "$BUNDLE.widget"; do
+for ID in "$BUNDLE" "$BUNDLE.widget" "$BUNDLE.watchkitapp"; do
   app-store-connect fetch-signing-files "$ID" --type IOS_APP_STORE --create --certificate-key "$CERTIFICATE_PRIVATE_KEY"
 done
 keychain add-certificates
@@ -75,6 +76,26 @@ xcode-project use-profiles --project "$APP/App.xcodeproj"
 echo "▶ Bygger"
 xcode-project build-ipa --project "$APP/App.xcodeproj" --scheme App --config Release \
   --archive-xcargs "DEVELOPMENT_TEAM=$APPLE_TEAM_ID CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+
+echo "▶ Kontrollerar integritetsmanifest och språk i IPA"
+python3 - build/ios/ipa/*.ipa <<'PY'
+import plistlib, re, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as ipa:
+    def one(pattern):
+        files = [p for p in ipa.namelist() if re.fullmatch(pattern, p)]
+        if len(files) != 1:
+            raise SystemExit(f"Förväntade en fil för {pattern}, fick {files}")
+        return ipa.read(files[0])
+    root = r"Payload/[^/]+[.]app/"
+    for sub in ("", r"PlugIns/[^/]+[.]appex/"):
+        manifest = plistlib.loads(one(root + sub + r"PrivacyInfo[.]xcprivacy"))
+        defaults = next(x for x in manifest["NSPrivacyAccessedAPITypes"] if x["NSPrivacyAccessedAPIType"] == "NSPrivacyAccessedAPICategoryUserDefaults")
+        if "1C8F.1" not in defaults["NSPrivacyAccessedAPITypeReasons"]:
+            raise SystemExit("App Group saknar deklaration")
+    one(root + r"public/fonts/OFL[.]txt")
+    for lang in ("sv", "en"):
+        one(root + lang + r"[.]lproj/InfoPlist[.]strings")
+PY
 
 echo "▶ Skickar till App Store Connect"
 app-store-connect publish --path build/ios/ipa/*.ipa

@@ -11,6 +11,10 @@ public class WidgetDataPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "WidgetDataPlugin"
     public let jsName = "WidgetData"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "lockStatus", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "lockChange", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "currentIcon", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "chooseIcon", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "take", returnType: CAPPluginReturnPromise),
     ]
@@ -23,11 +27,39 @@ public class WidgetDataPlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
+    @objc func lockStatus(_ call: CAPPluginCall) {
+        call.resolve(["enabled": JournalLock.shared.enabled])
+    }
+    @objc func lockChange(_ call: CAPPluginCall) {
+        guard let value = call.getBool("enabled") else { call.reject("missing"); return }
+        DispatchQueue.main.async {
+            JournalLock.shared.configure(value) { ok in
+                if ok { call.resolve() } else { call.reject("cancelled") }
+            }
+        }
+    }
+    @objc func currentIcon(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            call.resolve(["name": UIApplication.shared.alternateIconName ?? "Original"])
+        }
+    }
+
+    @objc func chooseIcon(_ call: CAPPluginCall) {
+        guard let name = call.getString("name"), ["Original","Mint","Ocean","Sand","Coral"].contains(name) else { call.reject("icon"); return }
+        DispatchQueue.main.async {
+            guard UIApplication.shared.supportsAlternateIcons else { call.reject("unsupported"); return }
+            UIApplication.shared.setAlternateIconName(name == "Original" ? nil : name) { error in
+                if let error = error { call.reject(error.localizedDescription) } else { call.resolve() }
+            }
+        }
+    }
+
     @objc func set(_ call: CAPPluginCall) {
         let json = call.getString("json") ?? ""
         if json.isEmpty { BraceStore.defaults?.removeObject(forKey: "widget") } else { BraceStore.saveJSON(json) }
         WidgetCenter.shared.reloadAllTimelines()
         DispatchQueue.main.async {
+            PhoneLink.shared.publish()
             QuickActions.update()
             WearActivity.sync()
         }
@@ -159,5 +191,42 @@ class BridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
         bridge?.registerPluginInstance(WidgetDataPlugin())
         bridge?.registerPluginInstance(CalendarSyncPlugin())
+    }
+}
+
+import WatchConnectivity
+
+// Only sync the current numbered aligner and timer. Photos and notes stay on the phone.
+final class PhoneLink: NSObject, WCSessionDelegate {
+    static let shared = PhoneLink()
+    func activate() {
+        guard WCSession.isSupported() else { return }
+        WCSession.default.delegate = self
+        WCSession.default.activate()
+    }
+    private func snapshot() -> [String:Any] {
+        guard let p = BraceStore.load(), p.retainer == nil else { return ["index":0] }
+        return ["index":p.idx,"total":p.total,"start":p.out ?? 0.0,"english":p.lang == "en"]
+    }
+    func publish() {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated, session.isPaired,session.isWatchAppInstalled else { return }
+        try? session.updateApplicationContext(snapshot())
+    }
+    func session(_ session:WCSession, activationDidCompleteWith activationState:WCSessionActivationState,error:Error?) { publish() }
+    func sessionDidBecomeInactive(_ session:WCSession) {}
+    func sessionDidDeactivate(_ session:WCSession) { activate() }
+    func session(_ session:WCSession,didReceiveMessage message:[String:Any],replyHandler:@escaping ([String:Any])->Void) {
+        DispatchQueue.main.async {
+            if let desired = message["out"] as? Bool, BraceStore.load()?.retainer == nil {
+                if case .changed = BraceStore.setOut(desired) {
+                    QuickActions.update()
+                    WearActivity.sync()
+                    self.publish()
+                }
+            }
+            replyHandler(self.snapshot())
+        }
     }
 }

@@ -2,6 +2,7 @@
 // Här finns datan som webbappen skickar (BracePayload), den delade lagringen i App Group,
 // rutan för tid ute på låsskärmen (Live Activity) och knapparna för Siri, Genvägar och widgeten.
 import Foundation
+import UserNotifications
 import WidgetKit
 import AppIntents
 import ActivityKit
@@ -19,6 +20,13 @@ struct BracePayload: Codable {
     var out: Double? = nil      // när skenan togs ut, om den är ute
     var inSince: Double? = nil  // när skenan sattes i
     var outMinutes: Int? = nil
+    var pauseMinutes: Int? = nil
+    var deferNotifications: Bool? = nil
+    var repeatBreak: Bool? = nil
+    var pauseLeft: Double? = nil
+    var pauseAt: Double? = nil
+    var until: Double? = nil
+    var cleanAtNight: Bool? = nil
     var retainer: String? = nil // tid för retainern, i retainerfasen
     var lang: String? = nil     // "sv" eller "en", samma språk som appen
     var at: Double? = nil
@@ -27,7 +35,7 @@ struct BracePayload: Codable {
 /// Svenska eller engelska efter språket appen senast använde.
 func L(_ sv: String, _ en: String) -> String { BraceStore.load()?.lang == "en" ? en : sv }
 
-enum SetOutResult { case notSetUp, changed, already }
+enum SetOutResult { case notSetUp, retainer, changed, already }
 
 enum BraceStore {
     static var defaults: UserDefaults? { UserDefaults(suiteName: braceAppGroup) }
@@ -61,15 +69,71 @@ enum BraceStore {
         return list
     }
 
+    // Samma reserverade id:n som i notify.js. Behåll övriga kalendernotiser.
+    private static func scheduleBreak(_ p: BracePayload) {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: (9001...9060).map { String($0) })
+        guard p.deferNotifications != true, let until = p.until else { return }
+        let step = max(5, p.outMinutes ?? 30)
+        let count = p.repeatBreak == true ? max(1, min(24, 720 / step)) : 1
+        // Lämna plats för redan bokade besök, skenbyten och andra påminnelser.
+        center.getPendingNotificationRequests { pending in
+            guard let current = load(), current.out == p.out, current.until == until,
+                  current.deferNotifications != true else { return }
+            let other = pending.filter { !(9001...9060).contains(Int($0.identifier) ?? -1) }.count
+            let slots = max(1, 60 - other)
+            for i in 0..<min(count, slots) {
+                let content = UNMutableNotificationContent()
+                content.title = L("Pausen är slut", "Break finished")
+                content.body = L("Sätt i skenan igen.", "Put your aligner back in.")
+                content.sound = .default
+                let seconds = (until - nowMs()) / 1000 + Double(i * step * 60)
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)
+                let request = UNNotificationRequest(identifier: String(9001 + i), content: content, trigger: trigger)
+                center.add(request, withCompletionHandler: nil)
+            }
+        }
+    }
+
+    /// En gammal låsskärmsknapp får aldrig påverka en senare paus.
+    @MainActor static func extendPause(since: Double) async {
+        guard var p = load(), let start = p.out, abs(start - since) < 1, p.retainer == nil else { return }
+        let now = nowMs().rounded()
+        let until = max(now, p.until ?? now) + 300000
+        p.until = until
+        p.at = now
+        save(p)
+        scheduleBreak(p)
+        pushEvent(["t": "extend", "start": start, "at": now, "until": until])
+        WidgetCenter.shared.reloadAllTimelines()
+        if #available(iOS 16.2, *) {
+            for activity in Activity<WearActivityAttributes>.activities {
+                var state = activity.content.state
+                guard abs(state.since.timeIntervalSince1970 * 1000 - start) < 1 else { continue }
+                state.limit = Date(timeIntervalSince1970: until / 1000)
+                await activity.update(ActivityContent(state: state, staleDate: nil))
+            }
+        }
+    }
+
     /// Tar ut (true) eller sätter i (false) skenan från widgeten, Siri eller snabbvalen.
     static func setOut(_ out: Bool) -> SetOutResult {
         guard var p = load() else { return .notSetUp }
+        if out && p.retainer != nil { return .retainer }
         if (p.out != nil) == out { return .already }
-        let now = nowMs()
+        let now = nowMs().rounded()
+        if !out, let balance = p.pauseLeft, let start = p.pauseAt {
+            p.pauseLeft = max(0,balance - max(0,now-start))
+        }
+        p.pauseAt = now
+        let minutes = min(1440, max(1, p.pauseMinutes ?? 30))
+        p.until = out ? now + Double(minutes) * 60000 : nil
+        p.cleanAtNight = false
         if out { p.out = now; p.inSince = nil } else { p.out = nil; p.inSince = now }
         p.at = now
         save(p)
-        pushEvent(["t": out ? "out" : "in", "at": now])
+        scheduleBreak(p)
+        pushEvent(["t": out ? "out" : "in", "at": now, "minutes": minutes])
         WidgetCenter.shared.reloadAllTimelines()
         return .changed
     }
@@ -80,6 +144,8 @@ enum BraceStore {
 @available(iOS 16.1, *)
 struct WearActivityAttributes: ActivityAttributes {
     public struct ContentState: Codable, Hashable {
+        var budgetEnd: Date?
+        var clean: Bool?
         var since: Date   // när skenan togs ut
         var limit: Date   // när den har varit ute för länge
     }
@@ -97,11 +163,17 @@ enum WearActivity {
             return
         }
         let since = Date(timeIntervalSince1970: out / 1000)
-        if running.contains(where: { abs($0.content.state.since.timeIntervalSince(since)) < 1 }) { return }
+        let mins = Double(p?.outMinutes ?? 30)
+        let end = max(out + 1000,p?.until ?? (out + mins * 60000))
+        let deadline = (p?.pauseAt ?? out) + (p?.pauseLeft ?? mins * 60000)
+        let state = WearActivityAttributes.ContentState(budgetEnd:Date(timeIntervalSince1970:deadline/1000),
+            clean:p?.cleanAtNight,since:since,limit:Date(timeIntervalSince1970:end/1000))
+        if let current = running.first(where: { abs($0.content.state.since.timeIntervalSince(since)) < 1 }) {
+            Task { await current.update(ActivityContent(state:state,staleDate:nil)) }
+            return
+        }
         Task { for a in running { await a.end(nil, dismissalPolicy: .immediate) } }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let mins = Double(p?.outMinutes ?? 30)
-        let state = WearActivityAttributes.ContentState(since: since, limit: since.addingTimeInterval(mins * 60))
         _ = try? Activity.request(attributes: WearActivityAttributes(idx: p?.idx ?? 0),
                                   content: ActivityContent(state: state, staleDate: nil), pushType: nil)
     }
@@ -117,6 +189,7 @@ struct TakeOutIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         switch BraceStore.setOut(true) {
+        case .retainer: return .result(dialog: "\(L("Paustimern är avstängd i retainerfasen.", "Break timing is off in the retainer phase."))")
         case .notSetUp: return .result(dialog: "\(L("Öppna Brace Yourself och lägg in ditt schema först.", "Open Brace Yourself and enter your schedule first."))")
         case .already: return .result(dialog: "\(L("Skenan är redan ute. Tiden räknas.", "The aligner is already out. The time is counting."))")
         case .changed:
@@ -127,12 +200,28 @@ struct TakeOutIntent: LiveActivityIntent {
 }
 
 @available(iOS 17.0, *)
+struct ExtendPauseIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Förläng pausen med fem minuter"
+    static var isDiscoverable: Bool = false
+    @Parameter(title: "Pausens start") var start: Double
+
+    init() {}
+    init(since: Date) { start = since.timeIntervalSince1970 * 1000 }
+
+    func perform() async throws -> some IntentResult {
+        await BraceStore.extendPause(since: start)
+        return .result()
+    }
+}
+
+@available(iOS 17.0, *)
 struct PutInIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Sätt i skenan"
     static var description = IntentDescription("Slutar räkna tiden som skenan är ute.")
 
     func perform() async throws -> some IntentResult & ProvidesDialog {
         switch BraceStore.setOut(false) {
+        case .retainer: return .result(dialog: "\(L("Paustimern är avstängd i retainerfasen.", "Break timing is off in the retainer phase."))")
         case .notSetUp: return .result(dialog: "\(L("Öppna Brace Yourself och lägg in ditt schema först.", "Open Brace Yourself and enter your schedule first."))")
         case .already: return .result(dialog: "\(L("Skenan sitter redan i.", "The aligner is already in."))")
         case .changed:

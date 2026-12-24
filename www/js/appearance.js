@@ -5,10 +5,12 @@ import { plugin } from './native.js';
 
 // preview: [bakgrund, fyllnadsfärg] i mörkt och ljust läge, för rutorna i inställningarna.
 export const THEMES = [
-  { id: 'green', label: 'Grön', dark: ['#030709', '#00FF7B'], light: ['#F3F7F5', '#00E06C'] },
-  { id: 'blue', label: 'Blå', dark: ['#04070D', '#4DA3FF'], light: ['#F3F6FB', '#2F7DF6'] },
-  { id: 'beige', label: 'Beige', dark: ['#12100D', '#E0B984'], light: ['#F5EFE6', '#B98A52'] },
-  { id: 'red', label: 'Röd', dark: ['#0D0607', '#FF4D5E'], light: ['#FBF3F3', '#E23B4E'] },
+  { id: 'green', label: 'Mint', dark: ['#081316', '#77f0c7'], light: ['#f4f8f6', '#70e4bd'] },
+  { id: 'blue', label: 'Midnight', dark: ['#050a13', '#91d7ff'], light: ['#F3F6FB', '#2F7DF6'] },
+  { id: 'beige', label: 'Pearl', dark: ['#181512', '#f2d5a5'], light: ['#fcf9f3', '#e9c995'] },
+  { id: 'lavender', label: 'Lavender', dark: ['#151124','#ccb5ff'], light: ['#f8f6ff','#c4acf9'] },
+  { id: 'red', label: 'Rose', dark: ['#1b1015', '#ff9e97'], light: ['#fff6f5', '#e76569'] },
+  { id: 'aurora', label: 'Aurora', dark: ['#080f20','#63f2dd'], light: ['#f4f8ff','#62e1dd'] },
 ];
 export const preview = (theme) => theme[document.documentElement.dataset.mode === 'light' ? 'light' : 'dark'];
 

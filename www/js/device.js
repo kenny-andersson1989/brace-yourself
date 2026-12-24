@@ -1,3 +1,4 @@
+import { remaining, activeBreak, startBreak, preferredPause, extendBreak } from './routine.js';
 // Kopplingen till telefonen utanför webbvyn: widgeten, Live Activity, snabbvalen på appikonen,
 // Siri och Genvägar (allt via WidgetData i NativeBridge.swift) och iPhonens kalender (CalendarSync).
 // I en vanlig webbläsare finns inga av dem, och då gör funktionerna här ingenting.
@@ -24,21 +25,38 @@ export function payload(state, now = Date.now()) {
     out: o ? o.s : null,
     inSince: o ? null : wear.inSince(state) || null,
     outMinutes: state.settings.outMinutes,
+    pauseMinutes: preferredPause(state.settings),
+    deferNotifications: !!state.settings.deferNotifications,
+    repeatBreak: !!state.settings.remind.outTooLong,
+    pauseLeft: remaining(state,now).left,
+    pauseAt: now,
+    until: activeBreak(state)?.finish ?? null,
+    cleanAtNight: !!activeBreak(state)?.night,
     retainer: state.retainer ? state.retainer.time : null,
     lang: getLang(),
     at: now,
   };
 }
 
-let lastJson = '';
+let lastJson;
+let widgetWrites=Promise.resolve();
 export async function syncWidget(state) {
   const W = plugin('WidgetData');
   if (!W) return;
   const p = payload(state);
-  const json = p ? JSON.stringify({ ...p, at: 0 }) : '';
-  if (json === lastJson) return;
-  lastJson = json;
-  try { await W.set({ json: p ? JSON.stringify(p) : '' }); } catch (e) { console.warn('Widgeten kunde inte uppdateras', e); }
+  const json = p ? JSON.stringify({ ...p, at: 0, pauseAt:0, pauseLeft:Math.floor(p.pauseLeft/60000) }) : '';
+  // Serialize bridge writes, including retries after a failed update.
+  widgetWrites=widgetWrites.then(async()=>{
+    if(json===lastJson)return;
+    try {
+      await W.set({json:p?JSON.stringify(p):''});
+      lastJson=json;
+    } catch (e) {
+      lastJson=undefined;
+      console.warn('Widgeten kunde inte uppdateras',e);
+    }
+  });
+  return widgetWrites;
 }
 
 // Det som gjorts i widgeten, med Siri eller med snabbvalen medan appen var stängd: [{ t: 'out'|'in', at } | { t: 'tab', v }].
@@ -60,7 +78,16 @@ export function applyEvents(state, events) {
   let st = state;
   let tab = null;
   for (const e of events) {
-    if (e.t === 'out') st = wear.takeOut(st, Number(e.at) || Date.now());
+    if (e.t === 'out' && !st.retainer && !wear.currentOut(st)) {
+      const now=Number(e.at)||Date.now();
+      st=Number.isInteger(e.minutes)&&e.minutes>0&&e.minutes<=1440
+        ? startBreak(st,e.minutes,now) : wear.takeOut(st,now);
+    }
+    else if (e.t === 'extend' && !st.retainer && Number.isFinite(e.start) && wear.currentOut(st)?.s === e.start && Number.isFinite(e.at) && e.at >= e.start) {
+      // Only accept the next deadline for this pause. A replay must not add another five minutes.
+      const extended = extendBreak(st,e.at);
+      if (extended.routine.finish === e.until) st = extended;
+    }
     else if (e.t === 'in') st = wear.putIn(st, Number(e.at) || Date.now());
     else if (e.t === 'tab' && e.v) tab = String(e.v);
   }

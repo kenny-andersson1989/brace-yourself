@@ -85,13 +85,27 @@ export async function exportAll() {
 }
 
 export async function importAll(rows) {
-  await tx('readwrite', (s) => { s.clear(); rows.forEach((r) => s.put(r)); });
+  await tx('readwrite', (s) => {
+    try {
+      s.clear();
+      for (const row of rows) s.add(row);
+    } catch (error) {
+      s.transaction.abort();
+      throw error;
+    }
+  });
+  invalidate();
+}
+
+function invalidate() {
+  for (const url of urls.values()) URL.revokeObjectURL(url);
+  urls.clear();
   cache = null;
 }
 
 export async function clearAll() {
   await tx('readwrite', (s) => s.clear());
-  cache = null;
+  invalidate();
 }
 
 // Gör om en bild till JPEG med en största sida, så att den inte tar onödig plats.

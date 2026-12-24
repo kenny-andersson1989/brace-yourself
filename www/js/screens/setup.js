@@ -3,29 +3,73 @@
 import { ctx, set, register } from '../core.js';
 import * as store from '../store.js';
 import { esc, icon, toast } from '../ui.js';
-import { todayStr, fmtLong, addDays } from '../dates.js';
+import { todayStr, fmtFull, fmtDay } from '../dates.js';
+import { schedule } from '../schedule.js';
+import { tr } from '../changes.js';
+import { trayRenderer } from '../trayRenderer.js';
+import { allowsMotion } from '../motion.js';
 import { requestPermission, reschedule } from '../notify.js';
 import { isNative } from '../native.js';
 import { t, getLang } from '../i18n.js';
 
-const form = { total: 20, current: 1, startedOn: todayStr(), interval: 10, wearGoal: 22, changeTime: '20:00', step: 0 };
+export function aligner() {
+  return '<img class="clear-tray" src="clear-aligner.png" alt="">';
+}
+
+const form = { total: 20, current: 1, startedOn: todayStr(), interval: 10, wearGoal: 22, changeTime: '20:00', midnight: false, step: 0, custom:false };
+
+// Draw the short arrival once; the idle screen does not run a rendering loop.
+export function mounted() {
+  const canvas=document.querySelector('.welcome-tray canvas');
+  if(!canvas)return;
+  const renderer=trayRenderer(canvas);
+  if(!renderer)return;
+  const start=performance.now();
+  function turn(now) {
+    if(!canvas.isConnected)return;
+    const t=allowsMotion() && !document.hidden ? Math.min(1,Math.max(0,(now-start)/1350)) : 1;
+    const curve=(1-t)**3;
+    renderer.draw(-1.22*curve,.68+.58*curve);
+    canvas.parentElement.classList.add('ready');
+    if(t<1)requestAnimationFrame(turn);
+  }
+  requestAnimationFrame(turn);
+}
 
 export function render() {
   const f = form;
   if (f.step === 0) {
     return `
-      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:20px;min-height:70vh">
-        <span class="badge" style="width:56px;height:56px;border-radius:18px">${icon('tooth', 28)}</span>
-        <h1 class="lead" style="padding:0;font-size:32px">${t('Håll koll på dina <b>skenor</b>, din <b>bärtid</b> och dina <b>framsteg</b>.')}</h1>
-        <p class="soft">${t('Skriv in hur många skenor du har och hur ofta du byter. Appen räknar ut alla datum, påminner dig i tid och flyttar schemat om du behåller en skena längre.')}</p>
-        <p class="small muted">${t('Allt sparas bara på din telefon.')}</p>
-        <button class="btn block" data-act="setup-next">${t('Kom igång')}</button>
+      <div class="welcome">
+        <div class="wordmark"><span class="brand-orbit" aria-hidden="true"></span>Brace Yourself</div>
+        <div class="welcome-tray" aria-hidden="true">${aligner()}<canvas></canvas></div>
+        <div class="welcome-copy">
+          <h1>${t('Din behandling.')}<br><em>${t('En dag i taget.')}</em></h1>
+          <p>${t('Håll koll på bärtiden, se nästa skenbyte och följ ditt leende i bilder.')}</p>
+        </div>
+        <div class="privacy-line">${icon('shield',16)} ${t('Inget konto behövs. Dina bilder sparas lokalt.')}</div>
+        <button class="btn block" data-act="setup-next">${t('Kom igång')} ${icon('chevron',17)}</button>
         <div class="seg" role="group" aria-label="${t('Språk')}" style="align-self:center">${[['sv', 'Svenska'], ['en', 'English']].map(([v, txt]) => `<button type="button" aria-pressed="${getLang() === v}" data-act="lang" data-v="${v}">${txt}</button>`).join('')}</div>
       </div>`;
   }
-  const intervals = [7, 10, 14];
+
+  const titles=[null,tr('Dina skenor','Your aligners'),tr('Din dagliga rutin','Your daily routine'),tr('Din behandlingsplan','Your treatment plan')];
+  return `<div class="setup-page">
+    <div class="setup-top">
+      <button class="iconbtn" data-act="setup-back" aria-label="${tr('Tillbaka','Back')}">${icon('back')}</button>
+      <div class="step-dots" aria-hidden="true">${[1,2,3].map(n=>`<i class="${n<=f.step?'filled':''}"></i>`).join('')}</div>
+      <span class="num small soft">${f.step} / 3</span>
+    </div>
+    <h1>${titles[f.step]}</h1>
+    ${f.step===1 ? alignerFields(f) : f.step===2 ? routineFields(f) : summary(f)}
+    <div class="setup-actions">${f.step===3 ? finishButtons() :
+      `<button class="btn block" data-act="setup-next">${f.step===1 ? tr('Fortsätt','Continue') : tr('Visa min plan','Preview my plan')} ${icon('chevron',17)}</button>`}
+    </div>
+  </div>`;
+}
+
+function alignerFields(f) {
   return `
-    <h1 class="lead" style="padding-top:8px">${t('Din <b>behandling</b>')}</h1>
     <div class="card">
       <div class="field">
         <label for="f-total">${t('Hur många skenor har du totalt?')}</label>
@@ -48,15 +92,21 @@ export function render() {
         <input class="input" id="f-start" type="date" value="${f.startedOn}" max="${todayStr()}" data-bind="startedOn">
       </div>
     </div>
-    <div class="card">
+    <label class="switch card"><span><span class="title">${t('Räkna från midnatt')}</span>
+      <span class="small muted" style="display:block">${t('Annars börjar bärtiden nu. Tidigare pauser kan fyllas i på Överblick.')}</span></span>
+      <input type="checkbox" data-bind="midnight" ${f.midnight?'checked':''}></label>`;
+}
+
+function routineFields(f) {
+  const intervals = [7,10,14];
+  return `<div class="card">
       <div class="field">
         <span class="label">${t('Hur ofta byter du skena?')}</span>
         <div class="seg" role="group" aria-label="${t('Bytesintervall')}">
-          ${intervals.map((d) => `<button type="button" aria-pressed="${f.interval === d}" data-act="setup-set" data-k="interval" data-v="${d}">${t`${d} dagar`}</button>`).join('')}
-          <button type="button" aria-pressed="${!intervals.includes(f.interval)}" data-act="setup-custom">${t('Annat')}</button>
+          ${intervals.map((d) => `<button type="button" aria-pressed="${!f.custom && f.interval === d}" data-act="setup-set" data-k="interval" data-v="${d}">${t`${d} dagar`}</button>`).join('')}
+          <button type="button" aria-pressed="${f.custom}" data-act="setup-custom">${t('Annat')}</button>
         </div>
-        ${!intervals.includes(f.interval) ? `<input class="input num" type="number" min="1" max="60" value="${f.interval}" data-bind="interval" aria-label="${t('Antal dagar per skena')}">` : ''}
-        <span class="small muted">${t('Vanligast är var 10:e dag. Följ det din tandläkare har sagt.')}</span>
+        ${f.custom ? `<input class="input num" type="number" min="1" max="60" value="${f.interval}" data-bind="interval" aria-label="${t('Antal dagar per skena')}">` : ''}
       </div>
       <div class="field">
         <span class="label">${t('Hur många timmar om dygnet ska skenan sitta i?')}</span>
@@ -67,59 +117,92 @@ export function render() {
       <div class="field">
         <label for="f-time">${t('Vilken tid på dagen byter du helst?')}</label>
         <input class="input" id="f-time" type="time" value="${f.changeTime}" data-bind="changeTime">
-        <span class="small muted">${t('Byt gärna på kvällen. En ny skena trycker mest de första timmarna, och då sover du.')}</span>
+        <span class="small muted">${t('Följ tiderna i din behandlingsplan.')}</span>
       </div>
     </div>
-    ${summary()}
-    <button class="btn block" data-act="setup-done">${t('Spara och fortsätt')}</button>`;
+  `;
 }
 
-function summary() {
-  const f = form;
-  const total = Number(f.total), cur = Number(f.current), iv = Number(f.interval);
-  if (!(total >= 1 && cur >= 1 && cur <= total && iv >= 1 && f.startedOn)) {
-    return `<p class="small" style="color:var(--warn)">${t('Kontrollera siffrorna: skenan du har nu kan inte vara högre än det totala antalet.')}</p>`;
+function draft(f) {
+  return store.setup({...ctx.state,wearSince:f.midnight ? null : Date.now()},f);
+}
+
+function summary(f) {
+  const s=schedule(draft(f),todayStr());
+  return `<div class="card plan-review">
+    <span class="small soft">${tr('Beräknat slutdatum','Estimated finish')}</span>
+    <strong>${esc(fmtFull(s.finishDate))}</strong>
+    <div class="between"><span>${t('Skena')}</span><b>${f.current} ${tr('av','of')} ${f.total}</b></div>
+    ${s.next?`<div class="between"><span>${t('Nästa byte')}</span><b>${esc(fmtDay(s.next.start))} · ${esc(f.changeTime)}</b></div>`:''}
+    <div class="between"><span>${t('Bärtidsmål')}</span><b>${f.wearGoal} ${t('t')}</b></div>
+  </div>
+  <div class="setup-note">
+    ${icon(isNative()?'bell':'timer',22)}
+    <p>${isNative()?tr('Vill du få en notis när pausen är slut, när det är dags att byta skena och inför besök? Du kan välja påminnelser i Inställningar.','Get notified when breaks end, it’s time to switch aligners or an appointment is coming up. Choose reminders in Settings.'):
+    tr('När du tar ut skenan kan du vrida på paushjulet. Du ser direkt när det är dags att sätta i den igen.','When you take your aligner out, turn the dial to see when to put it back in.')}</p>
+  </div>`;
+}
+
+function finishButtons() {
+  if(!isNative())return `<button class="btn block" data-act="setup-done">${t('Spara och fortsätt')}</button>`;
+  return `<button class="btn block" data-act="setup-done" data-notify="yes">${tr('Aktivera påminnelser','Enable reminders')}</button>
+    <button class="plain" data-act="setup-done">${tr('Fortsätt utan påminnelser','Continue without reminders')}</button>`;
+}
+
+function valid(f) {
+  if(f.step===0)return true;
+  const ok=[f.total,f.current].every(Number.isInteger) && f.total>=1 && f.total<=120 && f.current>=1 && f.current<=f.total && f.startedOn && f.startedOn<=todayStr();
+  if(!ok){
+    toast(tr('Kontrollera antalet skenor, aktuell skena och startdatum.','Check the aligner count, current aligner and date.'));
+    return false;
   }
-  const next = addDays(f.startedOn, iv);
-  const last = addDays(f.startedOn, iv * (total - cur + 1));
-  return `<p class="soft" style="padding:0 4px">${cur < total
-    ? t`Nästa byte blir <b class="nowrap">${esc(fmtLong(next))}</b>, och sista skenan är klar <b class="nowrap">${esc(fmtLong(last))}</b>.`
-    : t`Det här är din sista skena. Den är klar <b class="nowrap">${esc(fmtLong(last))}</b>.`}</p>`;
+  if(f.step>=2 && !(Number.isInteger(f.interval) && f.interval>=1 && f.interval<=60 && f.changeTime)){
+    toast(tr('Välj 1–60 dagar och en tid för byte.','Choose 1–60 days and a change time.'));
+    return false;
+  }
+  return true;
+}
+
+function advance(delta) {
+  form.step=Math.max(0,Math.min(3,form.step+delta));
+  ctx.render({scrollTop:true});
+  document.getElementById('view').focus({preventScroll:true});
 }
 
 register({
-  'setup-next': () => { form.step = 1; ctx.render({ scrollTop: true }); },
-  'setup-step': ({ k, d }) => {
-    form[k] = Math.max(1, Number(form[k]) + Number(d));
-    if (k === 'total' && form.current > form.total) form.current = form.total;
+  'setup-next':()=>{if(valid(form))advance(1);},
+  'setup-back':()=>advance(-1),
+  'setup-step':({k,d})=>{
+    form[k]=Math.max(1,Math.min(k==='current'?form.total:120,Number(form[k])+Number(d)));
+    form.current=Math.min(form.current,form.total);
     ctx.render();
   },
-  'setup-set': ({ k, v }) => { form[k] = Number(v); ctx.render(); },
-  'setup-custom': () => { form.interval = 5; ctx.render(); },
-  'setup-done': async () => {
-    const f = form;
-    const total = Number(f.total), current = Number(f.current), interval = Number(f.interval);
-    if (!(total >= 1 && current >= 1 && current <= total && interval >= 1 && f.startedOn)) {
-      toast(t('Kontrollera siffrorna')); return;
+  'setup-set':({k,v})=>{
+    if(k==='interval')form.custom=false;
+    form[k]=Number(v);
+    ctx.render();
+  },
+  'setup-custom':()=>{ form.custom=true;ctx.render(); },
+  'setup-done':async({notify})=>{
+    if(ctx.state.setupDone || form.step!==3 || !valid(form))return;
+    const next=draft(form);
+    next.settings.deferNotifications=isNative() && !notify;
+    ctx.tab='idag';
+    set(next);
+    if(isNative() && notify){
+      try{
+        if(await requestPermission()==='granted')await reschedule(ctx.state);
+        else toast(t('Påminnelser är avstängda. Du kan slå på dem i iPhonens inställningar.'));
+      }catch{toast(tr('Kontrollera notiser i Inställningar.','Check notifications in Settings.'));}
     }
-    set(store.setup(ctx.state, { total, interval, current, startedOn: f.startedOn, wearGoal: Number(f.wearGoal), changeTime: f.changeTime }));
-    if (isNative()) {
-      const p = await requestPermission();
-      if (p === 'granted') reschedule(ctx.state);
-      else toast(t('Påminnelser är avstängda. Du kan slå på dem i iPhonens inställningar.'));
-    }
-    ctx.tab = 'idag';
-    ctx.render({ scrollTop: true });
   },
 });
 
-// Fält med data-bind uppdaterar formuläret medan man skriver.
-// Sammanfattningen ritas om när fältet lämnas (change), inte vid varje tangent.
 export function bind(el) {
   const k = el.dataset.bind;
-  form[k] = el.type === 'number' ? Number(el.value) : el.value;
+  form[k] = el.type === 'checkbox' ? el.checked : el.type === 'number' ? Number(el.value) : el.value;
 }
 
 export function resetForm() {
-  Object.assign(form, { total: 20, current: 1, startedOn: todayStr(), interval: 10, wearGoal: 22, changeTime: '20:00', step: 0 });
+  Object.assign(form, { custom:false, total: 20, current: 1, startedOn: todayStr(), interval: 10, wearGoal: 22, changeTime: '20:00', midnight: false, step: 0 });
 }

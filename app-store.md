@@ -51,7 +51,7 @@ SNABBT OCH ENKELT
 • Bytesdagar och besök direkt i iPhonens kalender
 
 SE DINA FRAMSTEG
-• Fota tänderna från fem vinklar inför varje ny skena
+• Ta ett foto framifrån med hjälp av en ansiktsguide
 • Spökbilden från förra fotot hjälper dig att hålla samma vinkel
 • Jämför före och efter, eller spela upp hela behandlingen
 • Spara en film av hur tänderna har flyttat sig

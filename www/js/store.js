@@ -20,7 +20,7 @@ export function defaults() {
     extra: {},             // { [idx]: extra dagar (+/-) }
     out: [],               // [{ s, e }] när skenan var ute
     wearSince: null,       // ms, när bärtiden började räknas
-    notes: {},             // { [idx]: { sore: 1-5, fit: 'bra'|'tryck'|'glapp', text } }
+    notes: {},             // { [idx]: { sore: 1-5, fit: 'bra'|'tryck'|'glapp', text, marks: { [jaw]: { [zone]: { kind, level } } } } }
     chewies: {},           // { 'ÅÅÅÅ-MM-DD': antal }
     appointments: [],      // [{ id, date, time, title, note }]
     retainer: null,        // { since: 'ÅÅÅÅ-MM-DD', time: '21:30' }
@@ -30,14 +30,14 @@ export function defaults() {
     settings: {
       wearGoal: 22,        // timmar
       changeTime: '20:00', // när bytet görs
-      cleanTimes: ['07:30', '21:30'],
+      cleanTimes: ['07:30', '21:00'],
       outMinutes: 30,
       chewieDays: 2,
       chewieTimes: ['08:00', '13:00', '19:00'],
       reorderAt: 3,        // påminn om beställning när så här många skenor är kvar
-      eatMinutes: 45,      // hur länge påminnelserna väntar när man äter
+      pauseMinutes: 30,    // senaste tiden på paushjulet
       calendar: false,     // bytesdagar och besök i iPhonens kalender
-      theme: 'green',      // green | blue | beige | red
+      theme: 'green',      // green | blue | beige | lavender | red | aurora
       mode: 'auto',        // auto (som telefonen) | dark | light
       lang: 'auto',        // auto (som telefonen) | sv | en
       remind: {
@@ -56,6 +56,7 @@ export function defaults() {
 function merge(base, saved) {
   const out = { ...base, ...saved };
   out.settings = { ...base.settings, ...(saved.settings || {}) };
+  delete out.settings.travelZone; // Äldre profiler sparade en tidszon för ett meddelande vid resor.
   out.settings.remind = { ...base.settings.remind, ...((saved.settings || {}).remind || {}) };
   return out;
 }

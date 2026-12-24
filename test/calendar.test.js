@@ -27,9 +27,11 @@ test('dag med målet nått, under målet och framtida dag', () => {
 test('dagar i rad räknas bakåt från igår och bryts av en missad dag', () => {
   const st = base();
   outOn(st, addDays(todayStr(), -4), 4); // missad
-  assert.equal(streak(st), 3);
+  const noon=+parseDate(todayStr())+12*H;
+  assert.equal(streak(st,noon), 3);
   outOn(st, addDays(todayStr(), -1), 4);
-  assert.equal(streak(st), 0);
+  assert.equal(streak(st,noon), 0);
+  assert.equal(streak(st,noon+11*H), 1);
 });
 
 test('månadens rutor börjar på rätt veckodag', () => {

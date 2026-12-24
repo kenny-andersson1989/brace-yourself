@@ -9,12 +9,15 @@ const P = {
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.5"/>',
   log: '<path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h4"/>',
+  pencil: '<path d="M4 16 16.5 3.5a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4"/>',
+  settings: '<path d="M10 2h4l.6 2.5 2 .9 2.2-1.3 2.7 3-1.4 2.1.7 2.1 2.2.9-.5 3.8-2.5.3-1.3 1.8.5 2.3-3.6 1.8-1.6-2h-4l-1.6 2-3.6-1.8.5-2.3L4 16.3 1.5 16 1 12.2l2.2-.9.7-2.1-1.4-2.1 2.7-3 2.2 1.3 2-.9Z"/><circle cx="12" cy="12" r="3.5"/>',
   more: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
   timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
   drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
   chew: '<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>',
   tooth: '<path d="M7 3c-2.5 0-4 2-4 5 0 3 1.5 4.5 2 7 .6 3 1 6 2.5 6S9 16 12 16s3 5 4.5 5 1.9-3 2.5-6c.5-2.5 2-4 2-7 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3z"/>',
+  aligner: '<path d="M2 6.5a2.6 2.6 0 0 1 5.2 0L7 10c-.2 3.4 1.8 5.5 5 5.5s5.2-2.1 5-5.5l-.2-3.5a2.6 2.6 0 0 1 5.2 0l.2 3.6C22.6 16.3 18.3 21 12 21S1.4 16.3 1.8 10.1Z" fill="currentColor" fill-opacity=".12"/><path d="M2 10h4.8m10.4 0H22M4.6 16.9l3.5-2.6m7.8 0 3.5 2.6M12 16v4.7" stroke-width="1.15" opacity=".8"/>',
   swap: '<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
@@ -37,6 +40,7 @@ const P = {
   grid: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
   mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   film: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14M17 5v14M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.25"/>',
   bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/>',
 };
 
@@ -45,12 +49,18 @@ export const icon = (name, size = 20, sw = 1.7) =>
 
 // --- Toast ---
 let toastTimer;
-export function toast(msg) {
+export function toast(msg, undo) {
   const el = document.getElementById('toast');
   el.textContent = msg;
+  if (undo) {
+    const button = document.createElement('button');
+    button.textContent = document.documentElement.lang === 'sv' ? 'Ångra' : 'Undo';
+    button.onclick = () => { el.classList.remove('show'); undo(); };
+    el.append(button);
+  }
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  toastTimer = setTimeout(() => { el.classList.remove('show'); el.replaceChildren(); }, undo ? 6000 : 2600);
 }
 
 // --- Ark nerifrån. html kan innehålla knappar med data-act; de hanteras av appens vanliga klickhanterare. ---
@@ -72,7 +82,7 @@ let sheetClose = null;
 function dragToClose(sheet) {
   let y0 = null, dy = 0;
   sheet.addEventListener('touchstart', (e) => {
-    if (sheet.scrollTop > 0 || e.target.closest('input, textarea, select')) { y0 = null; return; }
+    if (sheet.scrollTop > 0 || e.target.closest('input, textarea, select, .pause-wheel')) { y0 = null; return; }
     y0 = e.touches[0].clientY; dy = 0; sheet.style.transition = 'none';
   }, { passive: true });
   sheet.addEventListener('touchmove', (e) => {
@@ -123,4 +133,3 @@ export function ring(pct, { size = 120, stroke = 12, label = '', sub = '' } = {}
       ${sub ? `<span class="label" style="margin-top:4px;font-size:11px">${sub}</span>` : ''}
     </div></div>`;
 }
-
