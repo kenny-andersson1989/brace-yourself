@@ -598,7 +598,7 @@ label.switch.card { flex-direction:row; padding:16px }
 .plan-links { margin-top:-9px; justify-content:space-between }
 .plan-links .pill { font-size:12px }
 @media(prefers-reduced-motion:no-preference) {
- .choices button,.trip-grid button { animation:grow .22s ease-out }
+ .choices button { animation:grow .22s ease-out }
  .sheet label:has(input:checked) { color:var(--accent); transition:color .25s }
 }
 @keyframes tray-out { from { transform:translateY(-3px) rotate(-8deg) } }
@@ -972,7 +972,10 @@ input[type=time].pref-value { width:104px; -webkit-appearance:none; appearance:n
 .choices .over-budget,.over-budget { color:var(--warn) }
 .extend { flex:none; min-height:38px; color:var(--accent) }
 .summary-text { white-space:pre-wrap; overflow-wrap:anywhere; text-align:left }
-.journey-end { color:var(--accent); font-weight:600 }
+.journey-dates { display:grid; gap:4px; text-align:left }
+.journey-date-row { display:flex; align-items:baseline; justify-content:space-between; gap:8px; line-height:1.35 }
+.journey-date-row b { color:var(--accent); font-weight:600; text-align:right; flex-shrink:0 }
+.journey-context { font-size:clamp(11px,3.2vw,13px); line-height:1.35; min-height:1.35em }
 .edit-plan { display:flex; align-items:center; justify-content:center; gap:7px; color:var(--accent); font-size:14px; min-height:42px }
 .journey-image { background:radial-gradient(closest-side,var(--glow),transparent); }
 .journey-image img { filter:drop-shadow(0 5px 14px var(--glow)) }

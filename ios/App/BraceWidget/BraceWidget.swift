@@ -109,15 +109,17 @@ struct WearLine: View {
 struct ChangeBlock: View {
     let p: BracePayload
     let now: Date
+    var compact = false
     var body: some View {
         let (big, small) = changeText(p, now)
         VStack(alignment: .leading, spacing: 2) {
             Text(p.retainer != nil ? L("Retainerfas", "Retainer phase") : L("Skena \(p.idx) / \(p.total)", "Aligner \(p.idx) / \(p.total)"))
                 .font(.caption2.weight(.medium)).foregroundStyle(muted)
-            Spacer(minLength: 2)
-            Text(big).font(.system(size: 26, weight: .semibold)).foregroundStyle(.white)
+            if !compact { Spacer(minLength: 2) }
+            Text(big).font(.system(size: compact ? 22 : 26, weight: .semibold)).foregroundStyle(.white)
                 .lineLimit(1).minimumScaleFactor(0.6)
-            Text(small).font(.caption).foregroundStyle(green)
+            Text(small).font(compact ? .caption2 : .caption).foregroundStyle(green)
+                .lineLimit(compact ? 1 : nil).minimumScaleFactor(compact ? 0.75 : 1)
         }
     }
 }
@@ -205,9 +207,15 @@ struct BraceWidgetView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
             default:
-                VStack(alignment: .leading, spacing: 6) {
-                    ChangeBlock(p: p, now: entry.date)
+                VStack(alignment: .leading, spacing: p.retainer == nil ? 4 : 6) {
+                    ChangeBlock(p: p, now: entry.date, compact: p.retainer == nil)
                     WearLine(p: p)
+                        .lineLimit(1).minimumScaleFactor(0.75)
+                    if p.retainer == nil {
+                        ToggleButton(out: p.out != nil)
+                            .controlSize(.small)
+                            .layoutPriority(1)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }

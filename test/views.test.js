@@ -170,3 +170,38 @@ test('Vald skena visar sina egna markeringar och byter till käken med besvär',
     assert.equal(allMarks(notes[1])[0].kind,'gap');
   } finally {journey.leave();}
 });
+
+
+test('Min resa visar nästa faktiska byte och datum för en annan vald skena utan att ändra aktuell skena', async()=>{
+  const {actions}=await import('../www/js/core.js');
+  treatment();
+  journey.leave();
+  try {
+    const initial=journey.render();
+    assert.match(initial,/Nästa byte · Skena 34/);
+    assert.doesNotMatch(initial,/Nu · Skena 33 av 70|journey-end/);
+    actions.journal({i:'34'});
+    const future=journey.render();
+    assert.match(future,/Nästa byte · Skena 34/);
+    assert.match(future,/journey-context">Planerat byte · /);
+    assert.equal(ctx.sched.curIdx,32);
+    actions.journal({i:'31'});
+    assert.match(journey.render(),/Datum för vald skena saknas/);
+    ctx.state.pause={since:todayStr()};
+    actions.journal({i:'34'});
+    assert.match(journey.render(),/Nästa byte pausat/);
+    assert.match(journey.render(),/Planerat byte pausat/);
+  } finally {journey.leave();}
+});
+
+test('Min resa animerar endast den tryckta skenan, inte vid sidbläddring',async()=>{
+  const {actions}=await import('../www/js/core.js');
+  treatment(); journey.leave();
+  const original=globalThis.document, seen=[];
+  globalThis.document={querySelector(selector){return {animate(){seen.push(selector);}};}};
+  try {
+    actions.journal({i:'33'});
+    actions['trip-date']({i:'48'});
+    assert.deepEqual(seen,['.trip-grid [data-i="33"]']);
+  } finally {globalThis.document=original;journey.leave();}
+});
