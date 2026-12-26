@@ -88,7 +88,7 @@ test('kalendern visar tanden och skennumret även när bytesdagen har ett besök
   treatment();
   ctx.state.appointments = [{id:'one',date:todayStr(),time:'14:30'}];
   const html = calendar.render();
-  assert.ok(html.includes(icon('tooth', 15, 2) + '<b class="tray-number">33</b><i class="visit-dot"></i>'));
+  assert.ok(html.includes(icon('tooth', 15, 2) + '<b class="tray-number">33</b><span class="visit-icon">'+icon('dentist',16)+'</span>'));
   assert.match(html,/Byte till skena 33, Tandläkarbesök/);
 });
 
@@ -97,7 +97,7 @@ test('besök finns på datumet utan separat månadsagenda',()=>{
   ctx.state.appointments=[{id:'one',date:todayStr(),title:'Kontroll',time:'13:00'}];
   const html=calendar.render();
   assert.match(html,/data-act="cal-day"[^>]+Tandläkarbesök/);
-  assert.match(html,/class="visit-dot"/);
+  assert.match(html,/class="visit-icon"/);
   assert.doesNotMatch(html,/Månadens agenda|agenda-row/);
 });
 

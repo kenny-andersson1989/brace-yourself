@@ -16,6 +16,7 @@ const P = {
   timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
   drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
   chew: '<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>',
+  dentist: '<path d="M7 10V7a5 5 0 0 1 10 0v3M7 8h10"/><rect x="7" y="9" width="10" height="6" rx="2"/><path d="M10 12h4M7 11 5 9m12 2 2-2M3 22v-2a5 5 0 0 1 5-5h1l3 4 3-4h1a5 5 0 0 1 5 5v2M12 19v3"/>',
   tooth: '<path d="M7 3c-2.5 0-4 2-4 5 0 3 1.5 4.5 2 7 .6 3 1 6 2.5 6S9 16 12 16s3 5 4.5 5 1.9-3 2.5-6c.5-2.5 2-4 2-7 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3z"/>',
   aligner: '<path d="M2 6.5a2.6 2.6 0 0 1 5.2 0L7 10c-.2 3.4 1.8 5.5 5 5.5s5.2-2.1 5-5.5l-.2-3.5a2.6 2.6 0 0 1 5.2 0l.2 3.6C22.6 16.3 18.3 21 12 21S1.4 16.3 1.8 10.1Z" fill="currentColor" fill-opacity=".12"/><path d="M2 10h4.8m10.4 0H22M4.6 16.9l3.5-2.6m7.8 0 3.5 2.6M12 16v4.7" stroke-width="1.15" opacity=".8"/>',
   swap: '<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',

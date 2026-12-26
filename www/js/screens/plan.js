@@ -286,7 +286,7 @@ function calendarCard(st, s) {
     const weekend = [0,6].includes(parseDate(d).getDay());
     return `<div class="cal-cell"><button class="${cls} ${change?'swap-date':''} ${weekend?'weekend':''}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}" ${d===today?'aria-current="date"':''}>
       <span class="cal-digit">${parseDate(d).getDate()}</span>
-      <span class="cal-mark" aria-hidden="true">${symbol}${change ? `<b class="tray-number">${ev.change + 1}</b>` : ''}${visit?'<i class="visit-dot"></i>':''}</span>
+      <span class="cal-mark" aria-hidden="true">${symbol}${change ? `<b class="tray-number">${ev.change + 1}</b>` : ''}${visit?`<span class="visit-icon">${icon('dentist',16)}</span>`:''}</span>
     </button></div>`;
   }).join('');
   return `<section id="cal">
@@ -371,7 +371,7 @@ function daySheet(d) {
 }
 
 const apptRow = (a) => `<button class="item" data-act="appt-edit" data-id="${a.id}">
-  <span class="badge">${icon('calendar', 18)}</span>
+  <span class="badge">${icon('dentist', 18)}</span>
   <span style="flex:1;min-width:0"><span class="title" style="display:block;font-size:14px">${esc(a.title || t('Tandläkarbesök'))}</span>
   <span class="small muted">${esc(fmtDay(a.date))}${a.time ? ' ' + t('kl') + ' ' + esc(a.time) : ''}${a.note ? ' · ' + esc(a.note) : ''}</span></span>
   ${icon('chevron', 18)}</button>`;
