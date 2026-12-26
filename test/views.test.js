@@ -25,8 +25,8 @@ test('Överblick öppnar tidslinjen via ringen och Min resa saknar veckokort äv
   assert.doesNotMatch(html,/week-day|pause-options|correct-return/);
   assert.doesNotMatch(journey.render(),/week-strip|Senaste veckan/);
   assert.doesNotMatch(html,/day-strip|Överblick<\/h1>|<h2>Kommande|stroke-dasharray="1 9/);
-  assert.match(html,/class="dial-link"[^]*class="pause-link" data-act="timeline"[^]*class="overview-events"[^]*data-act="take-out"/);
-  assert.match(html,/Skena 33<\/b><span>Dag 1 av 7/);
+  assert.match(html,/class="dial-link"[^]*class="pause-link" data-act="timeline"[^]*data-act="take-out"/);
+  assert.match(html,/Skena 33<\/h1>/);
   assert.doesNotMatch(html,/Skena 33 \/ 70/);
   assert.doesNotMatch(html,/data-act="appt-edit"/);
   assert.doesNotMatch(html, /data-act="(?:routines|journal|journey|shortcuts)"/);
@@ -67,7 +67,7 @@ test('Kommande visar bara närmaste besöket, även i retainerfasen',()=>{
   assert.match(html,/Kontroll &amp; foto/);
   assert.match(html,/09:15/);
   assert.doesNotMatch(html,/data-id="(late|old)"/);
-  assert.ok(html.indexOf('Kontroll')<html.indexOf('Nästa byte'));
+  assert.ok(html.indexOf('aligner-next')<html.indexOf('Kontroll'));
   ctx.state.retainer={since:todayStr(),time:'21:00'};
   assert.match(today.render(),/09:15/);
 });
@@ -204,4 +204,33 @@ test('Min resa animerar endast den tryckta skenan, inte vid sidbläddring',async
     actions['trip-date']({i:'48'});
     assert.deepEqual(seen,['.trip-grid [data-i="33"]']);
   } finally {globalThis.document=original;journey.leave();}
+});
+
+test('översikten samlar skena och bytesdatum och förenklar bärtiden',()=>{
+  treatment();
+  const html=today.render();
+  assert.match(html,/Skena 33<\/h1>/);
+  assert.match(html,/aligner-next[^]*Byt om 7 dagar · /);
+  assert.match(html,/class="small soft">av 22 t<\/span>/);
+  assert.doesNotMatch(html,/data-wear-pct|Mål kl|Dag 1 av 7|Nästa byte/);
+  assert.doesNotMatch(html,/class="overview-events"/);
+  assert.equal((html.match(/aligner-next/g)||[]).length,1);
+});
+
+test('pausad behandling behåller åtkomsten till att fortsätta',()=>{
+  treatment();
+  ctx.state.pause={since:todayStr()};
+  const html=today.render();
+  assert.match(html,/aligner-next highlight" data-act="status-options"/);
+  assert.match(html,/Pausad sedan/);
+});
+
+test('bärtidsförenklingen behåller paustimer och sätt i-knapp',()=>{
+  treatment();
+  ctx.state.out=[{s:Date.now()-60000}];
+  const html=today.render();
+  assert.match(html,/data-elapsed/);
+  assert.match(html,/Skenan är ute/);
+  assert.match(html,/data-act="put-in"/);
+  assert.doesNotMatch(html.split('class="pause-forecast"')[0],/data-wear-pct|Mål kl/);
 });

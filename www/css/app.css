@@ -1518,3 +1518,10 @@ body {
 #cal .visit-icon { display:inline-flex; flex:0 0 16px; width:16px; height:16px; color:var(--accent); align-items:center; justify-content:center }
 #cal .visit-icon svg { width:16px; height:16px; flex:none }
 #cal .swap-date .cal-mark:has(.visit-icon) { gap:1px }
+
+/* One overview heading for the current aligner and its next change. */
+.overview-top .current-aligner { text-align:left; white-space:normal; min-width:0; gap:3px }
+.overview-top .current-aligner h1 { margin:0; color:var(--accent); font-size:22px; font-weight:600 }
+.aligner-next { display:block; padding:0; border:0; background:none; color:var(--soft); text-align:left; font:inherit; font-size:13px; line-height:1.5; min-height:32px }
+.aligner-next.highlight { color:var(--accent) }
+.overview-top > .iconbtn { flex:none }

@@ -33,12 +33,13 @@ export function render() {
   if (st.retainer) return retainer();
   const s = ctx.sched;
   if (!s) return '';
-  const day=Math.max(1,Math.min(s.dayOf,s.curLength));
   return `
-    <header class="top-bar overview-top"><h1 class="date-kicker">${esc(fmtLong(todayStr()))}</h1>
-      <div class="row"><div class="current-aligner">
-        <b>${t('Skena')} ${s.curIdx+1}</b><span>${t`Dag ${day} av ${s.curLength}`}</span>
-      </div><button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button></div>
+    <header class="top-bar overview-top">
+      <div class="current-aligner">
+        <h1>${t('Skena')} ${s.curIdx+1}</h1>
+        ${changeSummary(s)}
+      </div>
+      <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button>
     </header>
     ${wearCard(st, s)}`;
 }
@@ -51,16 +52,16 @@ register({
   },
 });
 
-function upcoming(change) {
+function upcoming() {
   const now=Date.now(), today=todayStr(new Date(now));
-  const events=change?[change]:[];
+  const events=[];
   const visit=ctx.state.appointments
     .filter(a=>a.date>today || (a.date===today && (!a.time || +at(a.date,a.time)+60000>now)))
     .sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];
   if (visit) {
     const date=visit.date===today?t('Idag'):fmtDay(visit.date);
     events.push({date:visit.date, html:`<button class="upcoming-row" data-act="${visit.date<=addDays(today,1)?'prepare':'appt-edit'}" data-id="${esc(visit.id)}">
-      ${icon('calendar',15)}<span>${esc(!visit.title || visit.title===t('Kontroll hos tandläkaren') ? t('Tandläkarbesök') : visit.title)}</span>
+      ${icon('dentist',18)}<span>${esc(!visit.title || visit.title===t('Kontroll hos tandläkaren') ? t('Tandläkarbesök') : visit.title)}</span>
       <b>${esc(date)}${visit.time?' · '+esc(visit.time):''}</b></button>`});
   }
   if (!events.length) return '';
@@ -71,13 +72,12 @@ function upcoming(change) {
 function changeSummary(s) {
   const special=s.paused || s.changeDue || s.finished;
   const when=s.paused?s.paused.since:s.next?.start || s.finishDate;
-  let caption=s.next?t('Nästa byte')+' '+relDays(s.daysToChange):t('Sista skenan klar');
-  if (s.paused) caption=tr('Pausad sedan','Paused since');
-  else if (s.finished) caption=t('Starta retainerfasen');
-  else if (s.changeDue) caption=tr('Byt till skena ','Switch to aligner ')+(s.next.idx+1);
-  const html=`<button class="upcoming-row ${special?'highlight':''}" data-act="${special?'status-options':'go'}" data-tab="schema">
-    ${icon('tooth',15)}<span>${caption}</span><b>${esc(fmtDay(when))}</b></button>`;
-  return upcoming({date:when,html});
+  let caption=s.next?tr('Byt ','Switch ')+relDays(s.daysToChange):tr('Sista skenan till','Final aligner until');
+  if(s.paused)caption=tr('Pausad sedan','Paused since');
+  else if(s.finished)caption=t('Starta retainerfasen');
+  else if(s.changeDue)caption=tr('Byt till skena ','Switch to aligner ')+(s.next.idx+1);
+  return `<button class="aligner-next ${special?'highlight':''}" data-act="${special?'status-options':'go'}" data-tab="schema">
+    ${esc(caption)}${s.finished?'':' · '+esc(fmtDay(when))}</button>`;
 }
 
 function pausedCard(s) {
@@ -125,12 +125,7 @@ function wearCard(st, s) {
   const now = Date.now();
   const b = activeBreak(st);
   const due = returnBy(st,now);
-  const pct = Math.max(0,Math.min(1,d.worn/goal));
-  const left = Math.max(0, goal - d.worn);
-  const end = Date.now() + left;
   const firstDay = st.wearSince > parseDate(today).getTime();
-  const eta = !left ? t('Dagens mål är nått!') : todayStr(new Date(end)) === today
-    ? tr('Mål kl ','Goal at ')+fmtTime(end) : firstDay ? t`Första dagen räknas från ${fmtTime(st.wearSince)}` : t`${fmtDuration(left)} kvar till målet`;
 
   const extendedEnd = Math.max(now,b?.finish||0)+300000;
   const extension = !due && firstDay ? tr('Paus till ','Break until ')+fmtTime(extendedEnd) : o ? goalText(st,extendedEnd,now) : '';
@@ -140,11 +135,11 @@ function wearCard(st, s) {
       ${glassRing({at:now,worn:d.worn,goal,start:o?.s||0,finish:b?.finish||0,interval:st.settings.outMinutes*60000})}
       <span class="dial-text"><span class="date-kicker">${b?(now>=b.finish?t('Pausen är slut'):tr('Paus kvar','Break remaining')):o?t('Skenan är ute'):t('Bärtid idag')}</span>
       <strong class="num" ${b?'data-finish="'+b.finish+'"':o?'data-elapsed="'+o.s+'"':''}>${b?countdown(b.finish,now):o?clock(now-o.s):fmtDuration(d.worn,{short:true})}</strong>
-      <span class="small soft">${b?tr('Paus till ','Break until ')+fmtTime(b.finish):o?t`sedan ${fmtTime(o.s)}`:`<span data-wear-pct>${Math.floor(pct*100)}%</span> · ${fmtDuration(goal)}`}</span>
-      <span class="dial-eta">${b?tr('Ute sedan ','Out since ')+fmtTime(o.s):o?'':eta}</span></span>
+      <span class="small soft">${b?tr('Paus till ','Break until ')+fmtTime(b.finish):o?t`sedan ${fmtTime(o.s)}`:tr('av ','of ')+fmtDuration(goal)}</span>
+      ${b?`<span class="dial-eta">${tr('Ute sedan ','Out since ')+fmtTime(o.s)}</span>`:''}</span>
     </button>
     ${o ? '' : pauseBudget(st)}
-    ${changeSummary(s)}
+    ${upcoming()}
     ${o?`<div class="between small"><div class="pause-forecast"><span data-projection class="soft">${b?.night?tr('Rengör skenan · ','Clean aligner · '):''}${b ? b.finish>now ? tr('Efter pausen · ','After break · ')+projection(st,b.finish) : t('Sätt i skenan igen.') : hint}</span>
       <small>${tr('Med +5 min','With +5 min')} · ${extension}</small></div>
       <button class="pill extend" data-act="extend-break">+5 min</button></div>`:''}
