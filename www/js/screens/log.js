@@ -102,7 +102,6 @@ function openMark(idx,id,editPose={...pose},editJaw=jaw){
   if(!zones.includes(id))id=17;
   const note=ctx.state.notes[idx];
   let draft=note?.marks||{};
-  let sore=note?.sore,fit=note?.fit;
   let kind,level;
   function loadTooth(){
     const mark=toothMarks(draft[editJaw])[id];
@@ -115,19 +114,6 @@ function openMark(idx,id,editPose={...pose},editJaw=jaw){
     ${trayView(idx+1,aligner())}
     <select class="input" aria-label="${tr('Område','Area')}">${zones.map(z=>`<option value="${z}" ${id===z?'selected':''}>${zoneName(z)}${toothMarks(note?.marks?.[editJaw])[z]?' •':''}</option>`).join('')}</select>
     <div class="choices tray-kinds">${kinds.map(k=>`<button data-kind="${k}">${kindName(k)}</button>`).join('')}</div>
-    <div class="field"><span class="label">${tr('Intensitet','Intensity')}</span>
-      <div class="seg">${[1,2,3,4,5].map(n=>`<button data-level="${n}">${n}</button>`).join('')}</div>
-      <div class="between small muted"><span>${tr('Låg','Low')}</span><span>${tr('Hög','High')}</span></div>
-    </div>
-    <details class="aligner-assessment">
-      <summary>${tr('Bedöm hela skenan','Assess the whole aligner')}</summary>
-      <div class="field"><span class="label">${tr('Ömhet i hela skenan','Overall soreness')}</span>
-        <div class="seg">${[1,2,3,4,5].map(n=>`<button data-sore="${n}" aria-pressed="${sore===n}">${n}</button>`).join('')}</div>
-      </div>
-      <div class="field"><span class="label">${t('Passform')}</span>
-        <div class="seg">${FIT.map(f=>`<button data-fit="${f.id}" aria-pressed="${fit===f.id}">${fitLabel(f.id)}</button>`).join('')}</div>
-      </div>
-    </details>
     <div class="field"><label for="tray-note-text">${t('Anteckning')}</label>
       <textarea class="input" id="tray-note-text">${esc(note?.text||'')}</textarea>
     </div>
@@ -144,7 +130,6 @@ function openMark(idx,id,editPose={...pose},editJaw=jaw){
       option.textContent=zoneName(tooth)+(toothMarks(draft[editJaw])[tooth]?' •':'');
     }
     for(const b of panel.querySelectorAll('[data-kind]'))b.setAttribute('aria-pressed',b.dataset.kind===kind);
-    for(const b of panel.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',Number(b.dataset.level)===level);
     view?.redraw();
   }
   function selectTooth(next){
@@ -165,22 +150,11 @@ function openMark(idx,id,editPose={...pose},editJaw=jaw){
   for(const b of panel.querySelectorAll('[data-kind]'))b.onclick=()=>{
     kind=kind===b.dataset.kind?null:b.dataset.kind;updateDraft();
   };
-  for(const b of panel.querySelectorAll('[data-level]'))b.onclick=()=>{
-    level=Number(b.dataset.level);updateDraft();
-  };
   save.onclick=()=>{
     const text=panel.querySelector('#tray-note-text').value;
     closeSheet();
-    set(st=>({...st,notes:{...st.notes,[idx]:{...st.notes[idx],marks:draft,sore,fit,text}}}));
+    set(st=>({...st,notes:{...st.notes,[idx]:{...st.notes[idx],marks:draft,text}}}));
 
-  };
-  for(const b of panel.querySelectorAll('[data-sore]'))b.onclick=()=>{
-    sore=sore===Number(b.dataset.sore)?undefined:Number(b.dataset.sore);
-    for(const button of panel.querySelectorAll('[data-sore]'))button.setAttribute('aria-pressed',Number(button.dataset.sore)===sore);
-  };
-  for(const b of panel.querySelectorAll('[data-fit]'))b.onclick=()=>{
-    fit=fit===b.dataset.fit?undefined:b.dataset.fit;
-    for(const button of panel.querySelectorAll('[data-fit]'))button.setAttribute('aria-pressed',button.dataset.fit===fit);
   };
   loadNotePhotos(panel,idx);
   view=mountTray(selectTooth,editJaw,()=>toothMarks(draft[editJaw]),editPose,panel,()=>id);

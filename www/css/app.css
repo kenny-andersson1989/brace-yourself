@@ -1510,8 +1510,6 @@ body {
 #cal .cal-day.is-today .cal-digit { background:var(--accent); color:var(--bg); font-weight:700; outline:2px solid var(--accent); outline-offset:3px }
 
 .mark-panel .tray-ready:not(.turned) > .tray-stage .tray-hint { display:none }
-.aligner-assessment summary { cursor:pointer; padding:8px 0; color:var(--soft) }
-.aligner-assessment .field { margin-top:12px }
 
 /* Keep the native tooth picker readable inside the flex sheet on iPhone. */
 .mark-panel select.input {
