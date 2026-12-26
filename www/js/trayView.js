@@ -29,7 +29,7 @@ export function mountTray(openNote,jaw,getMarks,pose={},root=document,getSelecte
   try{box.classList.toggle('tray-learned',localStorage.getItem(hintKey)==='1');}catch{/* Keep the hint. */}
   const stage=box.querySelector('.tray-stage');
   const canvas=stage.querySelector('canvas');
-  const renderer=trayRenderer(canvas,jaw);
+  let renderer=trayRenderer(canvas,jaw);
   if(!renderer){
     stage.onclick=()=>openNote();
     return;
@@ -115,4 +115,8 @@ export function mountTray(openNote,jaw,getMarks,pose={},root=document,getSelecte
   };
   box.querySelector('.tray-reset').onclick=reset;
   redraw();
+  return {
+    redraw,
+    setJaw(nextJaw){renderer=trayRenderer(canvas,nextJaw);redraw();}
+  };
 }
