@@ -3,7 +3,7 @@ export { unmountRing as unmount } from '../wearRing.js';
 import { updateNumber } from '../motion.js';
 import { reversible, tr } from '../changes.js';
 import { activeBreak, returnBy, remaining } from '../routine.js';
-import { budget as pauseBudget, chooseDuration, projection, checklist, celebrateProgress } from '../studio.js';
+import { chooseDuration, projection, checklist, celebrateProgress } from '../studio.js';
 // Idag: nästa byte, bärtid med knapp för att ta ut och sätta i skenan, dagens tidslinje.
 
 import { ctx, set, go, register } from '../core.js';
@@ -136,9 +136,9 @@ function wearCard(st, s) {
       <span class="dial-text"><span class="date-kicker">${b?(now>=b.finish?t('Pausen är slut'):tr('Paus kvar','Break remaining')):o?t('Skenan är ute'):t('Bärtid idag')}</span>
       <strong class="num" ${b?'data-finish="'+b.finish+'"':o?'data-elapsed="'+o.s+'"':''}>${b?countdown(b.finish,now):o?clock(now-o.s):fmtDuration(d.worn,{short:true})}</strong>
       <span class="small soft">${b?tr('Paus till ','Break until ')+fmtTime(b.finish):o?t`sedan ${fmtTime(o.s)}`:tr('av ','of ')+fmtDuration(goal)}</span>
-      ${b?`<span class="dial-eta">${tr('Ute sedan ','Out since ')+fmtTime(o.s)}</span>`:''}</span>
+      ${b?`<span class="dial-eta">${tr('Ute sedan ','Out since ')+fmtTime(o.s)}</span>`:''}
+      ${o?'':`<span class="dial-budget">${tr('Paustid kvar idag','Break time left today')}: <span class="num">${fmtDuration(remaining(st,now).left)}</span></span>`}</span>
     </button>
-    ${o ? '' : pauseBudget(st)}
     ${upcoming()}
     ${o?`<div class="between small"><div class="pause-forecast"><span data-projection class="soft">${b?.night?tr('Rengör skenan · ','Clean aligner · '):''}${b ? b.finish>now ? tr('Efter pausen · ','After break · ')+projection(st,b.finish) : t('Sätt i skenan igen.') : hint}</span>
       <small>${tr('Med +5 min','With +5 min')} · ${extension}</small></div>

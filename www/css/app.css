@@ -1525,3 +1525,12 @@ body {
 .aligner-next { display:block; padding:0; border:0; background:none; color:var(--soft); text-align:left; font:inherit; font-size:13px; line-height:1.5; min-height:32px }
 .aligner-next.highlight { color:var(--accent) }
 .overview-top > .iconbtn { flex:none }
+
+#view .dial-text .dial-budget {
+  margin-top:10px; padding-top:9px; border-top:1px solid var(--edge-2);
+  font-size:clamp(10px,1.5dvh,12px); color:var(--soft); line-height:1.4;
+}
+.dial-budget .num { color:var(--accent); white-space:nowrap }
+@media(max-height:700px) {
+  #view .dial-text .dial-budget { margin-top:5px; padding-top:5px }
+}

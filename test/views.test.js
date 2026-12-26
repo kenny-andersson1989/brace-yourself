@@ -25,7 +25,7 @@ test('Överblick öppnar tidslinjen via ringen och Min resa saknar veckokort äv
   assert.doesNotMatch(html,/week-day|pause-options|correct-return/);
   assert.doesNotMatch(journey.render(),/week-strip|Senaste veckan/);
   assert.doesNotMatch(html,/day-strip|Överblick<\/h1>|<h2>Kommande|stroke-dasharray="1 9/);
-  assert.match(html,/class="dial-link"[^]*class="pause-link" data-act="timeline"[^]*data-act="take-out"/);
+  assert.match(html,/class="dial-link"[^]*class="dial-budget"[^]*data-act="take-out"/);
   assert.match(html,/Skena 33<\/h1>/);
   assert.doesNotMatch(html,/Skena 33 \/ 70/);
   assert.doesNotMatch(html,/data-act="appt-edit"/);
@@ -215,6 +215,8 @@ test('översikten samlar skena och bytesdatum och förenklar bärtiden',()=>{
   assert.doesNotMatch(html,/data-wear-pct|Mål kl|Dag 1 av 7|Nästa byte/);
   assert.doesNotMatch(html,/class="overview-events"/);
   assert.equal((html.match(/aligner-next/g)||[]).length,1);
+  assert.equal((html.match(/dial-budget/g)||[]).length,1);
+  assert.doesNotMatch(html,/class="pause-link"/);
 });
 
 test('pausad behandling behåller åtkomsten till att fortsätta',()=>{
