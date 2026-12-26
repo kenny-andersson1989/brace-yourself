@@ -16,7 +16,7 @@ const P = {
   timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
   drop: '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
   chew: '<circle cx="12" cy="12" r="8"/><path d="M8 12h8"/>',
-  dentist: '<path d="M7 10V7a5 5 0 0 1 10 0v3M7 8h10"/><rect x="7" y="9" width="10" height="6" rx="2"/><path d="M10 12h4M7 11 5 9m12 2 2-2M3 22v-2a5 5 0 0 1 5-5h1l3 4 3-4h1a5 5 0 0 1 5 5v2M12 19v3"/>',
+  dentist: '<path d="M7.5 18.5c-2 .5-4.2 0-5.5-1.5 2-1 2-3.5 2-8a7 7 0 0 1 14 0c0 4.5 0 7 2 8-1.3 1.5-3.5 2-5.5 1.5"/><path d="M6.5 9c2.5-.5 4.5-2 5.5-4 1 2 2.2 3.2 3.5 4v2c0 3-1.8 5-4.5 5s-4.5-2-4.5-5Z"/><path d="M9 10.5h.01M13 10.5h.01M9.5 13q1.5 1 3 0" stroke-width="1.3"/><path d="M8.5 15.5v3L5 20a5 5 0 0 0-3 4.6V29h16M13.5 15.5v3l3.5 1.5M7 19.2c0 4 8 4 8 0M11 22.2V29"/><circle cx="13.5" cy="24" r=".65" fill="currentColor" stroke="none"/><circle cx="13.5" cy="27" r=".65" fill="currentColor" stroke="none"/><path d="M24 18c-2-1-4 .2-4 2.6 0 1.7.9 2.6 1.2 4.3.4 2 .6 4.1 1.6 4.1s1-3.5 2.7-3.5S27.2 29 28.2 29s1.2-2.1 1.6-4.1c.3-1.7 1.2-2.6 1.2-4.3 0-2.4-2-3.6-4-2.6-1 .5-2 .5-3 0Z"/><path d="M23 20.7q1.5.7 3 0" stroke-width="1.2"/>',
   tooth: '<path d="M7 3c-2.5 0-4 2-4 5 0 3 1.5 4.5 2 7 .6 3 1 6 2.5 6S9 16 12 16s3 5 4.5 5 1.9-3 2.5-6c.5-2.5 2-4 2-7 0-3-1.5-5-4-5-2 0-3 1-5 1S9 3 7 3z"/>',
   aligner: '<path d="M2 6.5a2.6 2.6 0 0 1 5.2 0L7 10c-.2 3.4 1.8 5.5 5 5.5s5.2-2.1 5-5.5l-.2-3.5a2.6 2.6 0 0 1 5.2 0l.2 3.6C22.6 16.3 18.3 21 12 21S1.4 16.3 1.8 10.1Z" fill="currentColor" fill-opacity=".12"/><path d="M2 10h4.8m10.4 0H22M4.6 16.9l3.5-2.6m7.8 0 3.5 2.6M12 16v4.7" stroke-width="1.15" opacity=".8"/>',
   swap: '<path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7"/>',
@@ -46,7 +46,7 @@ const P = {
 };
 
 export const icon = (name, size = 20, sw = 1.7) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
+  `<svg width="${size}" height="${size}" viewBox="${name === 'dentist' ? '0 0 34 32' : '0 0 24 24'}" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] || ''}</svg>`;
 
 // --- Toast ---
 let toastTimer;
