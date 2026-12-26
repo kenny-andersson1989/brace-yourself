@@ -1512,3 +1512,9 @@ body {
 .mark-panel .tray-ready:not(.turned) > .tray-stage .tray-hint { display:none }
 .aligner-assessment summary { cursor:pointer; padding:8px 0; color:var(--soft) }
 .aligner-assessment .field { margin-top:12px }
+
+/* Keep the native tooth picker readable inside the flex sheet on iPhone. */
+.mark-panel select.input {
+  flex:0 0 auto; width:100%; min-height:48px; height:48px;
+  padding:10px 14px; line-height:normal; font-size:16px;
+}

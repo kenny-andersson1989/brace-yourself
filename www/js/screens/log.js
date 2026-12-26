@@ -39,23 +39,23 @@ function selectTray(idx, animateSelection=false){
 export function leave(){selected=null;jaw='upper';pose={};}
 const hasNote = n => !!(n?.text?.trim() || n?.fit || n?.sore || allMarks(n).length);
 
-// Nästa faktiska byte är alltid synligt. Vid bläddring visas vald skenas datum
-// på den befintliga underraden, så att rutnätet inte flyttar sig.
-function journeyDates(s){
+// En datumrad: nästa byte för aktuell skena, startdatum för vald skena.
+function journeyDates(s,idx){
   const row=(label,date)=>`<div class="journey-date-row"><span>${label}</span>${date?`<b>${esc(date)}</b>`:''}</div>`;
   if(ctx.state.retainer)return row(tr('Retainerfas','Retainer phase'),null);
   if(s.paused)return row(tr('Nästa byte pausat','Next switch paused'),null);
-  if(s.next)return row(`${t('Nästa byte')} · ${t('Skena')} ${s.next.idx+1}`,fmtDay(s.next.start));
+  if(idx!==s.curIdx){
+    const item=s.list[idx];
+    if(!item.start)return row(tr('Datum för vald skena saknas','No date for selected aligner'),null);
+    return row(item.status==='done'?tr('Startade','Started'):tr('Planerat byte','Planned switch'),fmtDay(item.start));
+  }
+  if(s.next)return row(t('Nästa byte'),fmtDay(s.next.start));
   return row(t('Sista skenan klar'),s.finished?null:fmtDay(s.current.plannedEnd));
 }
 function journeyContext(s,idx,days){
-  if(idx===s.curIdx||idx===s.next?.idx||ctx.state.retainer){
-    return s.paused?tr('Pausad','Paused'):s.finished?t('Sista skenan klar'):days===1?tr('1 dag kvar','1 day left'):days+tr(' dagar kvar',' days left');
-  }
-  const item=s.list[idx];
-  if(item.status==='upcoming'&&s.paused)return tr('Planerat byte pausat','Planned switch paused');
-  if(!item.start)return tr('Datum för vald skena saknas','No date for selected aligner');
-  return (item.status==='done'?tr('Startade','Started'):tr('Planerat byte','Planned switch'))+' · '+fmtFull(item.start);
+  return s.paused?tr('Pausad','Paused'):s.finished?t('Sista skenan klar'):
+    days===1?tr('1 dag kvar av behandlingen','1 day left of treatment'):
+    days+tr(' dagar kvar av behandlingen',' days left of treatment');
 }
 export function render() {
   const s = ctx.sched;
@@ -78,7 +78,7 @@ export function render() {
       <div class="journey-percent num">${progress}%</div>
       <span class="small soft journey-context">${esc(journeyContext(s,idx,days))}</span>
       <div class="route"><i style="width:${progress}%"></i></div>
-      <div class="journey-dates small" aria-live="polite">${journeyDates(s)}</div>
+      <div class="journey-dates small" aria-live="polite">${journeyDates(s,idx)}</div>
     </section>
     <section class="journey-steps">
       ${s.total>size?`<div class="between">
