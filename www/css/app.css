@@ -1502,3 +1502,9 @@ body {
 .icon-choice:disabled { opacity:1 }
 .icon-choice span { margin-inline-start:auto; font-size:21px; font-weight:600 }
 .icon-choice:active:not(:disabled) { opacity:.65 }
+
+/* Tooth editor and clear calendar focus. */
+.mark-panel .journey-image { height:180px; min-height:180px; margin:0 }
+.mark-panel .tray-hint { display:none }
+#cal .cal-day.swap-date { background:none; box-shadow:none }
+#cal .cal-day.is-today .cal-digit { background:var(--accent); color:var(--bg); font-weight:700; outline:2px solid var(--accent); outline-offset:3px }

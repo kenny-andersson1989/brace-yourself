@@ -75,7 +75,7 @@ export function buildTray(jaw="upper"){
   const quad=(a,b,c,d)=>indices.push(a,b,c,a,c,d);
   for(let j=0;j<rows;j++){
     const row=j-7*samples,point=station(row,jaw==="lower"?lower:upper);
-    const zone=(row>=2*samples?4:1)+Number(Math.abs(row)>=2*samples)+Number(Math.abs(row)>=3*samples)+Number(Math.abs(row)>=5*samples);
+    const zone=11+Math.min(13,Math.floor(j/samples));
     for(let k=0;k<cols;k++){
       const i=j*cols+k;
       position.set(point(k,false),3*i);

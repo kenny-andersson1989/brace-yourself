@@ -23,8 +23,8 @@ export function trayView(number,fallback,progress=0){
   </div>`;
 }
 
-export function mountTray(openNote,jaw,getMarks,pose={}){
-  const box=document.querySelector('.journey-image');
+export function mountTray(openNote,jaw,getMarks,pose={},root=document,getSelected=()=>null){
+  const box=root.querySelector('.journey-image');
   if(!box)return;
   try{box.classList.toggle('tray-learned',localStorage.getItem(hintKey)==='1');}catch{/* Keep the hint. */}
   const stage=box.querySelector('.tray-stage');
@@ -39,7 +39,7 @@ export function mountTray(openNote,jaw,getMarks,pose={}){
     frame=0;
     if(!box.isConnected)return;
     pose.yaw=yaw; pose.pitch=pitch;
-    renderer.draw(yaw,pitch,getMarks());
+    renderer.draw(yaw,pitch,getMarks(),getSelected());
     box.classList.add('tray-ready');
     const turned=yaw!==0||pitch!==startPitch;
     if(turned)rememberRotation(box);
@@ -58,7 +58,7 @@ export function mountTray(openNote,jaw,getMarks,pose={}){
     resize.disconnect();
     changes.disconnect();
   });
-  changes.observe(document.getElementById('view'),{childList:true});
+  changes.observe(document.body,{childList:true,subtree:true});
   changes.observe(document.documentElement,{attributeFilter:['data-mode']});
 
   function noteAt(x,y){

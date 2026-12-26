@@ -82,7 +82,7 @@ let sheetClose = null;
 function dragToClose(sheet) {
   let y0 = null, dy = 0;
   sheet.addEventListener('touchstart', (e) => {
-    if (sheet.scrollTop > 0 || e.target.closest('input, textarea, select, .pause-wheel')) { y0 = null; return; }
+    if (sheet.scrollTop > 0 || e.target.closest('input, textarea, select, .pause-wheel, .journey-image')) { y0 = null; return; }
     y0 = e.touches[0].clientY; dy = 0; sheet.style.transition = 'none';
   }, { passive: true });
   sheet.addEventListener('touchmove', (e) => {

@@ -38,12 +38,12 @@ export function trayRenderer(canvas,jaw="upper"){
     hit=new Uint8Array(w*h);
   }
   let lastView;
-  function draw(yaw,pitch,marks={}){
+  function draw(yaw,pitch,marks={},selected){
     const W=canvas.clientWidth,H=canvas.clientHeight;
     const indices=mesh.indices;
     if(!W||!H)return;
     const dark=canvas.ownerDocument?.documentElement.dataset.mode!=='light';
-    const view=[yaw,pitch,JSON.stringify(marks),W,H,dark].join('/');
+    const view=[yaw,pitch,JSON.stringify(marks),selected,W,H,dark].join('/');
     if(view===lastView)return;
     lastView=view;
     const density=min(2.6,Math.sqrt(660000/(W*H)));
@@ -103,7 +103,7 @@ export function trayRenderer(canvas,jaw="upper"){
       }
     }
     const pixels=image.data;
-    const colors=Array.from({length:8},(_,id)=>tint(marks[id]));
+    const colors=Array.from({length:25},(_,id)=>id===selected?[30,220,210,.85]:tint(marks[id]));
     for(let i=0;i<hit.length;i++){
       const n=i*4;
       if(!hit[i]){pixels[n+3]=0;continue;}

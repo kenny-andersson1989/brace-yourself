@@ -1,4 +1,4 @@
-import { jaws, zones, jawName, zoneName, entries, allMarks, describe, kinds, kindName, changeMark } from '../trayMarks.js';
+import { jaws, zones, jawName, zoneName, entries, allMarks, describe, kinds, kindName, changeMark, toothMarks } from '../trayMarks.js';
 import { trayView, mountTray } from '../trayView.js';
 import { allowsMotion } from '../motion.js';
 import { aligner } from './setup.js';
@@ -95,29 +95,30 @@ export function render() {
 }
 export function mounted() {
   const idx=selected??ctx.sched.curIdx;
-  mountTray(area=>openMark(idx,area||1),jaw,()=>ctx.state.notes[idx]?.marks?.[jaw],pose);
+  mountTray(area=>openMark(idx,area||17),jaw,()=>toothMarks(ctx.state.notes[idx]?.marks?.[jaw]),pose);
   celebrateProgress();
 }
-function openMark(idx,id){
+function openMark(idx,id,editPose={...pose}){
+  if(!zones.includes(id))id=17;
   const note=ctx.state.notes[idx];
   const old=entries(note,jaw).find(m=>m.id===id);
   let kind=old?.kind,level=old?.level||1;
   const title=t('Skena')+' '+(idx+1)+' · '+tr('Markera område','Mark area');
   const panel=openSheet(`<div class="between"><b>${title}</b><button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>
     <div class="seg">${jaws.map(j=>`<button data-arch="${j}" aria-pressed="${jaw===j}">${jawName(j)}</button>`).join('')}</div>
-    <select class="input" aria-label="${tr('Område','Area')}">${zones.map(z=>`<option value="${z}" ${id===z?'selected':''}>${zoneName(z)}${note?.marks?.[jaw]?.[z]?' •':''}</option>`).join('')}</select>
+    ${trayView(idx+1,aligner())}
+    <select class="input" aria-label="${tr('Område','Area')}">${zones.map(z=>`<option value="${z}" ${id===z?'selected':''}>${zoneName(z)}${toothMarks(note?.marks?.[jaw])[z]?' •':''}</option>`).join('')}</select>
     <div class="choices tray-kinds">${kinds.map(k=>`<button data-kind="${k}">${kindName(k)}</button>`).join('')}</div>
     <div class="field"><span class="label">${tr('Intensitet','Intensity')}</span>
       <div class="seg">${[1,2,3,4,5].map(n=>`<button data-level="${n}">${n}</button>`).join('')}</div>
       <div class="between small muted"><span>${tr('Låg','Low')}</span><span>${tr('Hög','High')}</span></div>
     </div>
-    <button class="btn" data-save>${tr('Spara markering','Save marker')}</button>
-    ${old?`<button class="plain" data-clear>${tr('Ta bort markering','Remove marker')}</button>`:''}
+    <button class="btn" data-save>${tr('Spara','Save')}</button>
     <button class="plain" data-act="tray-note">${icon('pencil',14)} ${t('Anteckning')}</button>`,{label:title});
   panel.classList.add("mark-panel");
   const save=panel.querySelector('[data-save]');
   function refresh(){
-    save.disabled=!kind;
+    save.disabled=!kind&&!old;
     for(const b of panel.querySelectorAll('[data-kind]'))b.setAttribute('aria-pressed',b.dataset.kind===kind);
     for(const b of panel.querySelectorAll('[data-level]'))b.setAttribute('aria-pressed',Number(b.dataset.level)===level);
   }
@@ -125,10 +126,10 @@ function openMark(idx,id){
     if(jaw===b.dataset.arch)return;
     jaw=b.dataset.arch;
     ctx.render();
-    openMark(idx,id);
+    openMark(idx,id,editPose);
   };
-  panel.querySelector('select').onchange=e=>openMark(idx,Number(e.target.value));
-  for(const b of panel.querySelectorAll('[data-kind]'))b.onclick=()=>{kind=b.dataset.kind;refresh();};
+  panel.querySelector('select').onchange=e=>openMark(idx,Number(e.target.value),editPose);
+  for(const b of panel.querySelectorAll('[data-kind]'))b.onclick=()=>{kind=kind===b.dataset.kind?null:b.dataset.kind;refresh();};
   for(const b of panel.querySelectorAll('[data-level]'))b.onclick=()=>{level=Number(b.dataset.level);refresh();};
   function commit(value){
     const marks=changeMark(ctx.state.notes[idx],jaw,id,value,level);
@@ -136,7 +137,7 @@ function openMark(idx,id){
     set(st=>({...st,notes:{...st.notes,[idx]:{...st.notes[idx],marks}}}));
   }
   save.onclick=()=>commit(kind);
-  if(old)panel.querySelector('[data-clear]').onclick=()=>commit(null);
+  mountTray(area=>{if(area)openMark(idx,area,editPose);},jaw,()=>toothMarks(ctx.state.notes[idx]?.marks?.[jaw]),editPose,panel,()=>id);
   refresh();
 }
 async function openJournal(idx) {
