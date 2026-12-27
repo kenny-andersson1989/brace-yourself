@@ -1,3 +1,4 @@
+import { supplyStatus } from './supply.js';
 import { activeBreak } from './routine.js';
 // Påminnelser schemaläggs i telefonen. Varje gång något ändras tas alla bort och läggs in på nytt,
 // så att de alltid följer det aktuella schemat. iOS tillåter högst 64 väntande, så vi håller oss under.
@@ -6,7 +7,7 @@ import { schedule } from './schedule.js';
 import { addDays, at, todayStr, fmtDay } from './dates.js';
 import { currentOut } from './wear.js';
 import { plugin } from './native.js';
-import { t, getLang } from './i18n.js';
+import { t, tr, getLang } from './i18n.js';
 
 const MAX = 60;
 
@@ -79,13 +80,23 @@ export function plan(state, now = new Date()) {
       }
     }
 
-    // Beställ nya skenor i tid: när skenan med bara några kvar efter sig börjar.
-    if (r.reorder && !sched.paused) {
-      const left = s.reorderAt;
-      const it = sched.list[sched.total - 1 - left];
-      if (it && it.status !== 'done' && it.start) {
-        add('reorder', at(it.start, '10:00'), t('Dags att beställa nya skenor?'),
-          t`Efter den här har du ${left} kvar. Hör av dig till tandläkaren om fler skenor eller nästa steg.`, 'schema');
+    // Remind from the received supply, never infer stock from the full plan.
+    const supply=supplyStatus(state,sched);
+    if (r.reorder && supply && supply.last<sched.total && !sched.paused && !sched.finished) {
+      const threshold=Math.max(1,Number(s.reorderAt)||2);
+      const it=sched.list[Math.max(sched.curIdx,supply.last-1-threshold)];
+      if(it?.start){
+        let when=at(it.start,'10:00');
+        // If stock is entered late, schedule one reminder after that update.
+        const updated=state.supply.updatedAt;
+        if(Number.isFinite(updated)&&+when<=updated){
+          const day=todayStr(new Date(updated));
+          when=at(day,'10:00');
+          if(+when<=updated)when=at(addDays(day,1),'10:00');
+        }
+        const left=Math.max(0,supply.last-it.idx-1);
+        add('reorder',when,tr('Kontakta tandläkaren om fler skenor','Contact your dentist for more aligners'),
+          tr('Kommande skenor kvar hemma: ','Upcoming aligners left at home: ')+left+tr('. Uppdatera Min resa när du får fler.','. Update My journey when you receive more.'),'logg');
       }
     }
 

@@ -1559,3 +1559,9 @@ body {
   .switch input,.switch input::after { transition:none; animation:none!important }
 }
 .tray-bar { justify-content:flex-end }
+
+.supply-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px }
+.supply-row > span { display:flex; align-items:center; gap:6px }
+.supply-row button { min-height:44px; color:var(--accent) }
+.supply-hint { margin:0 0 8px; line-height:1.4 }
+.trip-grid .supply-icon { position:absolute; top:4px; left:5px; line-height:1; opacity:.85 }

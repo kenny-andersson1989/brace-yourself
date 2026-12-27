@@ -93,8 +93,9 @@ function reminderSettings({ settings:s, retainer }, native) {
         note: r.change ? tr('Även dagen före kl. 19','Also at 19:00 the day before') : '',
         control: (r.change || (native && s.calendar)) ? timeField('s-change', t('Tid för byte'), s.changeTime, 'data-setting="changeTime"') : ''
       }),
-      reminder('reorder', t('Beställ nya skenor'), {
-        control: r.reorder ? duration('reorderAt', t('Skenor kvar'), s.reorderAt, 1, 10, 1, n => n+tr(' kvar',' left')) : ''
+      reminder('reorder', tr('Kontakta tandläkaren om fler skenor','Contact your dentist for more aligners'), {
+        note: tr('Utgår från skenorna hemma som du anger i Min resa.','Based on the aligners at home you enter in My journey.'),
+        control: r.reorder ? duration('reorderAt', tr('Kommande skenor kvar hemma','Upcoming aligners left at home'), s.reorderAt, 1, 10, 1, n => n+tr(' kvar',' left')) : ''
       })
     );
   }

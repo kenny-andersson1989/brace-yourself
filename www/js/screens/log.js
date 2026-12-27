@@ -1,3 +1,4 @@
+import { supplyStatus } from '../supply.js';
 import { jaws, zones, jawName, zoneName, entries, allMarks, describe, kinds, kindName, changeMark, toothMarks } from '../trayMarks.js';
 import { trayView, mountTray } from '../trayView.js';
 import { allowsMotion } from '../motion.js';
@@ -64,6 +65,7 @@ export function render() {
   if(!s.list[selected])selected=null;
   const idx=selected??s.curIdx;
   const note=ctx.state.notes[idx];
+  const supply=supplyStatus(ctx.state,s);
   const start=Math.floor(idx/size)*size;
   const progress=Math.floor(100*s.progress);
   const days=Math.max(0,diffDays(todayStr(),s.finishDate));
@@ -80,12 +82,14 @@ export function render() {
       <div class="journey-dates small" aria-live="polite">${journeyDates(s,idx)}</div>
     </section>
     <section class="journey-steps">
+      ${!ctx.state.retainer?`<div class="supply-row small"><span>${icon('home',16)} ${supply?(supply.first<=supply.last&&!s.finished?tr('Hemma: skena ','At home: aligner ')+supply.first+(supply.first<supply.last?'–'+supply.last:''):tr('Inga kommande skenor hemma','No upcoming aligners at home')):tr('Skenor hemma: ej angivet','Aligners at home: not set')}</span><button class="plain" data-act="supply-edit">${supply?tr('Ändra','Edit'):tr('Ange','Set')}</button></div>
+      ${supply&&supply.last<s.total&&supply.left<=ctx.state.settings.reorderAt&&!s.finished?`<p class="small soft supply-hint">${supply.left} ${tr('kommande skenor kvar hemma · Kontakta tandläkaren om fler skenor','upcoming aligners left at home · Contact your dentist for more aligners')}</p>`:''}`:''}
       ${s.total>size?`<div class="between">
         <button class="iconbtn" data-act="trip-date" data-i="${start-1}" ${start===0?'disabled':''} aria-label="${tr('Föregående skenor','Previous aligners')}">‹</button>
         <span class="small soft" aria-live="polite">${tr('Skenor','Aligners')} ${start+1}–${Math.min(start+size,s.total)}</span>
         <button class="iconbtn" data-act="trip-date" data-i="${start+size}" ${start+size>=s.total?'disabled':''} aria-label="${tr('Fler skenor','More aligners')}">›</button>
       </div>`:''}
-      <div class="trip-grid">${s.list.slice(start,start+size).map(it=>`<button class="${it.status}" data-act="journal" aria-pressed="${it.idx===idx}" data-i="${it.idx}" ${it.idx===s.curIdx?'aria-current="step"':''} aria-label="${t('Skena')} ${it.idx+1}">${it.idx+1}${hasNote(ctx.state.notes[it.idx])?'<i class="note-dot"></i>':''}</button>`).join('')}</div>
+      <div class="trip-grid">${s.list.slice(start,start+size).map(it=>`<button class="${it.status}" data-act="journal" aria-pressed="${it.idx===idx}" data-i="${it.idx}" ${it.idx===s.curIdx?'aria-current="step"':''} aria-label="${t('Skena')} ${it.idx+1}${!ctx.state.retainer&&supply?.has(it.idx)?tr(' · Hemma',' · At home'):''}">${it.idx+1}${!ctx.state.retainer&&supply?.has(it.idx)?`<span class="supply-icon" aria-hidden="true">${icon('home',11)}</span>`:''}${hasNote(ctx.state.notes[it.idx])?'<i class="note-dot"></i>':''}</button>`).join('')}</div>
     </section>
     <div class="journey-actions">
       <button class="plain edit-plan" data-act="plan-options">${icon('pencil',16)} ${tr('Ändra behandlingsplan','Edit plan')}</button>
@@ -96,6 +100,19 @@ export function mounted() {
   const idx=selected??ctx.sched.curIdx;
   mountTray(area=>openMark(idx,area||17),jaw,()=>toothMarks(ctx.state.notes[idx]?.marks?.[jaw]),pose);
   celebrateProgress();
+}
+function editSupply(){
+  const sched=ctx.sched, current=supplyStatus(ctx.state,sched);
+  const title=tr('Skenor hemma','Aligners at home');
+  const panel=openSheet(`<div class="between"><b>${title}</b><button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>
+    <p class="small soft">${tr('Välj den sista skenan du har fått. Vi räknar med att du har alla skenor från den aktuella till den valda. Uppdatera när du får fler.','Choose the last aligner you have received. We count all aligners from your current one through your selection. Update this when you receive more.')}</p>
+    <label class="field">${tr('Sista skenan jag har fått','Last aligner I have received')}<select class="input" id="supply-last"><option value="">${tr('Ej angivet','Not set')}</option>${sched.list.map(it=>`<option value="${it.idx+1}" ${current?.last===it.idx+1?'selected':''}>${t('Skena')} ${it.idx+1}</option>`).join('')}</select></label>
+    <button class="btn" data-supply-save>${tr('Spara','Save')}</button>`,{label:title});
+  panel.querySelector('[data-supply-save]').onclick=()=>{
+    const value=panel.querySelector('select').value;
+    closeSheet();
+    set(st=>({...st,supply:value?{last:Number(value),updatedAt:Date.now()}:null}));
+  };
 }
 function openMark(idx,id,editPose={...pose},editJaw=jaw){
   if(!zones.includes(id))id=17;
@@ -210,6 +227,7 @@ register({
       <p>${a.best?fmtShort(a.best.start)+' – '+fmtShort(a.best.end)+' · '+fmtDuration(a.best.sum/7):'—'}</p>
       <button class="btn ghost" data-act="week-report">${t('Din veckorapport')}</button>`);
   },
+  'supply-edit':editSupply,
   'trip-date':({i})=>selectTray(Number(i)),
   'tray-jaw':data=>{jaw=data.jaw;ctx.render();},
   'tray-note':()=>openJournal(selected??ctx.sched.curIdx),

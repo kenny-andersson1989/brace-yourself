@@ -23,6 +23,7 @@ export function defaults() {
     notes: {},             // { [idx]: { sore: 1-5, fit: 'bra'|'tryck'|'glapp', text, marks: { [jaw]: { [zone]: { kind, level } } } } }
     chewies: {},           // { 'ÅÅÅÅ-MM-DD': antal }
     appointments: [],      // [{ id, date, time, title, note }]
+    supply: null,         // { last: last received aligner (1-based), updatedAt: ms }
     retainer: null,        // { since: 'ÅÅÅÅ-MM-DD', time: '21:30' }
     pause: null,           // { since: 'ÅÅÅÅ-MM-DD' } när behandlingen är pausad
     eatingUntil: null,     // ms, påminnelserna om skenan väntar tills dess
@@ -34,7 +35,7 @@ export function defaults() {
       outMinutes: 30,
       chewieDays: 2,
       chewieTimes: ['08:00', '13:00', '19:00'],
-      reorderAt: 3,        // påminn om beställning när så här många skenor är kvar
+      reorderAt: 2,        // påminn om beställning när så här många skenor är kvar
       pauseMinutes: 30,    // senaste tiden på paushjulet
       calendar: false,     // bytesdagar och besök i iPhonens kalender
       theme: 'green',      // green | blue | beige | lavender | red | aurora

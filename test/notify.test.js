@@ -44,11 +44,30 @@ test('äter: påminnelserna väntar till måltiden är slut', () => {
   assert.ok(Math.abs(out[0].at - st.eatingUntil) < 60000);
 });
 
-test('beställ nya skenor när tre är kvar', () => {
-  const st = setup(defaults(), { total: 6, interval: 10, current: 1, startedOn: todayStr(), wearGoal: 22, changeTime: '20:00' });
-  const r = plan(st, new Date()).filter((n) => n.kind === 'reorder');
-  assert.equal(r.length, 1);
-  assert.equal(r[0].at.toDateString(), new Date(addDays(todayStr(), 20) + 'T10:00').toDateString());
+test('lagerpåminnelsen utgår från sista mottagna skenan och kan stängas av', () => {
+  const now=new Date('2027-01-01T08:00:00');
+  const st=setup(defaults(),{total:20,interval:10,current:7,startedOn:'2027-01-01',wearGoal:22,changeTime:'20:00'});
+  const reminders=()=>plan(st,now).filter(n=>n.kind==='reorder');
+  assert.equal(reminders().length,0);
+  st.supply={last:12,updatedAt:+now};
+  let r=reminders();assert.equal(r.length,1);
+  assert.equal(todayStr(r[0].at),'2027-01-31'); // Starts aligner 10, with 11 and 12 remaining.
+  assert.equal(r[0].tab,'logg');assert.match(r[0].body,/2/);
+  st.supply.last=15;assert.equal(todayStr(reminders()[0].at),'2027-03-02');
+  st.supply.last=20;assert.equal(reminders().length,0);
+  st.supply.last=21;assert.equal(reminders().length,0);
+  st.supply.last=12;st.settings.remind.reorder=false;assert.equal(reminders().length,0);
+  st.settings.remind.reorder=true;st.pause={since:'2027-01-01'};assert.equal(reminders().length,0);
+  st.pause=null;st.retainer={since:'2027-01-01',time:'21:00'};assert.equal(reminders().length,0);
+});
+
+test('lågt lager som anges sent får en påminnelse, utan att flyttas fram varje dag',()=>{
+  const now=new Date('2027-01-05T12:00:00');
+  const st=setup(defaults(),{total:20,interval:10,current:7,startedOn:'2027-01-01',wearGoal:22,changeTime:'20:00'});
+  st.supply={last:8,updatedAt:+now};
+  const r=plan(st,now).filter(n=>n.kind==='reorder');
+  assert.equal(r.length,1);assert.equal(todayStr(r[0].at),'2027-01-06');
+  assert.equal(plan(st,new Date('2027-01-07T12:00:00')).filter(n=>n.kind==='reorder').length,0);
 });
 
 test('påminnelsen om veckorapporten är valfri och leder till rapporten på söndagar kl. 19', () => {
