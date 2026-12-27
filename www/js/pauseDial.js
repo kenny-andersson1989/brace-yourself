@@ -56,7 +56,7 @@ export function openPauseDial(state, start) {
         </div>
         <button type="button" class="iconbtn" data-step="1" aria-label="${tr('En minut längre','One minute more')}">+</button>
       </div>
-      <p class="small soft">${tr('Dra runt ringen eller tryck på siffran.','Turn the ring or tap the number.')}</p>
+      <p class="small soft">${tr('Ett varv = 60 minuter. Fortsätt snurra för en längre paus, eller tryck på siffran.','One turn = 60 minutes. Keep turning for a longer break, or tap the number.')}</p>
       <div class="pause-impact" role="status" aria-live="polite"></div>
       <button class="btn block" type="submit">${tr('Starta paus','Start break')}</button>
       <p class="muted small">${isNative()?tr('Med notiser på får du en påminnelse när pausen är slut.','With notifications on, you’ll get a reminder when your break ends.'):t('Påminnelser skickas bara i iPhone-appen.')}</p>
@@ -102,8 +102,8 @@ export function openPauseDial(state, start) {
     }
   };
   for (const b of panel.querySelectorAll('[data-step]')) b.onclick=()=>update(value+Number(b.dataset.step));
-  function minute(e) {
-    const r=wheel.getBoundingClientRect(), x=e.clientX-r.left-r.width/2, y=e.clientY-r.top-r.height/2;
+  function minute(e,r=wheel.getBoundingClientRect()) {
+    const x=e.clientX-r.left-r.width/2, y=e.clientY-r.top-r.height/2;
     if(Math.hypot(x,y)<r.width*.23)return null;
     return (Math.atan2(x,-y)*30/Math.PI+60)%60;
   }
@@ -115,18 +115,31 @@ export function openPauseDial(state, start) {
     e.preventDefault();
     input.blur();
     wheel.setPointerCapture(e.pointerId);
-    const delta=dialDelta(arcMinutes(value),pos);
-    // Keep the grab offset when starting on the thumb. Tapping the track selects a time.
-    if(Math.abs(delta)>2)update(value-arcMinutes(value)+(Math.round(pos)||60));
-    drag={id:e.pointerId,pos,raw:value};
+    // Every drag is relative to the chosen duration, including after lifting a finger.
+    // Do not jump back into the current hour when grabbing elsewhere on the ring.
+    drag={id:e.pointerId,pos,raw:value,x:e.clientX,y:e.clientY,bounds:wheel.getBoundingClientRect(),moved:false};
   };
   wheel.onpointermove=e=>{
     if(drag?.id!==e.pointerId)return;
-    const pos=minute(e);
+    if(!drag.moved && Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<4)return;
+    drag.moved=true;
+    const pos=minute(e,drag.bounds);
     if(pos===null)return;
     drag.raw=Math.max(1,Math.min(maxPause,drag.raw+dialDelta(drag.pos,pos)));
     drag.pos=pos;
     if(Math.round(drag.raw)!==value)update(drag.raw);
+  };
+  wheel.onpointerup=e=>{
+    if(drag?.id!==e.pointerId)return;
+    if(!drag.moved){
+      const pos=minute(e);
+      if(pos!==null){
+        const delta=dialDelta(arcMinutes(value),pos);
+        update(value+(delta===-30?30:delta));
+      }
+    }
+    drag=null;
+    if(wheel.hasPointerCapture(e.pointerId))wheel.releasePointerCapture(e.pointerId);
   };
   wheel.onlostpointercapture=wheel.onpointercancel=()=>{drag=null;};
   wheel.addEventListener('wheel',e=>{
