@@ -1537,3 +1537,25 @@ body {
 
 [data-mode=light] .glass-ring[data-clock] { --ring-break:#d38239 }
 .glass-ring .ring-hours { font-weight:500; letter-spacing:0; pointer-events:none }
+
+/* A soft stretch as the switch thumb travels, followed by a gentle settle. */
+.switch input { transition:background .38s ease, box-shadow .38s ease }
+.switch input::after { transition:transform .45s cubic-bezier(.22,.8,.25,1), background .38s ease; box-shadow:0 2px 5px #0002 }
+.switch input.switch-on::after { animation:switch-on .48s both }
+.switch input.switch-off::after { animation:switch-off .48s both }
+@keyframes switch-on {
+  0% { transform:translateX(0) scale(1) }
+  45% { transform:translateX(12px) scale(1.18,.88) }
+  75% { transform:translateX(21px) scale(.96,1.04) }
+  100% { transform:translateX(20px) scale(1) }
+}
+@keyframes switch-off {
+  0% { transform:translateX(20px) scale(1) }
+  45% { transform:translateX(8px) scale(1.18,.88) }
+  75% { transform:translateX(-1px) scale(.96,1.04) }
+  100% { transform:translateX(0) scale(1) }
+}
+@media(prefers-reduced-motion:reduce) {
+  .switch input,.switch input::after { transition:none; animation:none!important }
+}
+.tray-bar { justify-content:flex-end }

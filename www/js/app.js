@@ -43,7 +43,7 @@ function render({ scrollTop = false } = {}) {
 
   // Behåll fokus och markör i ett fält om skärmen ritas om medan man skriver.
   const active = document.activeElement;
-  const keepId = active && view.contains(active) && active.id ? active.id : null;
+  const keepId = active && view.contains(active) && active.matches('textarea,input:not([type=checkbox]):not([type=time]):not([type=date])') && active.id ? active.id : null;
   const y = window.scrollY;
 
   view.dataset.page = setup ? 'setup' : tab.id;
@@ -103,6 +103,11 @@ document.addEventListener('change', (e) => {
   if (el.dataset.bind) setupScreen.bind(el);
   if (el.matches('[data-remind],[data-setting],[data-clean],[data-retainer],[data-calendar]')) {
     more.onSettingChange(el);
+    if(el.type==='checkbox' && el.closest('.switch')){
+      const current=document.getElementById(el.id);
+      current?.classList.add(el.checked?'switch-on':'switch-off');
+      current?.addEventListener('animationend',()=>current.classList.remove('switch-on','switch-off'),{once:true});
+    }
   }
   if (el.dataset.restore != null) more.onRestore(el);
 });

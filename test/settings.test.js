@@ -100,7 +100,7 @@ test('bärtidsmålet har ett eget menyval utan klickbar text på raden', () => {
 });
 
 test('kvällsrengöring har ny standardtid och sparade tider behålls', () => {
-  assert.deepEqual(treatment().settings.cleanTimes, ['07:30','21:00']);
+  assert.deepEqual(treatment().settings.cleanTimes, ['07:00','21:00']);
   assert.match(render(), /data-clean="1" value="21:00"/);
   const old = ['07:15','21:30'];
   assert.deepEqual(fromSaved({settings:{cleanTimes:old}}).settings.cleanTimes, old);

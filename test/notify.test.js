@@ -86,9 +86,10 @@ test('lokal morgontid och samma pausslut efter ett tidszonsbyte', async t => {
       process.env.TZ = tz;
       await reschedule(st);
       const morning = scheduled.find(n => n.schedule.on?.hour === 7);
-      const day = tz === 'Europe/Stockholm' ? [2027,1,1] : [2026,12,31];
+      // At 07:00 in New York the morning reminder is already due; use tomorrow.
+      const day = [2027,1,1];
       assert.deepEqual(morning.schedule.on, {
-        year:day[0], month:day[1], day:day[2], hour:7, minute:30, second:0,
+        year:day[0], month:day[1], day:day[2], hour:7, minute:0, second:0,
       });
       const pause = scheduled.find(n => n.id > 9000);
       assert.equal(+pause.schedule.at, now + 30*60000);

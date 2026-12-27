@@ -69,7 +69,6 @@ export function render() {
   const days=Math.max(0,diffDays(todayStr(),s.finishDate));
   return `<h1 class="sr-only">${tr('Min behandlingsresa','My journey')}</h1>
     <div class="tray-bar">
-      <button class="plain" data-act="tray-note">${t('Skena')} ${idx+1} ${icon('pencil',14)}</button>
       <div class="seg">${jaws.map(j=>`<button data-act="tray-jaw" data-jaw="${j}" aria-pressed="${jaw===j}">${jawName(j)}${entries(note,j).length?' •':''}</button>`).join('')}</div>
     </div>
     ${trayView(idx+1,aligner(),s.progress)}

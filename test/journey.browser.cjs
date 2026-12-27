@@ -13,7 +13,7 @@ const assert=require('node:assert/strict');
   ctx.state.notes[0]={sore:3,fit:'bra'};
   ctx.state.settings.lang='sv';(await import('/js/i18n.js')).setLang('sv');go('logg');
  });
- await page.locator('[data-act="tray-note"]').click();
+ await page.locator('#view .tray-stage').press('Enter');
  await page.locator('.mark-panel .tray-ready').waitFor();
  await page.waitForTimeout(300);
  await page.evaluate(()=>{window.originalSheet=document.querySelector('.mark-panel');window.originalCanvas=originalSheet.querySelector('canvas');});
@@ -41,14 +41,14 @@ const assert=require('node:assert/strict');
  let note=await page.evaluate(async()=> (await import('/js/core.js')).ctx.state.notes[0]);
  assert.equal(note.marks.upper[first].kind,'pain');assert.equal(note.marks.upper[second].kind,'pressure');
  assert.equal(note.marks.lower[first].kind,'rub');assert.equal(note.text,'Gemensam anteckning');assert.equal(note.sore,3);assert.equal(note.fit,'bra');
- await page.locator('[data-act="tray-note"]').click();
+ await page.locator('#view .tray-stage').press('Enter');
  await page.locator('[data-arch="upper"]').click();
  await page.locator('.mark-panel select').selectOption(first);
  await page.locator('.mark-panel [data-kind="pain"]').click();
  await page.locator('[data-save]').click();
  note=await page.evaluate(async()=> (await import('/js/core.js')).ctx.state.notes[0]);
  assert.equal(note.marks.upper[first],undefined);assert.equal(note.marks.upper[second].kind,'pressure');
- await page.locator('[data-act="tray-note"]').click();
+ await page.locator('#view .tray-stage').press('Enter');
  await page.locator('.mark-panel .tray-ready').waitFor();
  await page.waitForTimeout(300);
 
@@ -63,7 +63,7 @@ const assert=require('node:assert/strict');
  // Closing discards unsaved edits.
  await page.locator('#tray-note-text').fill('Discard this');
  await page.locator('.mark-panel [data-act="close-sheet"]').click();
- await page.locator('[data-act="tray-note"]').click();
+ await page.locator('#view .tray-stage').press('Enter');
  assert.equal(await page.locator('#tray-note-text').inputValue(),'Gemensam anteckning');
  // Names and numbers follow the jaw; new teeth survive saving and reopening.
  for(const [jaw,numbers] of [['upper',['18','28']],['lower',['48','38']]]){
@@ -76,7 +76,7 @@ const assert=require('node:assert/strict');
   }
  }
  await page.locator('[data-save]').click();
- await page.locator('[data-act="tray-note"]').click();
+ await page.locator('#view .tray-stage').press('Enter');
  for(const jaw of ['upper','lower']){
   await page.locator('[data-arch="'+jaw+'"]').click();
   for(const id of ['10','25']){

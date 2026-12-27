@@ -30,7 +30,7 @@ export function defaults() {
     settings: {
       wearGoal: 22,        // timmar
       changeTime: '20:00', // när bytet görs
-      cleanTimes: ['07:30', '21:00'],
+      cleanTimes: ['07:00', '21:00'],
       outMinutes: 30,
       chewieDays: 2,
       chewieTimes: ['08:00', '13:00', '19:00'],
