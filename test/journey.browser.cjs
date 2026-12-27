@@ -11,7 +11,7 @@ const assert=require('node:assert/strict');
   const {defaults,setup}=await import('/js/store.js');
   ctx.state=setup(defaults(),{total:20,current:1,startedOn:'2026-12-26',interval:7,wearGoal:22,changeTime:'20:00'});
   ctx.state.notes[0]={sore:3,fit:'bra'};
-  ctx.state.settings.lang='sv';go('logg');
+  ctx.state.settings.lang='sv';(await import('/js/i18n.js')).setLang('sv');go('logg');
  });
  await page.locator('[data-act="tray-note"]').click();
  await page.locator('.mark-panel .tray-ready').waitFor();
@@ -65,7 +65,26 @@ const assert=require('node:assert/strict');
  await page.locator('.mark-panel [data-act="close-sheet"]').click();
  await page.locator('[data-act="tray-note"]').click();
  assert.equal(await page.locator('#tray-note-text').inputValue(),'Gemensam anteckning');
+ // Names and numbers follow the jaw; new teeth survive saving and reopening.
+ for(const [jaw,numbers] of [['upper',['18','28']],['lower',['48','38']]]){
+  await page.locator('[data-arch="'+jaw+'"]').click();
+  assert.equal(await page.locator('.mark-panel select option').count(),16);
+  for(const [i,id] of ['10','25'].entries()){
+   await page.locator('.mark-panel select').selectOption(id);
+   assert.ok((await page.locator('.mark-panel select option:checked').textContent()).includes('visdomstand · '+numbers[i]));
+   await page.locator('.mark-panel [data-kind="gap"]').click();
+  }
+ }
+ await page.locator('[data-save]').click();
+ await page.locator('[data-act="tray-note"]').click();
+ for(const jaw of ['upper','lower']){
+  await page.locator('[data-arch="'+jaw+'"]').click();
+  for(const id of ['10','25']){
+   await page.locator('.mark-panel select').selectOption(id);
+   assert.equal(await page.locator('.mark-panel [data-kind="gap"]').getAttribute('aria-pressed'),'true');
+  }
+ }
  assert.deepEqual(errors,[]);
- console.log('PASS: stable sheet and canvas on tooth taps; separate incisors; drafts across teeth and jaws; combined save; toggle removal; no browser errors.');
+ console.log('PASS: stable sheet and canvas on tooth taps; separate incisors; drafts across teeth and jaws; combined save; toggle removal; wisdom teeth and jaw-specific names; no browser errors.');
  await browser.close();
 })().catch(e=>{console.error(e);process.exit(1)});

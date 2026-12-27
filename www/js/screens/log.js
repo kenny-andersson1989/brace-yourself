@@ -112,7 +112,7 @@ function openMark(idx,id,editPose={...pose},editJaw=jaw){
   const panel=openSheet(`<div class="between"><b>${title}</b><button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>
     <div class="seg">${jaws.map(j=>`<button data-arch="${j}" aria-pressed="${editJaw===j}">${jawName(j)}</button>`).join('')}</div>
     ${trayView(idx+1,aligner())}
-    <select class="input" aria-label="${tr('Område','Area')}">${zones.map(z=>`<option value="${z}" ${id===z?'selected':''}>${zoneName(z)}${toothMarks(note?.marks?.[editJaw])[z]?' •':''}</option>`).join('')}</select>
+    <select class="input" aria-label="${tr('Område','Area')}">${zones.map(z=>`<option value="${z}" ${id===z?'selected':''}>${zoneName(z,editJaw)}${toothMarks(note?.marks?.[editJaw])[z]?' •':''}</option>`).join('')}</select>
     <div class="choices tray-kinds">${kinds.map(k=>`<button data-kind="${k}">${kindName(k)}</button>`).join('')}</div>
     <div class="field"><label for="tray-note-text">${t('Anteckning')}</label>
       <textarea class="input" id="tray-note-text">${esc(note?.text||'')}</textarea>
@@ -127,7 +127,7 @@ function openMark(idx,id,editPose={...pose},editJaw=jaw){
     panel.querySelector('select').value=String(id);
     for(const option of panel.querySelectorAll('select option')){
       const tooth=Number(option.value);
-      option.textContent=zoneName(tooth)+(toothMarks(draft[editJaw])[tooth]?' •':'');
+      option.textContent=zoneName(tooth,editJaw)+(toothMarks(draft[editJaw])[tooth]?' •':'');
     }
     for(const b of panel.querySelectorAll('[data-kind]'))b.setAttribute('aria-pressed',b.dataset.kind===kind);
     view?.redraw();

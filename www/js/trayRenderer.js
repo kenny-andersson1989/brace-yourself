@@ -1,5 +1,5 @@
 import { buildTray } from './trayMesh.js';
-import { tint } from './trayMarks.js';
+import { tint, zones } from './trayMarks.js';
 const meshes=new Map();
 const {sin,cos,abs,min,max}=Math;
 const sq=x=>x*x;
@@ -103,7 +103,7 @@ export function trayRenderer(canvas,jaw="upper"){
       }
     }
     const pixels=image.data;
-    const colors=Array.from({length:25},(_,id)=>id===selected?[30,220,210,.85]:tint(marks[id]));
+    const colors=Array.from({length:Math.max(...zones)+1},(_,id)=>id===selected?[30,220,210,.85]:tint(marks[id]));
     for(let i=0;i<hit.length;i++){
       const n=i*4;
       if(!hit[i]){pixels[n+3]=0;continue;}

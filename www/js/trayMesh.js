@@ -1,15 +1,16 @@
 // A generic open tray. Lengths are proportions for the illustration, not scan data.
 // Each half of the arch runs from the central incisor to the last molar.
 const {sin,cos,PI,exp,sqrt}=Math;
-const upper={widths:[8.5,6.7,7.5,7.3,7.1,10.5,10], depths:[6.5,6.2,7.2,8.85,9.25,10.9,10.4], heights:[10.4,9,10,8.1,7.8,7.1,6.7],radius:21.5};
-const lower={widths:[5.5,6,6.9,7,7.2,11,10.5], depths:[5.4,5.9,6.6,7.6,8.3,10.4,10], heights:[8.6,8.8,9.7,8,7.4,7,6.8],radius:18.3};
+import { zones } from './trayMarks.js';
+const upper={widths:[8.5,6.7,7.5,7.3,7.1,10.5,10,9], depths:[6.5,6.2,7.2,8.85,9.25,10.9,10.4,9.8], heights:[10.4,9,10,8.1,7.8,7.1,6.7,6.3],radius:21.5};
+const lower={widths:[5.5,6,6.9,7,7.2,11,10.5,10], depths:[5.4,5.9,6.6,7.6,8.3,10.4,10,9.5], heights:[8.6,8.8,9.7,8,7.4,7,6.8,6.4],radius:18.3};
 const samples=26, across=48;
 const mix=(a,b,t)=>a+(b-a)*t;
 const ease=t=>t*t*(3-2*t);
 const bell=(x,w)=>exp(-((x/w)**2));
 
 function profile(table,i,u){
-  const next=u<.5?Math.max(i-1,0):Math.min(i+1,6);
+  const next=u<.5?Math.max(i-1,0):Math.min(i+1,table.length-1);
   return mix(table[i],table[next],.5*ease(Math.abs(2*u-1)));
 }
 
@@ -25,9 +26,9 @@ function spline(points,t,k){
 
 function station(row,jaw){
   const {widths,depths,heights}=jaw;
-  const n=Math.abs(row)/samples,i=Math.min(6,Math.floor(n)),u=n-i;
+  const n=Math.abs(row)/samples,i=Math.min(widths.length-1,Math.floor(n)),u=n-i;
   // Sweep the last half of the back tooth around a rounded end.
-  const end=i===6?Math.max(0,2*u-1):0;
+  const end=i===widths.length-1?Math.max(0,2*u-1):0;
   let length=widths[i]*(u-end*.5);
   for(let j=0;j<i;j++)length+=widths[j];
   // Continuous tangent through the anterior curve and the straighter sides.
@@ -38,7 +39,7 @@ function station(row,jaw){
   const z=20.7+R*(cos(a)-1)+146*(cos(b)-cos(a));
   const posterior= ease(Math.max(0,Math.min(1,(n-2.2)/1.32)));
   const canine=bell(n-2.5,.4);
-  const seam=bell(Math.min(u,i===6?1:1-u),.094);
+  const seam=bell(Math.min(u,i===widths.length-1?1:1-u),.094);
   const round=(1-end)*cos(PI*u)**4;
   const h=profile(heights,i,u);
   const radius=profile(depths,i,u)/2;
@@ -68,14 +69,14 @@ function station(row,jaw){
 }
 
 export function buildTray(jaw="upper"){
-  const rows=samples*14+1,cols=across+1,count=rows*cols;
+  const rows=samples*zones.length+1,cols=across+1,count=rows*cols;
   const position=new Float32Array(count*6),normal=new Float32Array(count*6);
   const edge=new Float32Array(count*2),region=new Uint8Array(count*2);
   const indices=[];
   const quad=(a,b,c,d)=>indices.push(a,b,c,a,c,d);
   for(let j=0;j<rows;j++){
-    const row=j-7*samples,point=station(row,jaw==="lower"?lower:upper);
-    const zone=11+Math.min(13,Math.floor(j/samples));
+    const row=j-zones.length/2*samples,point=station(row,jaw==="lower"?lower:upper);
+    const zone=zones[Math.min(zones.length-1,Math.floor(j/samples))];
     for(let k=0;k<cols;k++){
       const i=j*cols+k;
       position.set(point(k,false),3*i);

@@ -1,18 +1,29 @@
 import { tr } from './i18n.js';
 
 export const jaws=['upper','lower'];
-export const zones=Array.from({length:14},(_,i)=>11+i);
+// Stable internal IDs: existing teeth keep 11–24; wisdom teeth use 10 and 25.
+export const zones=Array.from({length:16},(_,i)=>10+i);
 export const jawName=jaw=>jaw==='lower'?tr('Underkäke','Lower jaw'):tr('Överkäke','Upper jaw');
-export function zoneName(id){
+export function toothNumber(id,jaw){
+  const right=id<18, n=right?18-id:id-17;
+  return (jaw==='lower'?(right?4:3):(right?1:2))*10+n;
+}
+export function zoneName(id,jaw){
   const n=id<18?18-id:id-17;
-  return tr('Tand','Tooth')+' '+n+' · '+(id<18?tr('höger','right'):tr('vänster','left'));
+  const names=[
+    tr('mittframtand','central incisor'),tr('sidoframtand','lateral incisor'),
+    tr('hörntand','canine'),tr('första premolaren','first premolar'),
+    tr('andra premolaren','second premolar'),tr('första kindtanden','first molar'),
+    tr('andra kindtanden','second molar'),tr('visdomstand','wisdom tooth')
+  ];
+  return (id<18?tr('Höger','Right'):tr('Vänster','Left'))+' '+names[n-1]+' · '+toothNumber(id,jaw);
 }
 export function toothMarks(areas={}){
   const result={};
   for(const id of zones){
     const n=id<18?18-id:id-17;
     const legacy=n<=2?1:(id<18?0:3)+(n===3?2:n<=5?3:4);
-    const mark=areas[id] ?? areas[legacy];
+    const mark=areas[id] ?? (n<=7?areas[legacy]:undefined);
     if(mark)result[id]=mark;
   }
   return result;
@@ -32,7 +43,7 @@ export function entries(note,jaw){
   });
 }
 export const allMarks=note=>jaws.flatMap(jaw=>entries(note,jaw));
-export const describe=m=>jawName(m.jaw)+' · '+zoneName(m.id)+' · '+kindName(m.kind)+' '+m.level+'/5';
+export const describe=m=>jawName(m.jaw)+' · '+zoneName(m.id,m.jaw)+' · '+kindName(m.kind)+' '+m.level+'/5';
 export function changeMark(note,jaw,id,kind,level){
   const marks={...note?.marks};
   const areas=toothMarks(marks[jaw]);

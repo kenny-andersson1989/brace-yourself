@@ -159,7 +159,7 @@ test('Vald skena visar sina egna markeringar och byter till käken med besvär',
     assert.match(journey.render(),/data-jaw="lower" aria-pressed="true"/);
     assert.match(journey.render(),/data-kind="gap"/);
     assert.doesNotMatch(journey.render(),/data-kind="pain"/);
-    assert.match(calendar.visitSummary(),/Underkäke · Tand 7 · vänster · Glapp 2\/5/);
+    assert.match(calendar.visitSummary(),/Underkäke · Vänster andra kindtanden · 37 · Glapp 2\/5/);
     actions['tray-jaw']({jaw:'upper'});
     assert.doesNotMatch(journey.render(),/data-kind="gap"/);
     assert.equal(ctx.sched.curIdx,original);
