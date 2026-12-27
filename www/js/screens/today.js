@@ -132,7 +132,7 @@ function wearCard(st, s) {
   const hint = !due && firstDay ? tr('Första dagen · ','First day · ')+fmtDuration(remaining(st,now).left)+tr(' paustid kvar',' break time left') : !due ? tr('Ingen paustid kvar','No break time left') : due>=parseDate(addDays(today,1)).getTime() ? tr('Målet är nått','Goal reached') : tr('Sätt tillbaka senast ','Put back by ')+fmtTime(due);
   return `<section class="dial-card ${o?'outside':''}">
     <button class="dial-link" data-act="timeline" title="${t('Visa dagens tidslinje')}">
-      ${glassRing({at:now,worn:d.worn,goal,start:o?.s||0,finish:b?.finish||0,interval:st.settings.outMinutes*60000})}
+      ${glassRing({at:now,worn:d.worn,goal,clock:{since:st.wearSince,out:st.out.map(p=>[p.s,p.e??null])},start:o?.s||0,finish:b?.finish||0,interval:st.settings.outMinutes*60000})}
       <span class="dial-text"><span class="date-kicker">${b?(now>=b.finish?t('Pausen är slut'):tr('Paus kvar','Break remaining')):o?t('Skenan är ute'):t('Bärtid idag')}</span>
       <strong class="num" ${b?'data-finish="'+b.finish+'"':o?'data-elapsed="'+o.s+'"':''}>${b?countdown(b.finish,now):o?clock(now-o.s):fmtDuration(d.worn,{short:true})}</strong>
       <span class="small soft">${b?tr('Paus till ','Break until ')+fmtTime(b.finish):o?t`sedan ${fmtTime(o.s)}`:tr('av ','of ')+fmtDuration(goal)}</span>
