@@ -7,6 +7,7 @@
 - Gör minsta sammanhängande ändring som löser uppgiften. Återanvänd befintlig kod, struktur och komponenter. Ingen orelaterad refaktorering, nya beroenden eller ändring av fungerande delar.
 - Använd inte underagenter för små uppgifter. Undvik upprepade sökningar, byggen och analyser när tidigare resultat räcker. Begränsa loggar till relevanta fel och sammanfattningar.
 - Använd webbläsarstyrning för att själv utföra efterfrågade ändringar på externa tjänster som App Store Connect när det är möjligt.
+- Håll butikstexter och bilder i App Store tydliga och professionella. Följ appens visuella identitet.
 - Arbeta självständigt. Fråga vid avgörande oklarheter, betydande designbeslut eller risk för dataförlust. Utöka inte omfattningen utan godkännande.
 - Koden är facit. Uppdatera dokumentationen om ändringen gör den felaktig, men kopiera inte information mellan dokument.
 
@@ -15,9 +16,11 @@
 - Ny synlig text ska följa befintlig svensk/engelsk översättning. Bevara ljus/mörk design, tillgänglighet och stöd för minskad rörelse.
 - Kör riktade tester för berörd logik, sedan `npm test` för kodändringar där det går. Kontrollera UI i mobil vy vid visuella ändringar; native-funktioner kräver vid behov enhetstest eller iOS/watchOS-kompilering. Dokumentändringar behöver normalt bara dokumentkontroll.
 - Publicera inte till TestFlight, ändra inte hemligheter och kör inte distributionsbygget utan uttrycklig begäran.
+- När Kenny uttryckligen ber om ett TestFlight-bygge, starta arbetsflödet `iPhone-appen till TestFlight` från `main` i Codemagic via webbläsaren.
 - Kontrollera slutlig diff: bara relevanta ändringar, inga överflödiga filer. Redovisa kort vad som ändrats, vad som faktiskt verifierats och vad som återstår. Påstå inte att tester körts om de inte har det.
 
 ## GitHub
+- GitHub `main` är huvudkällan. Utveckla i första hand i Codex Cloud så att arbetet kan fortsätta utan lokala filer på Kennys dator.
 - Utgå från senaste `main` på GitHub inför varje uppgift. Synka arbetskopian utan att skriva över lokalt arbete. Skapa inga nya grenar om inte Kenny ber om det.
 - När uppgiften är klar och relevanta kontroller har gått igenom, gör automatiskt en commit med en kort beskrivning och pusha direkt till `main` på GitHub, om Kenny inte har bett om något annat.
 - Ta med färdiga ändringar som hör till uppgiften, oavsett om Kenny eller Codex gjort dem. Kontrollera även vilka tidigare commits som följer med. Använd aldrig force-push.

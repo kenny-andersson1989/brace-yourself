@@ -14,6 +14,7 @@
 
 ## Rörelse, layout och tillgänglighet
 - Använd befintliga animationer och `www/js/motion.js` (`allowsMotion()`). Animera bara den del som ändras (t.ex. den tryckta skenan, inte hela listan). Undvik att montera om hela interaktiva komponenter i onödan.
+- På Överblick är den klassiska glasringen med två animerade kometer (`classic`) den föredragna bärtidsringen. Kristallringen (`crystal`) finns kvar som alternativ i `www/js/wearRing.js`.
 - Respektera `prefers-reduced-motion`; undvik onödig animation när vyn inte syns. Behåll fungerande timer-/renderingslivscykel, inklusive 3D-skenan och bärtidsringen.
 - Respektera safe areas, liten iPhone, större text, tangentbord och innehåll som behöver skrolla. Behåll semantiska knappar, tillgängliga namn, fokus och status som inte enbart uttrycks med färg.
 - Ny svensk UI-text via `t()`/taggad mall eller `tn()` med motsvarande nyckel i `www/js/lang/en.js`. Befintlig `tr(sv, en)` används där inlineöversättning passar. Native-texter ska fungera på båda språken.
