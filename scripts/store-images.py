@@ -34,12 +34,16 @@ for udid in (phone,watch):
     sim("bootstatus",udid,"-b")
 
 swift=Path("ios/App/BraceWatch/BraceWatch.swift")
-swift.write_text(swift.read_text().replace("WCSession.default.delegate=self\n        WCSession.default.activate()", """
-        index=8
-        total=24
-        english=ProcessInfo.processInfo.arguments.contains("english")
-        start=(Date().timeIntervalSince1970-735)*1000
-""").replace("if pending { return }","return"))
+watch_source=swift.read_text()
+activation="WCSession.default.delegate = self\n        WCSession.default.activate()"
+guard="guard !pending else { return }"
+assert activation in watch_source and guard in watch_source
+swift.write_text(watch_source.replace(activation, """
+        let now = Date().timeIntervalSince1970 * 1000
+        state = Snapshot(data:["index":8, "total":24, "goal":22, "theme":"green",
+            "english":ProcessInfo.processInfo.arguments.contains("english"),
+            "start":now-735000, "until":now+1065000])
+""").replace(guard,"return"))
 sp.run(["xcodebuild","-quiet","-project","ios/App/App.xcodeproj","-scheme","App",
         "-configuration","Debug","-destination","platform=iOS Simulator,id="+phone,
         "-derivedDataPath","Derived","CODE_SIGNING_ALLOWED=NO","build"],check=True)
@@ -60,7 +64,7 @@ import {setup as sampleSetup, defaults as sampleDefaults} from './store.js';
 import {todayStr as sampleDay,addDays as sampleAdd} from './dates.js';
 const date=sampleDay();
 ctx.state=sampleSetup(sampleDefaults(),{total:24,current:8,interval:7,wearGoal:22,startedOn:sampleAdd(date,-5),changeTime:'20:00'});
-Object.assign(ctx.state.settings,{lang:'LANGUAGE',mode:'dark',theme:'aurora',deferNotifications:true});
+Object.assign(ctx.state.settings,{lang:'LANGUAGE',mode:'dark',theme:'green',deferNotifications:true});
 ctx.state.wearSince=+new Date(sampleAdd(date,-54)+'T00:00:00');
 ctx.state.appointments=[{id:'sample',date:sampleAdd(date,3),time:'14:30',title:'LANGUAGE'==='sv'?'Tandläkarbesök':'Dentist appointment'}];
 ctx.state.notes[7]={marks:{upper:{1:{kind:'pain',level:2},7:{kind:'gap',level:2}}}};
