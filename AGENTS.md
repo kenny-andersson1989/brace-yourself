@@ -20,3 +20,4 @@
 - När uppgiften är klar och relevanta kontroller har gått igenom, gör automatiskt en commit med en kort beskrivning och pusha direkt till `main` på GitHub, om Kenny inte har bett om något annat.
 - Ta med färdiga ändringar som hör till uppgiften, oavsett om Kenny eller Codex gjort dem. Kontrollera även vilka tidigare commits som följer med. Använd aldrig force-push.
 - Verifiera att rätt commit finns på `main` och redovisa kort commit-id. Om uppladdningen uteblir, ange orsaken och vad som finns kvar lokalt.
+- När ett TestFlight-bygge har bekräftats, tagga den byggda commiten enligt [releaseguiden](RELEASE-SV.md#efter-testflight). Om commit-id saknas, be Kenny om det från Codemagic.

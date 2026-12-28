@@ -39,3 +39,9 @@ Använd det manuella arbetsflödet verify-ios i Codemagic för att kompilera uta
 6. Välj Fortsätt utan påminnelser under introduktionen. En paus ska gå att starta utan systemfråga. Aktivera påminnelser i Inställningar och kontrollera att frågan visas en gång. Öppna en bytesnotis, bekräfta skenbytet och ta en frontbild. Kontrollera att bilden kopplas till rätt skena.
 7. Prova centrering, jämförelse och film med flera frontbilder, även två från samma skena. Kontrollera att originalen finns kvar. Testa milstolparna vid 25, 50, 75 och 100 procent samt dagens bärtidsmål med och utan Minskad rörelse.
 8. Kontrollera små och stora iPhone-skärmar med säkra marginaler och tangentbord. Mät energianvändningen i Instruments vid öppen överblick, öppen pausväljare och låst skärm. Kontrollera att animationerna vilar när de döljs.
+
+## Efter TestFlight
+
+1. Kontrollera version och byggnummer i TestFlight och matcha dem med rätt bygge i Codemagic. Hämta commit-id från det bygget. Gissa aldrig utifrån senaste commit på `main`.
+2. Skapa en annoterad Git-tagg på den byggda commiten med formatet `v<version>-build.<byggnummer>`. Exempelvis får 1.0.1 (30) taggen `v1.0.1-build.30`.
+3. Pusha enbart den taggen till GitHub och verifiera att den pekar på rätt commit. Om taggen redan finns, kontrollera den och rapportera eventuella avvikelser utan att flytta den.
