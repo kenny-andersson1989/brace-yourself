@@ -3,7 +3,7 @@ import { fmtDuration } from './dates.js';
 import { mountComets } from './ringComets.js';
 import { crystalRing } from './crystalRing.js';
 
-const overviewStyle = 'crystal'; // 'classic' restores the ring with comets.
+const overviewStyle = 'classic'; // 'crystal' switches to animated reflections.
 
 const clamp = n => Math.min(1, Math.max(0, n));
 let last = null;
