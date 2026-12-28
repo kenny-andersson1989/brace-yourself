@@ -15,3 +15,8 @@
 - Kör riktade tester för berörd logik, sedan `npm test` för kodändringar där det går. Kontrollera UI i mobil vy vid visuella ändringar; native-funktioner kräver vid behov enhetstest eller iOS/watchOS-kompilering. Dokumentändringar behöver normalt bara dokumentkontroll.
 - Publicera inte till TestFlight, ändra inte hemligheter och kör inte distributionsbygget utan uttrycklig begäran.
 - Kontrollera slutlig diff: bara relevanta ändringar, inga överflödiga filer. Redovisa kort vad som ändrats, vad som faktiskt verifierats och vad som återstår. Påstå inte att tester körts om de inte har det.
+
+## GitHub
+- När uppgiften är klar och relevanta kontroller har gått igenom, gör automatiskt en commit med en kort beskrivning och pusha till uppgiftens gren på GitHub, om Kenny inte har bett om något annat.
+- Ta bara med uppgiftens egna ändringar. Kontrollera även vilka tidigare commits som skulle följa med. Pusha aldrig med force eller direkt till huvudgrenen utan uttrycklig begäran.
+- Kontrollera att rätt commit finns på GitHub. Redovisa gren och kort commit-id. Om uppladdningen uteblir, ange orsaken och vad som finns kvar lokalt.
