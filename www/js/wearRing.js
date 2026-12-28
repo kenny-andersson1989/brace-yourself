@@ -1,6 +1,9 @@
 import { allowsMotion, motionPreference, previewMode, updateNumber } from './motion.js';
 import { fmtDuration } from './dates.js';
 import { mountComets } from './ringComets.js';
+import { crystalRing } from './crystalRing.js';
+
+const overviewStyle = 'crystal'; // 'classic' restores the ring with comets.
 
 const clamp = n => Math.min(1, Math.max(0, n));
 let last = null;
@@ -42,16 +45,16 @@ export function dayRingState(clock,now){
   }
   return {from,fraction,breaks};
 }
-function pauseArcs(clock,now){
-  return dayRingState(clock,now).breaks.map(p=>`<circle cx="110" cy="110" r="91.5"
-    stroke="white" stroke-width="14" pathLength="100" stroke-dasharray="${(p.to-p.from)*100} 100"
+function pauseArcs(breaks,width){
+  return breaks.map(p=>`<circle cx="110" cy="110" r="91.5"
+    stroke="white" stroke-width="${width}" pathLength="100" stroke-dasharray="${(p.to-p.from)*100} 100"
     stroke-dashoffset="${-p.from*100}" transform="rotate(-90 110 110)"/>`).join('');
 }
 function paintClock(ring,data,now){
   const state=dayRingState(data.clock,now);
   paint(ring,state.fraction,state.from);
   const mask=ring.querySelector('#pause-history-mask');
-  const arcs=pauseArcs(data.clock,now);
+  const arcs=pauseArcs(state.breaks,ring.querySelector('.dial-progress').getAttribute('stroke-width'));
   if(mask.innerHTML!==arcs)mask.innerHTML=arcs;
 }
 
@@ -68,11 +71,15 @@ export function glassRing(data) {
   const state=ringState(data,data.at);
   const clock=data.clock?dayRingState(data.clock,data.at):null;
   const fraction=clock?.fraction??state.fraction;
+  const attributes=`data-mode-ring="${clock?'wear':state.mode}" ${clock?'data-clock=\''+JSON.stringify(data.clock)+'\'':''} data-time="${data.at}" data-worn="${data.worn}" data-goal="${data.goal}" data-out="${data.start}" data-until="${data.finish}" data-interval="${data.interval}"`;
+  if(clock && overviewStyle==='crystal'){
+    return crystalRing(attributes,clock,pauseArcs(clock.breaks,22));
+  }
   const sparks=Array.from({length:8},(_,i)=>
     `<g transform="rotate(${i*45+18} 110 110)"><path class="ring-spark" style="--delay:${i*115}ms" d="M110 8l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8Z"/></g>`).join('');
-  return `<svg class="glass-ring" data-mode-ring="${clock?'wear':state.mode}" ${clock?'data-clock=\''+JSON.stringify(data.clock)+'\'':''} data-time="${data.at}" data-worn="${data.worn}" data-goal="${data.goal}" data-out="${data.start}" data-until="${data.finish}" data-interval="${data.interval}" viewBox="0 0 220 220" fill="none" aria-hidden="true">
+  return `<svg class="glass-ring" ${attributes} viewBox="0 0 220 220" fill="none" aria-hidden="true">
     <defs>
-      ${clock?`<mask id="pause-history-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="220" height="220">${pauseArcs(data.clock,data.at)}</mask>`:''}
+      ${clock?`<mask id="pause-history-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="220" height="220">${pauseArcs(clock.breaks,14)}</mask>`:''}
       <linearGradient id="glass-color" x1="0" y1="0" x2="1" y2=".85">
         <stop stop-color="currentColor"/><stop offset=".48" class="ring-shade"/><stop offset="1" class="ring-tail" stop-color="currentColor"/>
       </linearGradient>
@@ -193,7 +200,7 @@ export function mountRing(first, onGoal) {
   if(data.clock)paintClock(ring,data,Date.now());
   else applyState(ring,state);
   if(previewMode==='ring')ring.classList.add('preview-orbits');
-  session.comets=mountComets(ring,motionPreference);
+  if(!ring.classList.contains('crystal'))session.comets=mountComets(ring,motionPreference);
   // Keep the reflections in phase across the automatic 30-second redraw.
   const now=Date.now();
   const card=ring.closest('.dial-card');

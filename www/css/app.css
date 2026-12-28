@@ -1538,6 +1538,21 @@ body {
 [data-mode=light] .glass-ring[data-clock] { --ring-break:#d38239 }
 .glass-ring .ring-hours { font-weight:500; letter-spacing:0; pointer-events:none }
 
+.crystal-pulse { opacity:.48; transform-origin:center; animation:crystal-breathe 6.6s ease-in-out var(--energy-offset,0s) infinite }
+.crystal-glint { transform-origin:110px 110px; animation:crystal-lap var(--lap) linear var(--start) infinite }
+.crystal-flare { animation:crystal-shine var(--flare) ease-in-out var(--phase) infinite }
+body:has(.sheet,.overlay) .crystal :is(.crystal-pulse,.crystal-glint,.crystal-flare) { animation-play-state:paused }
+@keyframes crystal-breathe {
+  0%,100% { opacity:.24; transform:scale(.97) }
+  50% { opacity:.88; transform:scale(1.02) }
+}
+@keyframes crystal-lap { to { transform:rotate(360deg) } }
+@keyframes crystal-shine {
+  0%,100% { opacity:.48; transform:scale(.55,.65) }
+  42% { opacity:1; transform:scale(1.18,1.08) }
+  72% { opacity:.72; transform:scale(.84,1.3) }
+}
+
 /* A soft stretch as the switch thumb travels, followed by a gentle settle. */
 .switch input { transition:background .38s ease, box-shadow .38s ease }
 .switch input::after { transition:transform .45s cubic-bezier(.22,.8,.25,1), background .38s ease; box-shadow:0 2px 5px #0002 }
