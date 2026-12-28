@@ -17,6 +17,6 @@
 - Kontrollera slutlig diff: bara relevanta ändringar, inga överflödiga filer. Redovisa kort vad som ändrats, vad som faktiskt verifierats och vad som återstår. Påstå inte att tester körts om de inte har det.
 
 ## GitHub
-- När uppgiften är klar och relevanta kontroller har gått igenom, gör automatiskt en commit med en kort beskrivning och pusha till uppgiftens gren på GitHub, om Kenny inte har bett om något annat.
-- Ta bara med uppgiftens egna ändringar. Kontrollera även vilka tidigare commits som skulle följa med. Pusha aldrig med force eller direkt till huvudgrenen utan uttrycklig begäran.
-- Kontrollera att rätt commit finns på GitHub. Redovisa gren och kort commit-id. Om uppladdningen uteblir, ange orsaken och vad som finns kvar lokalt.
+- När uppgiften är klar och relevanta kontroller har gått igenom, gör automatiskt en commit med en kort beskrivning och pusha direkt till `main` på GitHub, om Kenny inte har bett om något annat.
+- Ta med färdiga ändringar som hör till uppgiften, oavsett om Kenny eller Codex gjort dem. Kontrollera även vilka tidigare commits som följer med. Använd aldrig force-push.
+- Verifiera att rätt commit finns på `main` och redovisa kort commit-id. Om uppladdningen uteblir, ange orsaken och vad som finns kvar lokalt.
