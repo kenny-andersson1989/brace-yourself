@@ -36,7 +36,7 @@ export function defaults() {
       chewieDays: 2,
       chewieTimes: ['08:00', '13:00', '19:00'],
       reorderAt: 2,        // påminn om beställning när så här många skenor är kvar
-      pauseMinutes: 30,    // senaste tiden på paushjulet
+      pauseMinutes: 15,    // förvald tid för pausrelaterade snabbval
       calendar: false,     // bytesdagar och besök i iPhonens kalender
       theme: 'green',      // green | blue | beige | lavender | red | aurora
       mode: 'auto',        // auto (som telefonen) | dark | light

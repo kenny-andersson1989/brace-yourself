@@ -62,7 +62,7 @@ test('paushjulet minns senaste tiden oberoende av påminnelseintervall och gamla
   const st = treatment();
   st.settings.breaks={lunch:15};
   st.settings.outMinutes=10;
-  assert.equal(preferredPause(st.settings),30);
+  assert.equal(preferredPause(st.settings),15);
   const started=startBreak(st,37);
   assert.equal(preferredPause(fromSaved(started).settings),37);
   assert.equal(started.settings.outMinutes,10);

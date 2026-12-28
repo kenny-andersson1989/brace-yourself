@@ -1,6 +1,6 @@
 import { tr } from './changes.js';
 import { fmtTime, fmtDuration, todayStr, parseDate } from './dates.js';
-import { arcMinutes, dialDelta, projectedGoal, forecast, maxPause, preferredPause } from './routine.js';
+import { arcMinutes, dialDelta, projectedGoal, forecast, maxPause } from './routine.js';
 import { haptic, isNative } from './native.js';
 import { icon, openSheet } from './ui.js';
 import { t } from './i18n.js';
@@ -38,7 +38,7 @@ export function goalText(state,end,now=Date.now()) {
 export function openPauseDial(state, start) {
   const title = tr('Hur lång paus?', 'How long is your break?');
   const label = tr('Paus i minuter','Break in minutes');
-  let value = preferredPause(state.settings);
+  let value = 15;
   let timer, lastMinute;
   const panel = openSheet(`
     <div class="between"><h2 class="h2">${title}</h2>
