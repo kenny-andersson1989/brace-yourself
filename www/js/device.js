@@ -6,7 +6,7 @@ import { remaining, activeBreak, startBreak, preferredPause, extendBreak } from 
 import { plugin } from './native.js';
 import { schedule } from './schedule.js';
 import * as wear from './wear.js';
-import { todayStr, at } from './dates.js';
+import { todayStr, at, parseDate } from './dates.js';
 import { t, getLang } from './i18n.js';
 
 // Det widgeten, Live Activity och snabbvalen behöver. Läses av BracePayload i WearShared.swift.
@@ -15,7 +15,18 @@ export function payload(state, now = Date.now()) {
   const s = schedule(state, todayStr(new Date(now)));
   if (!s) return null;
   const o = wear.currentOut(state);
+  const midnight = +parseDate(todayStr(new Date(now)));
+  const from = Math.max(midnight, state.wearSince || midnight);
+  // A stable origin lets the watch tick locally without a bridge write every second.
+  const closed = state.out.reduce((sum, p) => sum + (p.e == null ? 0 :
+    Math.max(0, Math.min(now,p.e) - Math.max(from,p.s))), 0);
+  const week = wear.lastDays(state,8,now).slice(0,7)
+    .map(d => d.partial || d.worn == null ? -1 : d.worn);
   return {
+    watch: state.retainer ? null : {
+      origin: from + closed, day: midnight, goal: state.settings.wearGoal,
+      theme: state.settings.theme || 'green', week,
+    },
     v: 1,
     idx: s.curIdx + 1,
     total: s.total,

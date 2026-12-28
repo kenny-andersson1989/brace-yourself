@@ -6,6 +6,7 @@
 - Läs [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) när du behöver hitta rätt kod eller förstå dataflödet, och [docs/DESIGN.md](docs/DESIGN.md) vid UI-, tema- eller animationsarbete. Läs inte båda rutinmässigt.
 - Gör minsta sammanhängande ändring som löser uppgiften. Återanvänd befintlig kod, struktur och komponenter. Ingen orelaterad refaktorering, nya beroenden eller ändring av fungerande delar.
 - Använd inte underagenter för små uppgifter. Undvik upprepade sökningar, byggen och analyser när tidigare resultat räcker. Begränsa loggar till relevanta fel och sammanfattningar.
+- Använd webbläsarstyrning för att själv utföra efterfrågade ändringar på externa tjänster som App Store Connect när det är möjligt.
 - Arbeta självständigt. Fråga vid avgörande oklarheter, betydande designbeslut eller risk för dataförlust. Utöka inte omfattningen utan godkännande.
 - Koden är facit. Uppdatera dokumentationen om ändringen gör den felaktig, men kopiera inte information mellan dokument.
 
@@ -17,6 +18,7 @@
 - Kontrollera slutlig diff: bara relevanta ändringar, inga överflödiga filer. Redovisa kort vad som ändrats, vad som faktiskt verifierats och vad som återstår. Påstå inte att tester körts om de inte har det.
 
 ## GitHub
+- Utgå från senaste `main` på GitHub inför varje uppgift. Synka arbetskopian utan att skriva över lokalt arbete. Skapa inga nya grenar om inte Kenny ber om det.
 - När uppgiften är klar och relevanta kontroller har gått igenom, gör automatiskt en commit med en kort beskrivning och pusha direkt till `main` på GitHub, om Kenny inte har bett om något annat.
 - Ta med färdiga ändringar som hör till uppgiften, oavsett om Kenny eller Codex gjort dem. Kontrollera även vilka tidigare commits som följer med. Använd aldrig force-push.
 - Verifiera att rätt commit finns på `main` och redovisa kort commit-id. Om uppladdningen uteblir, ange orsaken och vad som finns kvar lokalt.

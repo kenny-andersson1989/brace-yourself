@@ -11,7 +11,16 @@ let braceAppGroup = "group.se.braceyourself.app"
 let braceEventsNotification = Notification.Name("BraceYourselfEvents")
 
 /// Det webbappen skickar med WidgetData.set (payload() i www/js/device.js). Tider i millisekunder.
+struct WatchSummary: Codable {
+    var origin: Double
+    var day: Double
+    var goal: Double
+    var theme: String
+    var week: [Double]
+}
+
 struct BracePayload: Codable {
+    var watch: WatchSummary? = nil
     var idx: Int                // nuvarande skena, räknat från 1
     var total: Int
     var next: String? = nil     // nästa bytesdag ÅÅÅÅ-MM-DD, saknas för sista skenan
@@ -122,6 +131,18 @@ enum BraceStore {
         if out && p.retainer != nil { return .retainer }
         if (p.out != nil) == out { return .already }
         let now = nowMs().rounded()
+        if !out, let start = p.out, var summary = p.watch {
+            let midnight = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970 * 1000
+            if summary.day != midnight {
+                summary.day = midnight
+                summary.origin = midnight
+                summary.week = []
+            }
+            if now - start >= 60000 {
+                summary.origin += max(0, now - max(start, midnight))
+            }
+            p.watch = summary
+        }
         if !out, let balance = p.pauseLeft, let start = p.pauseAt {
             p.pauseLeft = max(0,balance - max(0,now-start))
         }

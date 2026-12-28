@@ -6,6 +6,31 @@ import { todayStr, addDays } from '../www/js/dates.js';
 
 const base = () => setup(defaults(), { total: 20, interval: 10, current: 3, startedOn: addDays(todayStr(), -4), wearGoal: 22, changeTime: '20:00' });
 
+test('Watch räknar från spårningsstart, fryser under paus och följer temat', () => {
+  const st = base(), hour = 3600000;
+  const zero = +new Date().setHours(0,0,0,0);
+  st.wearSince = zero + hour;
+  st.settings.theme = 'lavender';
+  st.out = [{s:zero+2*hour,e:zero+3*hour},{s:zero+5*hour,e:null}];
+  const p = payload(st,zero+6*hour);
+  assert.equal(p.out-p.watch.origin,3*hour);
+  assert.equal(p.watch.theme,'lavender');
+  assert.equal(p.watch.goal,22);
+  assert.deepEqual(p.watch.week,Array(7).fill(-1));
+  assert.deepEqual(payload(st,zero+7*hour).watch,p.watch);
+  assert.equal(payload({...st,retainer:{time:'21:00'}},zero+7*hour).watch,null);
+});
+
+test('Watch delar en paus vid midnatt och skickar endast sju avslutade dygn', () => {
+  const st = base(), zero = +new Date().setHours(0,0,0,0);
+  st.wearSince = zero - 10*86400000;
+  st.out = [{s:zero-600000,e:zero+300000}];
+  const w = payload(st,zero+3600000).watch;
+  assert.equal(w.origin,zero+300000);
+  assert.equal(w.week.length,7);
+  assert.equal(w.week[6],zero - +new Date().setHours(-24,0,0,0) - 600000);
+});
+
 test('händelser från widget och Siri läggs in i ordning', () => {
   const t = Date.now() - 3600000;
   const { state, tab } = applyEvents(base(), [{ t: 'out', at: t }, { t: 'in', at: t + 20 * 60000 }, { t: 'tab', v: 'foton' }]);

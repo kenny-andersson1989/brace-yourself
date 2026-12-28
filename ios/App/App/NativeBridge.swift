@@ -196,7 +196,7 @@ class BridgeViewController: CAPBridgeViewController {
 
 import WatchConnectivity
 
-// Only sync the current numbered aligner and timer. Photos and notes stay on the phone.
+// Share only schedule and wear summaries. Photos and notes stay on the phone.
 final class PhoneLink: NSObject, WCSessionDelegate {
     static let shared = PhoneLink()
     func activate() {
@@ -206,7 +206,17 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     }
     private func snapshot() -> [String:Any] {
         guard let p = BraceStore.load(), p.retainer == nil else { return ["index":0] }
-        return ["index":p.idx,"total":p.total,"start":p.out ?? 0.0,"english":p.lang == "en"]
+        var result: [String:Any] = ["index":p.idx,"total":p.total,"start":p.out ?? 0.0,
+            "english":p.lang == "en", "until":p.until ?? 0, "next":p.next ?? "",
+            "finish":p.finish ?? "", "minutes":p.pauseMinutes ?? 30]
+        if let w = p.watch {
+            result["origin"] = w.origin
+            result["day"] = w.day
+            result["goal"] = w.goal
+            result["theme"] = w.theme
+            result["week"] = w.week
+        }
+        return result
     }
     func publish() {
         guard WCSession.isSupported() else { return }
@@ -219,7 +229,9 @@ final class PhoneLink: NSObject, WCSessionDelegate {
     func sessionDidDeactivate(_ session:WCSession) { activate() }
     func session(_ session:WCSession,didReceiveMessage message:[String:Any],replyHandler:@escaping ([String:Any])->Void) {
         DispatchQueue.main.async {
-            if let desired = message["out"] as? Bool, BraceStore.load()?.retainer == nil {
+            if let desired = message["out"] as? Bool, let current = BraceStore.load(),
+               current.retainer == nil,
+               (message["expected"] as? Double ?? (current.out ?? 0)) == (current.out ?? 0) {
                 if case .changed = BraceStore.setOut(desired) {
                     QuickActions.update()
                     WearActivity.sync()
