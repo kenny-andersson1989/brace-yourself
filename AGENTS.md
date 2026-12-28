@@ -1,0 +1,17 @@
+# Brace Yourself – instruktioner för kodagenter
+
+## Arbetssätt
+- Svara Kenny på svenska, kort och direkt. Visa inte kod om den inte efterfrågas.
+- Läs uppgiften och sök efter berörda symboler/filer först. Läs endast nödvändiga delar; undvik hela repo-genomgångar, genererade filer, binärer, leverantörskod och stora terminalutskrifter.
+- Läs [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) när du behöver hitta rätt kod eller förstå dataflödet, och [docs/DESIGN.md](docs/DESIGN.md) vid UI-, tema- eller animationsarbete. Läs inte båda rutinmässigt.
+- Gör minsta sammanhängande ändring som löser uppgiften. Återanvänd befintlig kod, struktur och komponenter. Ingen orelaterad refaktorering, nya beroenden eller ändring av fungerande delar.
+- Använd inte underagenter för små uppgifter. Undvik upprepade sökningar, byggen och analyser när tidigare resultat räcker. Begränsa loggar till relevanta fel och sammanfattningar.
+- Arbeta självständigt. Fråga vid avgörande oklarheter, betydande designbeslut eller risk för dataförlust. Utöka inte omfattningen utan godkännande.
+- Koden är facit. Uppdatera dokumentationen om ändringen gör den felaktig, men kopiera inte information mellan dokument.
+
+## Kvalitet och säkerhet
+- Bevara lokal, kontofri drift och befintliga användardata, inklusive historik, foton och säkerhetskopior. Ändra inte lagringsformat, signering, behörigheter eller delad native-data utan motiverat behov och kontroll av följdeffekter.
+- Ny synlig text ska följa befintlig svensk/engelsk översättning. Bevara ljus/mörk design, tillgänglighet och stöd för minskad rörelse.
+- Kör riktade tester för berörd logik, sedan `npm test` för kodändringar där det går. Kontrollera UI i mobil vy vid visuella ändringar; native-funktioner kräver vid behov enhetstest eller iOS/watchOS-kompilering. Dokumentändringar behöver normalt bara dokumentkontroll.
+- Publicera inte till TestFlight, ändra inte hemligheter och kör inte distributionsbygget utan uttrycklig begäran.
+- Kontrollera slutlig diff: bara relevanta ändringar, inga överflödiga filer. Redovisa kort vad som ändrats, vad som faktiskt verifierats och vad som återstår. Påstå inte att tester körts om de inte har det.
