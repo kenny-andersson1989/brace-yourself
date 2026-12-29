@@ -6,6 +6,7 @@ import { icon, esc, toast, openSheet } from './ui.js';
 import { todayStr } from './dates.js';
 import { haptic, plugin } from './native.js';
 import { t } from './i18n.js';
+import { allowsMotion } from './motion.js';
 
 // Vinklarnas namn sparas på svenska i ANGLES och översätts när de visas.
 export const angleLabel = (id) => t(ANGLES.find((a) => a.id === id)?.label || '');
@@ -74,12 +75,14 @@ export function openCapture({idx,title,onDone}) {
         </div>
       </div>
       <div class="bottom">
-        <div data-c="ghostrow" class="seg">
-          <button data-c="guide" aria-pressed="true">${tr('Guide','Guide')}</button>
-          <button data-c="previous" class="hidden" aria-pressed="false">${tr('Förra fotot','Last photo')}</button>
-          <button data-c="off" aria-pressed="false">${tr('Av','Off')}</button>
+        <div data-c="shootrow" class="camera-controls">
+          <div class="seg camera-guides">
+            <button data-c="guide" aria-pressed="true">${tr('Guide','Guide')} ${icon('check',14)}</button>
+            <button data-c="previous" class="hidden" aria-pressed="false">${tr('Förra fotot','Last photo')}</button>
+          </div>
+          <button class="shutter" data-c="shoot" aria-label="${t('Ta foto')}" disabled></button>
+          <button class="plain capture-tips" data-c="tips">${tr('Fototips','Photo tips')}</button>
         </div>
-        <div data-c="shootrow"><button class="plain capture-tips" data-c="tips">${tr('Fototips','Photo tips')}</button><button class="shutter" data-c="shoot" aria-label="${t('Ta foto')}" disabled></button></div>
         <div class="grid2 hidden" data-c="reviewrow">
           <button class="btn ghost" data-c="retake">${t('Ta om')}</button>
           <button class="btn" data-c="use">${icon('check', 18, 2)} ${t('Använd')}</button>
@@ -101,16 +104,23 @@ export function openCapture({idx,title,onDone}) {
 
   // Samma utsnitt för video och tidigare foto, även om det tidigare fotot togs i andra orienteringen.
   function resizeFrame() {
-    const ratio = mode === 'previous' && ghost.naturalHeight ? ghost.naturalWidth / ghost.naturalHeight : 0;
-    if (!ratio) {
-      frame.style.width = frame.style.height = '';
-      return;
-    }
-    frame.style.width = Math.min(stage.clientWidth, stage.clientHeight * ratio) + 'px';
-    frame.style.height = Math.min(stage.clientHeight, stage.clientWidth / ratio) + 'px';
+    const width = stage.clientWidth;
+    const height = stage.clientHeight;
+    const ratio = mode === 'previous' && ghost.naturalHeight ? ghost.naturalWidth / ghost.naturalHeight : 16/9;
+    frame.style.width = Math.min(width, height * ratio) + 'px';
+    frame.style.height = mode === 'previous' ? Math.min(height, width / ratio) + 'px' : '100%';
   }
   const frameObserver = new ResizeObserver(resizeFrame);
   frameObserver.observe(stage);
+  const orientation = matchMedia('(orientation: landscape)');
+  let rotation;
+  function softenRotation() {
+    rotation?.cancel();
+    if (allowsMotion() && !document.hidden && (ready || preview)) {
+      rotation = stage.animate([{ opacity:.82 }, { opacity:1 }], { duration:200, easing:'ease-out' });
+    }
+  }
+  orientation.addEventListener('change', softenRotation);
   // Capacitor på iOS returnerar ett handtag direkt, medan webbproxyer kan returnera ett löfte.
   const shutterListener = Promise.resolve()
     .then(() => hardware?.addListener?.('shutter', () => control('shoot').click()))
@@ -131,11 +141,10 @@ export function openCapture({idx,title,onDone}) {
     show(control('nocam'),!starting && !stream && !preview);
     show(control('reviewrow'),!!preview);
     show(control('shootrow'),live);
-    show(control('ghostrow'),live);
     show($('.bottom'),!!preview || live);
     control('flip').disabled=!!preview;
     control('hint').textContent=preview?t('Fotot du just tog'):live?teethCue():'';
-    for(const key of ['guide','previous','off'])control(key).setAttribute('aria-pressed',String(mode===key));
+    for(const key of ['guide','previous'])control(key).setAttribute('aria-pressed',String(mode===key));
     resizeFrame();
     syncShutter();
   }
@@ -219,6 +228,8 @@ export function openCapture({idx,title,onDone}) {
     ++request;
     stopCamera();
     frameObserver.disconnect();
+    orientation.removeEventListener('change', softenRotation);
+    rotation?.cancel();
     syncShutter(false);
     shutterListener.then(listener => listener?.remove()).catch(() => {});
     if(preview)URL.revokeObjectURL(preview.url);
@@ -244,8 +255,8 @@ export function openCapture({idx,title,onDone}) {
       facing=facing==='user'?'environment':'user';
       return startCamera();
     }
-    if(['guide','previous','off'].includes(action)){
-      mode=action;
+    if(action==='guide'||action==='previous'){
+      mode=mode===action?'off':action;
       return refresh();
     }
     if(action==='retake')return endReview();
