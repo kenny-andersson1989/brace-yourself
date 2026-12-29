@@ -2,6 +2,7 @@
 // och bytesdagar och besök i iPhonens kalender (CalendarSync). Webbappen anropar dem från www/js/device.js.
 import UIKit
 import WebKit
+import AVKit
 import Capacitor
 import WidgetKit
 import EventKit
@@ -368,12 +369,63 @@ public class AppBackgroundPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+@objc(CameraControlsPlugin)
+public class CameraControlsPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "CameraControlsPlugin"
+    public let jsName = "CameraControls"
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "setState", returnType: CAPPluginReturnPromise)]
+    private var shutterInteraction: UIInteraction?
+
+    @objc func setState(_ call: CAPPluginCall) {
+        let open = call.getBool("open") ?? false
+        let ready = open && (call.getBool("ready") ?? false)
+        DispatchQueue.main.async {
+            if let controller = self.bridge?.viewController as? BridgeViewController {
+                controller.setCameraOpen(open)
+                if #available(iOS 17.2, *) {
+                    if ready, self.shutterInteraction == nil {
+                        let interaction = AVCaptureEventInteraction { [weak self] event in
+                            if event.phase == .ended { self?.notifyListeners("shutter", data: [:]) }
+                        }
+                        controller.view.addInteraction(interaction)
+                        self.shutterInteraction = interaction
+                    }
+                    (self.shutterInteraction as? AVCaptureEventInteraction)?.isEnabled = ready
+                }
+            }
+            call.resolve()
+        }
+    }
+}
+
 // Samma vy som Capacitor, med appens egna tillägg inlagda.
 class BridgeViewController: CAPBridgeViewController {
+    private var cameraOpen = false
+
+    override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        if UIDevice.current.userInterfaceIdiom != .phone { return super.supportedInterfaceOrientations }
+        return cameraOpen ? .allButUpsideDown : .portrait
+    }
+
+    func setCameraOpen(_ open: Bool) {
+        guard open != cameraOpen else { return }
+        cameraOpen = open
+        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
+        if #available(iOS 16.0, *) {
+            setNeedsUpdateOfSupportedInterfaceOrientations()
+            if !open, let scene = view.window?.windowScene, scene.interfaceOrientation.isLandscape {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
+            }
+        } else {
+            UIViewController.attemptRotationToDeviceOrientation()
+        }
+    }
+
     override open func capacitorDidLoad() {
         webView?.isOpaque = true
         webView?.underPageBackgroundColor = webView?.backgroundColor
         bridge?.registerPluginInstance(AppBackgroundPlugin())
+        bridge?.registerPluginInstance(CameraControlsPlugin())
         bridge?.registerPluginInstance(ClinicSearchPlugin())
         bridge?.registerPluginInstance(WidgetDataPlugin())
         bridge?.registerPluginInstance(CalendarSyncPlugin())

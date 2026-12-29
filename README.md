@@ -28,7 +28,7 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 - **Bärtid:** knapp för att ta ut och sätta i skenan, dagens bärtid, tid ute mot målet, veckokurva och
   snitt. Glömd tid ute kan läggas till i efterhand.
 
-- **Fotodagbok:** ett foto framifrån med valfri ansiktsguide, jämförelse före/efter med reglage, bildspel och en film att spara eller dela.
+- **Fotodagbok:** ett foto framifrån i stående eller liggande läge, med en helansiktsguide eller förra fotot som stöd. På iOS 17.2 och senare kan volymknapparna användas som avtryckare. Jämför före och efter med reglage, visa bildspel eller spara en film.
 
 - **Min resa:** ömhet 1–5, passform och anteckning per skena, och snittbärtid för varje skena.
 
