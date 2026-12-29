@@ -52,7 +52,7 @@ test('retainerfasen behåller besöken och visar bara aktuella påminnelser', ()
   const st = treatment();
   st.retainer = { since:todayStr(), time:'21:30' };
   const html = render();
-  assert.deepEqual([...html.matchAll(/data-remind="([^"]+)"/g)].map(m=>m[1]),['retainer','appointments']);
+  assert.deepEqual([...html.matchAll(/data-remind="([^"]+)"/g)].map(m=>m[1]),['retainer','appointments','appointmentSoon']);
   assert.match(html,/data-retainer value="21:30"/);
   assert.doesNotMatch(html,/data-break=|data-setting="wearGoal"|data-setting="weeklyReport"/);
   assert.match(html,/data-act="report"/);
@@ -80,6 +80,9 @@ test('påminnelseintervall är tal och tidigare val finns kvar när reglagen sl�
   for(const remind of ['clean','outTooLong'])onSettingChange({dataset:{remind},checked:true});
   assert.match(render(),/data-clean="0" value="08:15"/);
   assert.equal(ctx.state.settings.outMinutes,45);
+  onSettingChange({ dataset:{setting:'changeReminder'},type:'select-one',value:'eveningBefore' });
+  assert.equal(ctx.state.settings.changeReminder,'eveningBefore');
+  assert.match(render(),/value="eveningBefore" selected/);
 });
 
 test('rengöringstips är tillgängliga även utan påminnelser', () => {

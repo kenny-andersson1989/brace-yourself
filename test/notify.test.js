@@ -3,28 +3,35 @@ import assert from 'node:assert/strict';
 import { plan, reschedule } from '../www/js/notify.js';
 import { applyEvents } from '../www/js/device.js';
 import { defaults, setup } from '../www/js/store.js';
-import { todayStr, addDays } from '../www/js/dates.js';
+import { todayStr, addDays, at } from '../www/js/dates.js';
+import { extendBreak, startBreak } from '../www/js/routine.js';
+import { changeTo } from '../www/js/schedule.js';
+import { putIn } from '../www/js/wear.js';
 
 const base = () => setup(defaults(), { total: 20, interval: 10, current: 3, startedOn: addDays(todayStr(), -4), wearGoal: 22, changeTime: '20:00' });
 
-test('skenan ute: påminnelse var 30:e minut tills den sitter i igen', () => {
+test('en notis vid pausslut som standard, ingen efter att skenan satts i', () => {
   const now = new Date();
-  const st = applyEvents(base(), [{ t: 'out', at: now.getTime() - 5 * 60000 }]).state;
+  const st = startBreak(base(), 15, +now);
   const out = plan(st, now).filter((n) => n.kind === 'out');
-  assert.equal(out.length, 24);
-  assert.equal(out[1].at - out[0].at, 30 * 60000);
-  assert.match(out[0].title, /30 min/);
-  assert.match(out[1].title, /1 t$/);
+  assert.equal(out.length, 1);
+  assert.equal(+out[0].at, +now + 15 * 60000);
+  assert.equal(out[0].title, 'Pausen är slut');
+  assert.equal(plan(putIn(st, +now + 60000), now).filter(n => n.kind === 'out').length, 0);
 });
 
-test('ingen ute-påminnelse när skenan sitter i, och egen tid mellan påminnelserna', () => {
+test('uppföljningarna är förankrade i pausslutet, begränsade och flyttas vid förlängning', () => {
   const now = new Date();
-  assert.equal(plan(base(), now).filter((n) => n.kind === 'out').length, 0);
-  const st = applyEvents(base(), [{ t: 'out', at: now.getTime() - 60000 }]).state;
+  const st = startBreak(base(), 15, +now);
+  st.settings.remind.outTooLong = true;
   st.settings.outMinutes = 60;
-  const out = plan(st, now).filter((n) => n.kind === 'out');
-  assert.equal(out.length, 12);
-  assert.equal(out[1].at - out[0].at, 60 * 60000);
+  const minutes = (state, from = now) => plan(state, from).filter(n => n.kind === 'out')
+    .map(n => (+n.at - +now) / 60000);
+  assert.deepEqual(minutes(st), [15, 75]);
+  st.settings.pauseFollowups = 2;
+  assert.deepEqual(minutes(st), [15, 75, 135]);
+  assert.deepEqual(minutes(st, new Date(+now + 75 * 60000)), [135]);
+  assert.deepEqual(minutes(extendBreak(st, +now)), [20, 80, 140]);
 });
 
 test('rengöring morgon och kväll på de valda tiderna', () => {
@@ -47,6 +54,7 @@ test('äter: påminnelserna väntar till måltiden är slut', () => {
 test('lagerpåminnelsen utgår från sista mottagna skenan och kan stängas av', () => {
   const now=new Date('2027-01-01T08:00:00');
   const st=setup(defaults(),{total:20,interval:10,current:7,startedOn:'2027-01-01',wearGoal:22,changeTime:'20:00'});
+  st.settings.remind.reorder=true;
   const reminders=()=>plan(st,now).filter(n=>n.kind==='reorder');
   assert.equal(reminders().length,0);
   st.supply={last:12,updatedAt:+now};
@@ -64,6 +72,7 @@ test('lagerpåminnelsen utgår från sista mottagna skenan och kan stängas av',
 test('lågt lager som anges sent får en påminnelse, utan att flyttas fram varje dag',()=>{
   const now=new Date('2027-01-05T12:00:00');
   const st=setup(defaults(),{total:20,interval:10,current:7,startedOn:'2027-01-01',wearGoal:22,changeTime:'20:00'});
+  st.settings.remind.reorder=true;
   st.supply={last:8,updatedAt:+now};
   const r=plan(st,now).filter(n=>n.kind==='reorder');
   assert.equal(r.length,1);assert.equal(todayStr(r[0].at),'2027-01-06');
@@ -130,10 +139,49 @@ test('ett uppskjutet tillstånd stoppar även den valda pausnotisen tills påmin
   assert.equal(+plan(st,now).find(n=>n.kind==='out').at, +now+37*60000);
 });
 
-test('bara själva bytesnotisen öppnar bekräftelsen för rätt skena', () => {
-  const changes = plan(base()).filter(n=>n.kind==='change');
-  assert.equal(changes[0].tab,'idag');
-  assert.equal(changes[1].tab,'change:3');
-  assert.match(changes[1].body,/foto/);
-  assert.equal(changes[3].tab,'change:4');
+test('ett val per skenbyte, med avbokning efter registrerat byte och inga dagliga omtag', () => {
+  const now = new Date(2027, 0, 5, 12);
+  const st = setup(defaults(), { total:20, interval:10, current:3, startedOn:'2027-01-01', wearGoal:22, changeTime:'20:00' });
+  const changes = (state = st, date = now) => plan(state, date).filter(n => n.kind === 'change');
+  assert.deepEqual(changes().map(n => [n.at,n.tab]), [[at('2027-01-11','20:00'),'change:3']]);
+  assert.equal(changes(st, at('2027-01-12','08:00')).length, 0);
+  st.settings.changeReminder = 'eveningBefore';
+  assert.deepEqual(changes().map(n => [n.at,n.tab]), [[at('2027-01-10','19:00'),'idag']]);
+  assert.equal(changes(st, at('2027-01-11','08:00')).length, 0);
+  const changed = changeTo(st, 3, '2027-01-10');
+  assert.deepEqual(changes(changed, at('2027-01-10','18:00')).map(n => n.at), [at('2027-01-19','19:00')]);
+});
+
+test('rengöring krockar inte med pausslut eller byte och identiska tider ger en notis', () => {
+  const day = '2027-01-11';
+  const now = at(day,'06:30');
+  const st = setup(defaults(), { total:20, interval:10, current:3, startedOn:'2027-01-01', wearGoal:22, changeTime:'20:00' });
+  st.settings.cleanTimes = ['07:00','20:05'];
+  const out = startBreak(st, 25, +now);
+  const clean = state => plan(state,now).filter(n => n.kind === 'clean' && todayStr(n.at) === day);
+  assert.deepEqual(clean(out), []);
+  st.settings.cleanTimes = ['07:00','07:00'];
+  assert.deepEqual(clean(st).map(n => n.at), [at(day,'07:00')]);
+});
+
+test('besöksnotisen dagen före och den valfria extra notisen följer besökstiden', () => {
+  const now = at('2027-01-05','12:00');
+  const st = base();
+  st.appointments = [{ id:'visit', date:'2027-01-07', time:'13:00', title:'Kontroll' }];
+  const visits = () => plan(st,now).filter(n => n.kind === 'appointment');
+  assert.deepEqual(visits().map(n => n.at), [at('2027-01-06','18:00')]);
+  st.settings.remind.appointmentSoon = true;
+  assert.deepEqual(visits().map(n => n.at), [at('2027-01-06','18:00'),at('2027-01-07','11:00')]);
+  st.settings.remind.appointments = false;
+  assert.deepEqual(visits(), []);
+});
+
+test('tuggkuddar är valfria och påminns en gång per dag efter det registrerade bytet', () => {
+  const now = at('2027-01-05','09:00');
+  const st = setup(defaults(), { total:20, interval:10, current:3, startedOn:'2027-01-05', wearGoal:22, changeTime:'20:00' });
+  st.changes[0].at = +now;
+  const chewies = () => plan(st,now).filter(n => n.kind === 'chewies');
+  assert.deepEqual(chewies(), []);
+  st.settings.remind.chewies = true;
+  assert.deepEqual(chewies().map(n => n.at), [at('2027-01-05','13:00'),at('2027-01-06','08:00')]);
 });

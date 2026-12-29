@@ -1,4 +1,4 @@
-import { remaining, activeBreak, startBreak, preferredPause, extendBreak } from './routine.js';
+import { remaining, activeBreak, breakDeadline, breakFollowups, startBreak, preferredPause, extendBreak } from './routine.js';
 // Kopplingen till telefonen utanför webbvyn: widgeten, Live Activity, snabbvalen på appikonen,
 // Siri och Genvägar (allt via WidgetData i NativeBridge.swift) och iPhonens kalender (CalendarSync).
 // I en vanlig webbläsare finns inga av dem, och då gör funktionerna här ingenting.
@@ -15,6 +15,7 @@ export function payload(state, now = Date.now()) {
   const s = schedule(state, todayStr(new Date(now)));
   if (!s) return null;
   const o = wear.currentOut(state);
+  const followups = breakFollowups(state.settings);
   const midnight = +parseDate(todayStr(new Date(now)));
   const from = Math.max(midnight, state.wearSince || midnight);
   // A stable origin lets the watch tick locally without a bridge write every second.
@@ -35,13 +36,14 @@ export function payload(state, now = Date.now()) {
     changeTime: state.settings.changeTime,
     out: o ? o.s : null,
     inSince: o ? null : wear.inSince(state) || null,
-    outMinutes: state.settings.outMinutes,
+    outMinutes: followups.minutes,
     pauseMinutes: preferredPause(state.settings),
     deferNotifications: !!state.settings.deferNotifications,
-    repeatBreak: !!state.settings.remind.outTooLong,
+    repeatBreak: followups.count > 0,
+    pauseFollowups: followups.count,
     pauseLeft: remaining(state,now).left,
     pauseAt: now,
-    until: activeBreak(state)?.finish ?? null,
+    until: breakDeadline(state),
     cleanAtNight: !!activeBreak(state)?.night,
     retainer: state.retainer ? state.retainer.time : null,
     lang: getLang(),

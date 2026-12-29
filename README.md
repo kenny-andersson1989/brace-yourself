@@ -19,9 +19,11 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
   eller är bytet försenat, flyttas alla senare datum automatiskt.
 
 - **Kalender** visar bärtidsmål, bytesdagar och besök. Håll och dra nästa bytesdag för att flytta den.
-- **Påminnelser** (i telefonen): dagen innan och samma dag som bytet, borsta tänderna och rengör skenan
-  morgon och kväll (tiderna ändras under Inställningar), när pausen tar slut och sedan med valbart intervall, tuggkuddar de första dagarna, dagen innan och två timmar innan tandläkarbesök, och
-  retainer på kvällen.
+- **Påminnelser** (i telefonen): en notis vid pausslut, en vid bytestiden eller kvällen före och
+  en gemensam notis om tandborstning och skenrengöring morgon och kväll. Tandläkarbesök påminns
+  dagen före och retainern vid vald kvällstid. I Inställningar kan du välja en eller två
+  uppföljningar efter pausslut, tuggkuddar de första dagarna efter ett byte och en extra
+  besöksnotis två timmar före.
 
 - **Bärtid:** knapp för att ta ut och sätta i skenan, dagens bärtid, tid ute mot målet, veckokurva och
   snitt. Glömd tid ute kan läggas till i efterhand.
@@ -32,7 +34,7 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 
 - **Widget** för hemskärmen och låsskärmen, med knapp för att ta ut och sätta i skenan (iOS 17).
 
-- **Live Activity:** tiden skenan är ute syns på låsskärmen, i Dynamic Island och på Apple Watch.
+- **Live Activity:** pausen räknas ned på låsskärmen, i Dynamic Island och på Apple Watch.
 
 - **Siri, Genvägar och snabbval:** ta ut och sätta i skenan utan att öppna appen.
 
@@ -42,7 +44,7 @@ Allt sparas bara på telefonen: ingen inloggning, ingen server.
 
 - **Ta ut skenan** öppnar ett hjul där ett varv motsvarar en timme. Tryck på siffran för att skriva in minuter. Appen minns det senaste valet. Förläng en pågående paus med fem minuter i appen eller på låsskärmen.
 
-- **Beställ nya skenor:** påminnelse när ett valt antal skenor är kvar.
+- **Beställ nya skenor:** valfri påminnelse när ett valt antal skenor är kvar.
 
 - **Tappad eller trasig skena:** gå tillbaka till förra eller vidare till nästa, och schemat räknas om.
 

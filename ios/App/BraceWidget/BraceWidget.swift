@@ -269,7 +269,9 @@ struct WearLockView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("Skenan är ute", "The aligner is out")).font(.headline).foregroundStyle(.white)
-                    Text(L("Sätt i den senast \(clock.string(from: context.state.limit))", "Put it in by \(clock.string(from: context.state.limit))")).font(.caption).foregroundStyle(muted)
+                    Text(context.isStale ? L("Pausen är slut", "Break finished") :
+                        L("Sätt i den senast \(clock.string(from: context.state.limit))", "Put it in by \(clock.string(from: context.state.limit))"))
+                        .font(.caption).foregroundStyle(muted)
                 }
                 Spacer()
                 Text(timerInterval: context.state.since...context.state.limit, countsDown: true)
@@ -308,7 +310,8 @@ struct WearLiveActivity: Widget {
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
-                    Label(L("Paus kvar","Break left"), systemImage: "timer").foregroundStyle(green).font(.subheadline.weight(.semibold))
+                    Label(context.isStale ? L("Pausen är slut", "Break finished") : L("Paus kvar", "Break left"), systemImage: "timer")
+                        .foregroundStyle(green).font(.subheadline.weight(.semibold))
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     Text(timerInterval: context.state.since...context.state.limit, countsDown: true).monospacedDigit().foregroundStyle(green)

@@ -31,8 +31,10 @@ export function defaults() {
     settings: {
       wearGoal: 22,        // timmar
       changeTime: '20:00', // när bytet görs
+      changeReminder: 'atTime',
       cleanTimes: ['07:00', '21:00'],
       outMinutes: 30,
+      pauseFollowups: 1,
       chewieDays: 2,
       chewieTimes: ['08:00', '13:00', '19:00'],
       reorderAt: 2,        // påminn om beställning när så här många skenor är kvar
@@ -42,13 +44,14 @@ export function defaults() {
       mode: 'auto',        // auto (som telefonen) | dark | light
       lang: 'auto',        // auto (som telefonen) | sv | en
       remind: {
-        change: true,      // dagen innan och samma dag
+        change: true,
         clean: true,       // morgon och kväll
-        outTooLong: true,  // skenan har varit ute för länge
-        chewies: true,     // första dagarna med ny skena
+        outTooLong: false, // valfria uppföljningar efter pausslut
+        chewies: false,    // första dagarna med ny skena
         appointments: true,
+        appointmentSoon: false,
         retainer: true,
-        reorder: true,     // beställ nya skenor i tid
+        reorder: false,    // beställ nya skenor i tid
       },
     },
   };

@@ -32,6 +32,7 @@ struct BracePayload: Codable {
     var pauseMinutes: Int? = nil
     var deferNotifications: Bool? = nil
     var repeatBreak: Bool? = nil
+    var pauseFollowups: Int? = nil
     var pauseLeft: Double? = nil
     var pauseAt: Double? = nil
     var until: Double? = nil
@@ -83,22 +84,38 @@ enum BraceStore {
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: (9001...9060).map { String($0) })
         guard p.deferNotifications != true, let until = p.until else { return }
-        let step = max(5, p.outMinutes ?? 30)
-        let count = p.repeatBreak == true ? max(1, min(24, 720 / step)) : 1
+        let step = max(15, min(120, p.outMinutes ?? 30))
+        let followups = max(0, min(2, p.pauseFollowups ?? (p.repeatBreak == true ? 1 : 0)))
         // Lämna plats för redan bokade besök, skenbyten och andra påminnelser.
         center.getPendingNotificationRequests { pending in
             guard let current = load(), current.out == p.out, current.until == until,
                   current.deferNotifications != true else { return }
-            let other = pending.filter { !(9001...9060).contains(Int($0.identifier) ?? -1) }.count
-            let slots = max(1, 60 - other)
-            for i in 0..<min(count, slots) {
+            let now = Date()
+            let alerts = (0...followups).map { i in
+                (index: i, date: Date(timeIntervalSince1970: until / 1000 + Double(i * step * 60)))
+            }.filter { $0.date > now }
+            // Match the ten-minute gap in notify.js, including pauses started while the app is closed.
+            let overlaps = pending.filter { request in
+                guard (101...160).contains(Int(request.identifier) ?? -1),
+                      let trigger = request.trigger as? UNCalendarNotificationTrigger,
+                      let date = trigger.nextTriggerDate() else { return false }
+                return alerts.contains { abs($0.date.timeIntervalSince(date)) <= 600 }
+            }
+            center.removePendingNotificationRequests(withIdentifiers: overlaps.map(\.identifier))
+            let other = pending.filter { !(9001...9060).contains(Int($0.identifier) ?? -1) }.count - overlaps.count
+            for alert in alerts.prefix(max(0, 64 - other)) {
                 let content = UNMutableNotificationContent()
-                content.title = L("Pausen är slut", "Break finished")
                 content.body = L("Sätt i skenan igen.", "Put your aligner back in.")
+                if alert.index == 0 && p.cleanAtNight == true {
+                    content.title = L("Rengör skenorna inför natten", "Clean your aligners before bed")
+                    content.body = L("Pausen är slut", "Break finished") + ". " + content.body
+                } else {
+                    content.title = alert.index == 0 ? L("Pausen är slut", "Break finished") :
+                        L("Skenan är fortfarande ute", "The aligner is still out")
+                }
                 content.sound = .default
-                let seconds = (until - nowMs()) / 1000 + Double(i * step * 60)
-                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, seconds), repeats: false)
-                let request = UNNotificationRequest(identifier: String(9001 + i), content: content, trigger: trigger)
+                let trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(1, alert.date.timeIntervalSinceNow), repeats: false)
+                let request = UNNotificationRequest(identifier: String(9001 + alert.index), content: content, trigger: trigger)
                 center.add(request, withCompletionHandler: nil)
             }
         }
@@ -120,7 +137,7 @@ enum BraceStore {
                 var state = activity.content.state
                 guard abs(state.since.timeIntervalSince1970 * 1000 - start) < 1 else { continue }
                 state.limit = Date(timeIntervalSince1970: until / 1000)
-                await activity.update(ActivityContent(state: state, staleDate: nil))
+                await activity.update(ActivityContent(state: state, staleDate: state.limit))
             }
         }
     }
@@ -178,25 +195,27 @@ enum WearActivity {
     static func sync() {
         guard #available(iOS 16.2, *) else { return }
         let p = BraceStore.load()
-        let running = Activity<WearActivityAttributes>.activities.filter { $0.activityState == .active }
-        guard let out = p?.out else {
+        let running = Activity<WearActivityAttributes>.activities.filter {
+            $0.activityState == .active || $0.activityState == .stale
+        }
+        guard let p = p, p.retainer == nil, let out = p.out, let until = p.until else {
             Task { for a in running { await a.end(nil, dismissalPolicy: .immediate) } }
             return
         }
         let since = Date(timeIntervalSince1970: out / 1000)
-        let mins = Double(p?.outMinutes ?? 30)
-        let end = max(out + 1000,p?.until ?? (out + mins * 60000))
-        let deadline = (p?.pauseAt ?? out) + (p?.pauseLeft ?? mins * 60000)
+        let end = max(out + 1000, until)
+        let deadline = (p.pauseAt ?? out) + (p.pauseLeft ?? 0)
         let state = WearActivityAttributes.ContentState(budgetEnd:Date(timeIntervalSince1970:deadline/1000),
-            clean:p?.cleanAtNight,since:since,limit:Date(timeIntervalSince1970:end/1000))
+            clean:p.cleanAtNight,since:since,limit:Date(timeIntervalSince1970:end/1000))
+        let content = ActivityContent(state: state, staleDate: state.limit)
         if let current = running.first(where: { abs($0.content.state.since.timeIntervalSince(since)) < 1 }) {
-            Task { await current.update(ActivityContent(state:state,staleDate:nil)) }
+            Task { await current.update(content) }
             return
         }
         Task { for a in running { await a.end(nil, dismissalPolicy: .immediate) } }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        _ = try? Activity.request(attributes: WearActivityAttributes(idx: p?.idx ?? 0),
-                                  content: ActivityContent(state: state, staleDate: nil), pushType: nil)
+        guard state.limit > Date(), ActivityAuthorizationInfo().areActivitiesEnabled else { return }
+        _ = try? Activity.request(attributes: WearActivityAttributes(idx: p.idx),
+                                  content: content, pushType: nil)
     }
 }
 

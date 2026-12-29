@@ -841,6 +841,7 @@ body:has(.capture) .sheet-wrap { z-index:40 }
 }
 select.pref-value { cursor:pointer; font-size:14px; padding:0 5px 0 10px; text-align:center }
 .preference select.pref-value { width:104px }
+.preference select.pref-value.change-reminder { width:auto; max-width:60% }
 #s-wearGoal { width:78px; font-size:16px; font-weight:500 }
 .pref-value option { background:var(--card); color:var(--text) }
 input[type=time].pref-value { width:104px; -webkit-appearance:none; appearance:none; padding-inline:6px; text-align:center }
@@ -868,8 +869,9 @@ input[type=time].pref-value { width:104px; -webkit-appearance:none; appearance:n
 .pref-times input[type=time].pref-value {
   position:relative; width:100%; background:none; border:none; font-weight:500;
 }
+#s-change { position:relative }
 /* Behåll den inbyggda tidsväljaren och låt hela tiden öppna den i Chromium. */
-.pref-times input::-webkit-calendar-picker-indicator {
+.pref-times input::-webkit-calendar-picker-indicator,#s-change::-webkit-calendar-picker-indicator {
   position:absolute; inset:0; width:100%; height:100%; margin:0; padding:0; opacity:0;
 }
 .backup-plain { min-height:44px; font-size:13px; color:var(--accent); padding-inline:6px }

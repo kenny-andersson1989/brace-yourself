@@ -8,6 +8,7 @@ import { buildReport } from '../report.js';
 import * as photos from '../photos.js';
 import * as store from '../store.js';
 import { todayStr, fmtDuration } from '../dates.js';
+import { breakFollowups } from '../routine.js';
 import { resetForm } from './setup.js';
 import { syncCalendar, removeCalendar } from '../device.js';
 import { t, tn } from '../i18n.js';
@@ -71,6 +72,8 @@ function wearSettings(s) {
 
 function reminderSettings({ settings:s, retainer }, native) {
   const r = s.remind;
+  const followups = breakFollowups(s);
+  const eveningBefore = s.changeReminder === 'eveningBefore';
   const reminder = (key, title, options) => toggle('r-'+key, title, r[key], `data-remind="${key}"`, options);
   const permissionNote = !native
     ? `<p class="small muted">${t('Påminnelser skickas bara i iPhone-appen.')}</p>`
@@ -86,12 +89,22 @@ function reminderSettings({ settings:s, retainer }, native) {
   } else {
     rows.push(
       reminder('outTooLong', tr('Upprepa efter paus','Repeat after break'), {
-        note: tr('Tills skenan är i igen','Until the aligner is back in'),
-        control: r.outTooLong ? duration('outMinutes', t('Minuter mellan påminnelserna'), s.outMinutes, 10, 120, 5, n => n+' min') : ''
+        note: tr('Bara om skenan fortfarande är ute','Only while the aligner is still out'),
+        control: r.outTooLong ? duration('outMinutes', t('Minuter mellan påminnelserna'), followups.minutes, 15, 120, 5, n => n+' min') : '',
+        below: r.outTooLong ? `<div class="pref-line">
+          ${caption(t('Antal uppföljningar'))}
+          ${duration('pauseFollowups', t('Antal uppföljningar'), followups.count, 1, 2, 1, n => n)}
+        </div>` : ''
       }),
       reminder('change', t('Byte av skena'), {
-        note: r.change ? tr('Även dagen före kl. 19','Also at 19:00 the day before') : '',
-        control: (r.change || (native && s.calendar)) ? timeField('s-change', t('Tid för byte'), s.changeTime, 'data-setting="changeTime"') : ''
+        control: (r.change || (native && s.calendar)) ? timeField('s-change', t('Tid för byte'), s.changeTime, 'data-setting="changeTime"') : '',
+        below: r.change ? `<div class="pref-line">
+          ${caption(t('När ska påminnelsen skickas?'), eveningBefore ? '19:00' : '')}
+          <select class="pref-value change-reminder" aria-label="${t('När ska påminnelsen skickas?')}" data-setting="changeReminder">
+            <option value="atTime" ${s.changeReminder === 'atTime' ? 'selected' : ''}>${t('Vid bytestiden')}</option>
+            <option value="eveningBefore" ${eveningBefore ? 'selected' : ''}>${t('Kvällen före')}</option>
+          </select>
+        </div>` : ''
       }),
       reminder('reorder', tr('Kontakta tandläkaren om fler skenor','Contact your dentist for more aligners'), {
         note: tr('Utgår från skenorna hemma som du anger i Min resa.','Based on the aligners at home you enter in My journey.'),
@@ -100,9 +113,10 @@ function reminderSettings({ settings:s, retainer }, native) {
     );
   }
   rows.push(reminder('appointments', t('Tandläkarbesök'), {
-    note: tr('Dagen före och två timmar innan','The day before and two hours before'),
+    note: t('Dagen före'),
     below: `<p class="small muted visit-help">${tr('Lägg till besöket via + uppe till höger i Kalender.','In Calendar, tap + at the top right to add your appointment.')}</p>`
   }));
+  if (r.appointments) rows.push(reminder('appointmentSoon', t('Även två timmar före besöket')));
   if (!retainer) {
     rows.push(
       reminder('clean',t('Borsta och rengör'), {
@@ -205,7 +219,7 @@ export function onSettingChange(el) {
   if (setting) {
     let value = el.value;
     if (el.type === 'checkbox') value = el.checked;
-    else if (el.type === 'select-one') value = Number(value);
+    else if (el.type === 'select-one' && setting !== 'changeReminder') value = Number(value);
     set(st => ({ ...st, settings: { ...st.settings, [setting]:value } }));
     return;
   }

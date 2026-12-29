@@ -59,6 +59,19 @@ export function activeBreak(st) {
   return o && st.routine?.start === o.s ? st.routine : null;
 }
 
+export function breakDeadline(st) {
+  const out = currentOut(st);
+  if (!out || st.retainer) return null;
+  return activeBreak(st)?.finish ??
+    (st.eatingUntil > out.s ? st.eatingUntil : out.s + preferredPause(st.settings) * 60000);
+}
+
+export function breakFollowups(settings) {
+  const count = settings.remind.outTooLong ? (settings.pauseFollowups === 2 ? 2 : 1) : 0;
+  const minutes = Number(settings.outMinutes) || 30;
+  return { count, minutes: Math.max(15, Math.min(120, Math.round(minutes))) };
+}
+
 // Senaste avslutade söndag, räknat i lokal kalendertid.
 export function report(st, now = Date.now()) {
   const date = new Date(now);

@@ -1,15 +1,18 @@
 import { supplyStatus } from './supply.js';
-import { activeBreak } from './routine.js';
+import { activeBreak, breakDeadline, breakFollowups } from './routine.js';
 // Påminnelser schemaläggs i telefonen. Varje gång något ändras tas alla bort och läggs in på nytt,
 // så att de alltid följer det aktuella schemat. iOS tillåter högst 64 väntande, så vi håller oss under.
 
 import { schedule } from './schedule.js';
 import { addDays, at, todayStr, fmtDay } from './dates.js';
-import { currentOut } from './wear.js';
 import { plugin } from './native.js';
 import { t, tr, getLang } from './i18n.js';
 
 const MAX = 60;
+const MINUTE = 60000;
+// WearShared.swift uses the same range to avoid overlapping hygiene and pause alerts.
+const CLEAN_ID_OFFSET = 100;
+const CLEAN_GAP = 10 * MINUTE;
 
 // Ren funktion: vilka påminnelser som ska finnas, från och med nu. kind används för att gruppera i listan.
 export function plan(state, now = new Date()) {
@@ -30,53 +33,52 @@ export function plan(state, now = new Date()) {
       }
     }
   } else if (sched) {
-    // Skenan är ute: påminn var N:e minut tills den sitter i igen (högst tolv timmar).
-    const o = currentOut(state);
-    const routine = activeBreak(state);
-    if (routine) {
-      add('out', new Date(routine.finish), routine.night ? t('Rengör skenorna inför natten') : t('Pausen är slut'),
-        routine.night ? t('Kom ihåg att rengöra skenorna när du borstar tänderna.') : t('Sätt i skenan igen.'));
-    }
-    if (o && r.outTooLong) {
-      const step = Math.max(5, s.outMinutes);
-      const count = Math.min(24, Math.floor((12 * 60) / step));
-      // Upprepade påminnelser räknas från pausens sluttid.
-      const eatingUntil = state.eatingUntil && state.eatingUntil > o.s ? state.eatingUntil : 0;
-      const first = eatingUntil ? Math.ceil((eatingUntil - o.s) / 60000) : step;
-      for (let k = routine ? 2 : 1; k <= count; k++) {
-        const mins = first + step * (k - 1);
-        const time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} ${t('t')}${mins % 60 ? ` ${mins % 60} min` : ''}`;
-        add('out', new Date(o.s + mins * 60000), t`Skenan har varit ute i ${time}`,
-          k === 1 ? t('Borsta tänderna, skölj skenan och sätt i den igen.') : t('Sätt i skenan igen.'));
+    const priorityTimes = [];
+    const finish = breakDeadline(state);
+    if (finish != null) {
+      const { count, minutes } = breakFollowups(s);
+      const night = activeBreak(state)?.night;
+      for (let i = 0; i <= count; i++) {
+        const when = new Date(finish + i * minutes * MINUTE);
+        priorityTimes.push(when);
+        const title = i > 0 ? t('Skenan är fortfarande ute') :
+          night ? t('Rengör skenorna inför natten') : t('Pausen är slut');
+        const body = i === 0 && night ? t('Pausen är slut') + '. ' + t('Sätt i skenan igen.') : t('Sätt i skenan igen.');
+        add('out', when, title, body);
       }
     }
 
-    // Byten: nästa två. Inga när behandlingen är pausad.
     if (r.change && !sched.paused) {
-      const upcoming = sched.list.filter((it) => it.status === 'upcoming').slice(0, 2);
-      upcoming.forEach((it, i) => {
-        const day = it.start;
-        add('change', at(addDays(day, -1), '19:00'), t`Imorgon byter du till skena ${it.idx + 1}`,
-          t`Bytet är ${fmtDay(day)}. Ha nästa skena redo.`);
-        let when = at(day, s.changeTime);
-        if (i === 0 && when <= now) when = at(addDays(today, 1), s.changeTime); // försenat byte: påminn igen imorgon
-        add('change', when, i === 0 && sched.overdueDays ? t`Bytet till skena ${it.idx + 1} väntar` : t`Dags att byta till skena ${it.idx + 1}`,
-          (getLang()==='sv'?'Ta ett foto framifrån för att följa dina framsteg.':'Take a front photo to track your progress.'), 'change:'+it.idx);
-      });
-      if (!sched.next && !sched.finished) {
-        add('change', at(sched.current.plannedEnd, s.changeTime), t('Sista skenan är klar'), t('Grattis! Prata med din tandläkare om nästa steg.'));
+      // Utgå från det planerade datumet så att ett missat byte inte skapar nya notiser dagligen.
+      const day = sched.current.plannedEnd;
+      if (sched.next) {
+        const idx = sched.next.idx;
+        const evening = s.changeReminder === 'eveningBefore';
+        const when = evening ? at(addDays(day, -1), '19:00') : at(day, s.changeTime);
+        priorityTimes.push(when);
+        if (evening) {
+          add('change', when, t`Imorgon byter du till skena ${idx + 1}`,
+            t`Bytet är ${fmtDay(day)}. Ha nästa skena redo.`);
+        } else {
+          add('change', when, t`Dags att byta till skena ${idx + 1}`,
+            tr('Ta ett foto framifrån för att följa dina framsteg.', 'Take a front photo to track your progress.'), 'change:'+idx);
+        }
+      } else {
+        const when = at(day, s.changeTime);
+        priorityTimes.push(when);
+        add('change', when, t('Sista skenan är klar'), t('Grattis! Prata med din tandläkare om nästa steg.'));
       }
     }
 
-    // Tuggkuddar de första dagarna med en ny skena (nuvarande och nästa).
-    if (r.chewies && !sched.paused) {
-      const fresh = [sched.current, sched.next].filter(Boolean);
-      for (const it of fresh) {
-        for (let d = 0; d < s.chewieDays; d++) {
-          for (const tm of s.chewieTimes) {
-            add('chewies', at(addDays(it.start, d), tm), t('Tuggkuddar'), t('Tugga några minuter så att den nya skenan sätter sig ordentligt.'));
-          }
-        }
+    if (r.chewies && !sched.paused && !sched.finished) {
+      const { idx, start, plannedEnd } = sched.current;
+      const started = Math.max(...state.changes.filter(c => c.idx === idx && c.date === start).map(c => c.at));
+      const times = [...s.chewieTimes].sort();
+      for (let d = 0; d < Math.min(7, s.chewieDays); d++) {
+        const day = addDays(start, d);
+        if (day >= plannedEnd) break;
+        const when = times.map(tm => at(day, tm)).find(time => +time > started);
+        if (when) add('chewies', when, t('Tuggkuddar'), t('Tugga några minuter så att den nya skenan sätter sig ordentligt.'));
       }
     }
 
@@ -103,9 +105,10 @@ export function plan(state, now = new Date()) {
     // Tänder och skena morgon och kväll.
     if (r.clean) {
       for (let i = 0; i < 10; i++) {
-        s.cleanTimes.forEach((tm, j) => {
+        s.cleanTimes.slice(0, 2).forEach((tm, j) => {
           const scheduled = at(addDays(today,i),tm);
-          if (j === 1 && routine?.night && routine.finish > +now && Math.abs(+scheduled-routine.finish) <= 5*60000) return;
+          if ((j === 1 && tm === s.cleanTimes[0]) ||
+            priorityTimes.some(when => Math.abs(scheduled - when) <= CLEAN_GAP)) return;
           add('clean', scheduled,
             j === 0 ? t('God morgon! Borsta tänderna och rengör skenan') : t('Borsta tänderna och rengör skenan inför natten'),
             t('Borsta skenan mjukt med kallt eller ljummet vatten. Inte varmt, då kan den slå sig.'));
@@ -114,13 +117,13 @@ export function plan(state, now = new Date()) {
     }
   }
 
-  // Tandläkarbesök: dagen innan och två timmar innan.
+  // Tandläkarbesök: dagen innan, med en valfri notis två timmar innan.
   if (r.appointments) {
     for (const a of state.appointments) {
       const when = at(a.date, a.time || '09:00');
       const what = a.title || t('Tandläkarbesök');
       add('appointment', at(addDays(a.date, -1), '18:00'), t`Imorgon: ${what}`, (a.time?a.time+' · ':'')+(getLang()==='sv'?'Se dina frågor och din bärtid inför besöket.':'Review questions and wear time for your visit.'), 'visit:'+a.id);
-      if (a.time) add('appointment', new Date(when - 2 * 3600000), what, t`Kl ${a.time}. Ta med dina skenor.`, 'schema');
+      if (r.appointmentSoon && a.time) add('appointment', new Date(when - 2 * 3600000), what, t`Kl ${a.time}. Ta med dina skenor.`, 'schema');
     }
   }
 
@@ -130,12 +133,10 @@ export function plan(state, now = new Date()) {
       if (when.getDay() === 0) add('weekly',when,t('Din veckorapport'),t('Se din bärtid och dina pauser från de senaste sju hela dagarna.'),'weekly');
     }
   }
-  items.sort((a, b) => a.at - b.at);
-  // Blir det för många behålls de närmaste. Resten läggs in nästa gång appen öppnas.
-  const selected = items.slice(0, MAX);
-  const timer = activeBreak(state);
-  const alert = timer && items.find(n=>n.kind==="out" && +n.at===timer.finish);
-  if (alert && !selected.includes(alert)) selected[MAX-1]=alert;
+  // Reservera plats för pausen, även med många andra väntande notiser.
+  const breaks = items.filter(n => n.kind === 'out');
+  const upcoming = items.filter(n => n.kind !== 'out').sort((a, b) => a.at - b.at);
+  const selected = [...breaks, ...upcoming.slice(0, MAX - breaks.length)].sort((a, b) => a.at - b.at);
   return selected.map((it, i) => ({ ...it, id: i + 1 }));
 }
 
@@ -182,7 +183,7 @@ export async function reschedule(state) {
         await LN.schedule({
           notifications: list.map((n) => ({
             // WearShared.swift cancels IDs 9001–9060 on a return outside the app.
-            id: n.kind==='out'?9000+n.id:n.id,
+            id: n.kind === 'out' ? 9000 + n.id : n.kind === 'clean' ? CLEAN_ID_OFFSET + n.id : n.id,
             title: n.title,
             body: n.body,
             schedule: notificationSchedule(n),

@@ -53,6 +53,11 @@ test('widgetens data visar skena, nästa byte och om skenan är ute', () => {
   assert.equal(p.total, 20);
   assert.equal(p.next, addDays(todayStr(), 6));
   assert.ok(p.out);
+  assert.equal(p.until,p.out + st.settings.pauseMinutes * 60000);
+  assert.equal(p.pauseFollowups,0);
+  st.settings.remind.outTooLong = true;
+  st.settings.pauseFollowups = 2;
+  assert.equal(payload(st).pauseFollowups,2);
   assert.equal(p.inSince, null);
   assert.equal(payload(defaults()), null);
 });
