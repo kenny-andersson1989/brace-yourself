@@ -12,31 +12,39 @@ import { allowsMotion } from './motion.js';
 export const angleLabel = (id) => t(ANGLES.find((a) => a.id === id)?.label || '');
 
 // Kamerans stödlinjer ligger ovanför videon och följer inte med i fotot.
-export function faceGuide() {
-  return `<svg class="face-guide" viewBox="0 0 240 300" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M120 17c-45 0-73 28-77 68-3 19-1 35 3 55 3 17 2 37 10 54 7 17 19 34 31 48 10 12 20 20 33 20s23-8 33-20c12-14 24-31 31-48 8-17 7-37 10-54 4-20 6-36 3-55-4-40-32-68-77-68Z" stroke-width="2" opacity=".8"/>
-    <g stroke-width="1.45" opacity=".66">
-      <path d="M45 115c-9-8-17-2-16 9 2 19 7 38 20 42m146-51c9-8 17-2 16 9-2 19-7 38-20 42M34 126c1-5 5-7 9-1m163 1c-1-5-5-7-9-1"/>
-      <path d="M61 97c11-8 25-8 40-2m38 0c15-6 29-6 40 2M62 112c11-11 24-11 37 0-11 8-25 8-37 0Zm79 0c13-11 26-11 37 0-12 8-26 8-37 0Z"/>
-      <path d="M74 107a7 7 0 1 0 13 0m66 0a7 7 0 1 0 13 0M112 116c-1 13-7 22-8 32-1 5 1 8 6 8m18-40c1 13 7 22 8 32 1 5-1 8-6 8m-17 1q7 6 14 0"/>
-      <path d="M111 168q9 4 18 0m-24 64q15 5 30 0"/>
-    </g>
-    <g class="teeth-guide">
-      <path d="M73 189c16-2 26-10 38-10 4 0 6 3 9 3s5-3 9-3c12 0 22 8 38 10-13 17-28 25-47 25s-34-8-47-25Z" stroke-width="2.6"/>
-      <path d="M77 190c16 4 30 0 43 1 13-1 27 3 43-1-12 11-27 17-43 17s-31-6-43-17Zm12 7q31 7 62 0M120 192v14m-13-14 1 12m25-12-1 12" stroke-width="1.35" opacity=".92"/>
-      <path d="M65 184v10m110-10v10" stroke-width="1.75" opacity=".85"/>
-    </g>
+function teethGuide() {
+  // Spegla samma halva kring framtändernas skarv. Bettlinjen delas av båda raderna.
+  const half = `
+    <path stroke-width="6" d="M0 54 C28 39 61 32 88 43 Q96 47 103 43
+      C123 30 142 23 162 33 Q171 39 180 34 Q203 22 229 30 Q235 32 242 28
+      Q267 17 283 17 C311 14 296 79 269 96
+      C288 122 246 160 180 174 Q152 186 119 189 Q87 199 61 196 Q26 205 0 200"/>
+    <path stroke-width="4.5" d="M0 137 Q8 142 62 139 Q94 138 102 128
+      Q143 137 167 119 Q207 134 224 112 Q251 119 261 98 L269 96"/>
+    <path stroke-width="2.4" d="M17 46 Q1 57 0 90
+      M88 43 C104 54 107 109 102 128
+      M162 33 C173 48 177 98 167 119
+      M229 30 Q237 76 224 112
+      M62 139 Q65 178 61 196
+      M118 131 Q130 139 119 189
+      M167 119 Q187 130 180 174
+      M224 112 Q234 122 228 154"/>`;
+  return `<svg class="teeth-guide" viewBox="-312 -10 624 226" preserveAspectRatio="xMidYMid meet"
+      aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+    ${half}<g transform="scale(-1 1)">${half}</g>
+    <path stroke-width="2.4" d="M0 90 V200"/>
+    <path stroke-width="6" d="M0 2 V38"/>
   </svg>`;
 }
 
-const teethCue = () => tr('Håll tänderna ihop. Dra isär läpparna så brett du kan och visa båda tandraderna.',
+export const teethCue = () => tr('Håll tänderna ihop och dra isär läpparna så brett som möjligt så att båda tandraderna syns.',
   'Keep your teeth together. Pull your lips apart as far as you can to show both rows of teeth.');
 
 function photoGuide({ onClose }) {
   openSheet(`<h2 class="h2">${t('Så blir fotona bra')}</h2>
-    <div class="guide-example">${faceGuide()}</div>
+    <div class="guide-example">${teethGuide()}</div>
     <p>${t('Stå vänd mot ett fönster eller tänd en lampa framför dig. Undvik blixt, den ger reflexer.')}</p>
-    <p>${tr('Håll mobilen rakt framför dig och passa in hela ansiktet i konturen. Centrera framtänderna i den markerade munnen.', 'Hold the phone straight in front of you and fit your entire face inside the outline. Center your front teeth inside the mouth guide.')} ${teethCue()}</p>
+    <p>${tr('Centrera framtänderna under mittstrecket. Följ bettlinjen och justera avståndet så att tandraderna ryms i guiden.', 'Center your front teeth under the short mark. Align your bite with the middle curve and adjust the distance to fit both rows inside the guide.')} ${teethCue()}</p>
     <p class="small soft">${tr('Guiden syns bara i kameran. Nästa gång kan du också passa in tänderna mot ditt förra foto.', 'The guide is visible only in the camera. Next time you can also line up your teeth with your previous photo.')}</p>
     <button class="btn" data-act="close-sheet">${t('Stäng')}</button>`, { onClose });
 }
@@ -66,7 +74,7 @@ export function openCapture({idx,title,onDone}) {
         <div class="camera-frame">
           <video playsinline autoplay muted></video>
           <img class="ghost hidden" alt="">
-          ${faceGuide()}
+          ${teethGuide()}
         </div>
         <img class="shot hidden" alt="${t('Fotot du just tog')}">
         <div data-c="nocam" class="hidden" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center">
@@ -98,7 +106,7 @@ export function openCapture({idx,title,onDone}) {
   const ghost = $('.ghost');
   const shot = $('.shot');
 
-  const guide = $('.face-guide');
+  const guide = $('.teeth-guide');
   const control = key => $('[data-c="'+key+'"]');
   const show = (el,visible) => el.classList.toggle('hidden',!visible);
 

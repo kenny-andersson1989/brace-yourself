@@ -7,7 +7,7 @@ import { ctx, register, actions } from '../core.js';
 import * as photos from '../photos.js';
 import { esc, icon, openSheet, closeSheet, confirmSheet, toast } from '../ui.js';
 import { fmtShort, fmtDay } from '../dates.js';
-import { openCapture, angleLabel } from '../capture.js';
+import { openCapture, angleLabel, teethCue } from '../capture.js';
 import { shareFile } from '../native.js';
 import { todayStr } from '../dates.js';
 import { t } from '../i18n.js';
@@ -49,7 +49,7 @@ export async function mounted() {
   document.querySelector('[data-compare-tools]').classList.toggle('hidden',list.length<2);
   if(!list.length){
     box.innerHTML=`<div class="empty">${smileIcon()}<b>${tr('Ditt första leende','Your first smile')}</b>
-      <p class="small soft">${tr('Titta rakt fram och visa båda tandraderna. Guiden i kameran hjälper dig.','Look straight ahead and smile to show both rows of teeth.')}</p></div>`;
+      <p class="small soft">${teethCue()}</p></div>`;
     return;
   }
   mountViewer(box,list);
