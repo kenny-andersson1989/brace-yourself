@@ -375,13 +375,15 @@ public class CameraControlsPlugin: CAPPlugin, CAPBridgedPlugin {
     public let jsName = "CameraControls"
     public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "setState", returnType: CAPPluginReturnPromise)]
     private var shutterInteraction: UIInteraction?
+    private var trackingOrientation = false
+    private var angle = 0
 
     @objc func setState(_ call: CAPPluginCall) {
         let open = call.getBool("open") ?? false
         let ready = open && (call.getBool("ready") ?? false)
         DispatchQueue.main.async {
+            self.trackOrientation(open)
             if let controller = self.bridge?.viewController as? BridgeViewController {
-                controller.setCameraOpen(open)
                 if #available(iOS 17.2, *) {
                     if ready, self.shutterInteraction == nil {
                         let interaction = AVCaptureEventInteraction { [weak self] event in
@@ -393,32 +395,47 @@ public class CameraControlsPlugin: CAPPlugin, CAPBridgedPlugin {
                     (self.shutterInteraction as? AVCaptureEventInteraction)?.isEnabled = ready
                 }
             }
-            call.resolve()
+            if self.trackingOrientation { call.resolve(["angle": self.angle]) }
+            else { call.resolve() }
         }
+    }
+
+    private func trackOrientation(_ open: Bool) {
+        guard UIDevice.current.userInterfaceIdiom == .phone, open != trackingOrientation else { return }
+        trackingOrientation = open
+        if open {
+            NotificationCenter.default.addObserver(self, selector: #selector(orientationChanged(_:)),
+                name: UIDevice.orientationDidChangeNotification, object: nil)
+            UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+            angle = deviceAngle ?? 0
+        } else {
+            NotificationCenter.default.removeObserver(self, name: UIDevice.orientationDidChangeNotification, object: nil)
+            UIDevice.current.endGeneratingDeviceOrientationNotifications()
+            angle = 0
+        }
+    }
+
+    private var deviceAngle: Int? {
+        switch UIDevice.current.orientation {
+        case .portrait: return 0
+        case .landscapeLeft: return 90
+        case .landscapeRight: return -90
+        case .portraitUpsideDown: return 180
+        default: return nil
+        }
+    }
+
+    @objc private func orientationChanged(_ notification: Notification) {
+        guard trackingOrientation, let next = deviceAngle, next != angle else { return }
+        angle = next
+        notifyListeners("orientation", data: ["angle": next])
     }
 }
 
 // Samma vy som Capacitor, med appens egna tillägg inlagda.
 class BridgeViewController: CAPBridgeViewController {
-    private var cameraOpen = false
-
     override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
-        if UIDevice.current.userInterfaceIdiom != .phone { return super.supportedInterfaceOrientations }
-        return cameraOpen ? .allButUpsideDown : .portrait
-    }
-
-    func setCameraOpen(_ open: Bool) {
-        guard open != cameraOpen else { return }
-        cameraOpen = open
-        guard UIDevice.current.userInterfaceIdiom == .phone else { return }
-        if #available(iOS 16.0, *) {
-            setNeedsUpdateOfSupportedInterfaceOrientations()
-            if !open, let scene = view.window?.windowScene, scene.interfaceOrientation.isLandscape {
-                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
-            }
-        } else {
-            UIViewController.attemptRotationToDeviceOrientation()
-        }
+        UIDevice.current.userInterfaceIdiom == .phone ? .portrait : super.supportedInterfaceOrientations
     }
 
     override open func capacitorDidLoad() {

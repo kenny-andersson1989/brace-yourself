@@ -109,14 +109,34 @@ export function openCapture({idx,title,onDone}) {
   const guide = $('.teeth-guide');
   const control = key => $('[data-c="'+key+'"]');
   const show = (el,visible) => el.classList.toggle('hidden',!visible);
+  let physicalAngle = null;
+  let iconAngle = 0;
+  const sideways = () => physicalAngle === 90 || physicalAngle === -90;
 
-  // Samma utsnitt för video och tidigare foto, även om det tidigare fotot togs i andra orienteringen.
   function resizeFrame() {
     const width = stage.clientWidth;
     const height = stage.clientHeight;
-    const ratio = mode === 'previous' && ghost.naturalHeight ? ghost.naturalWidth / ghost.naturalHeight : 16/9;
-    frame.style.width = Math.min(width, height * ratio) + 'px';
-    frame.style.height = mode === 'previous' ? Math.min(height, width / ratio) + 'px' : '100%';
+    const matchPrevious = physicalAngle === null && mode === 'previous' && ghost.naturalHeight;
+    const ratio = matchPrevious ? ghost.naturalWidth / ghost.naturalHeight : 16/9;
+    const frameWidth = Math.min(width, height * ratio);
+    const frameHeight = matchPrevious ? Math.min(height, width / ratio) : height;
+    frame.style.width = frameWidth + 'px';
+    frame.style.height = frameHeight + 'px';
+    frame.style.setProperty('--image-width', (sideways() ? frameHeight : frameWidth) + 'px');
+    frame.style.setProperty('--image-height', (sideways() ? frameWidth : frameHeight) + 'px');
+    shot.style.width = (sideways() ? height : width) + 'px';
+    shot.style.height = (sideways() ? width : height) + 'px';
+  }
+
+  function setPhysicalAngle(angle) {
+    if (![0, 90, -90, 180].includes(angle) || angle === physicalAngle) return;
+    const previous = physicalAngle ?? 0;
+    iconAngle += (angle - previous + 540) % 360 - 180;
+    physicalAngle = angle;
+    overlay.style.setProperty('--camera-angle', angle + 'deg');
+    overlay.style.setProperty('--camera-icon-angle', iconAngle + 'deg');
+    overlay.toggleAttribute('data-camera-sideways', sideways());
+    resizeFrame();
   }
   const frameObserver = new ResizeObserver(resizeFrame);
   frameObserver.observe(stage);
@@ -130,16 +150,21 @@ export function openCapture({idx,title,onDone}) {
   }
   orientation.addEventListener('change', softenRotation);
   // Capacitor på iOS returnerar ett handtag direkt, medan webbproxyer kan returnera ett löfte.
-  const shutterListener = Promise.resolve()
-    .then(() => hardware?.addListener?.('shutter', () => control('shoot').click()))
-    .catch(() => null);
+  const listen = (event, handler) => Promise.resolve()
+    .then(() => hardware?.addListener?.(event, handler)).catch(() => null);
+  const listeners = [
+    listen('shutter', () => control('shoot').click()),
+    listen('orientation', ({ angle }) => { if (overlay.isConnected) setPhysicalAngle(angle); }),
+  ];
   let lastReady;
   function syncShutter(open = true) {
     const enabled = open && ready && !preview && !tipsOpen;
     control('shoot').disabled = !enabled;
     if (open && enabled === lastReady) return;
     lastReady = enabled;
-    hardware?.setState?.({ open, ready: enabled }).catch(() => {});
+    hardware?.setState?.({ open, ready: enabled })?.then(result => {
+      if (open && overlay.isConnected && physicalAngle === null) setPhysicalAngle(result?.angle);
+    }).catch(() => {});
   }
 
   function refresh() {
@@ -223,12 +248,16 @@ export function openCapture({idx,title,onDone}) {
     const ratio = video.clientWidth / video.clientHeight;
     const w = Math.min(video.videoWidth, video.videoHeight * ratio);
     const h = Math.min(video.videoHeight, video.videoWidth / ratio);
-    c.width = Math.round(w);
-    c.height = Math.round(h);
+    const cropWidth = Math.round(w);
+    const cropHeight = Math.round(h);
+    c.width = sideways() ? cropHeight : cropWidth;
+    c.height = sideways() ? cropWidth : cropHeight;
     const g = c.getContext('2d');
-    // Spara som det syns på skärmen (spegelvänt för selfiekameran), så att jämförelser blir rätt.
-    if (facing === 'user') { g.translate(c.width, 0); g.scale(-1, 1); }
-    g.drawImage(video, (video.videoWidth-w)/2, (video.videoHeight-h)/2, w, h, 0, 0, c.width, c.height);
+    // Lägg fotot på rätt ledd utan att flytta kameravyn. Speglingen följer telefonens läge.
+    g.translate(c.width/2, c.height/2);
+    g.rotate(-(physicalAngle ?? 0) * Math.PI/180);
+    if (facing === 'user') g.scale(sideways() ? 1 : -1, sideways() ? -1 : 1);
+    g.drawImage(video, (video.videoWidth-w)/2, (video.videoHeight-h)/2, w, h, -cropWidth/2, -cropHeight/2, cropWidth, cropHeight);
     review(await photos.shrink(c));
   }
 
@@ -239,7 +268,7 @@ export function openCapture({idx,title,onDone}) {
     orientation.removeEventListener('change', softenRotation);
     rotation?.cancel();
     syncShutter(false);
-    shutterListener.then(listener => listener?.remove()).catch(() => {});
+    for (const listener of listeners) listener.then(handle => handle?.remove()).catch(() => {});
     if(preview)URL.revokeObjectURL(preview.url);
     overlay.remove();
     document.body.classList.remove('no-tabs');
