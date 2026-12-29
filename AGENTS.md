@@ -30,6 +30,8 @@
 ## GitHub
 - GitHub `main` är huvudkällan. Utveckla i första hand i Codex Cloud så att arbetet kan fortsätta utan lokala filer på Kennys dator.
 - Utgå från senaste `main` på GitHub inför varje uppgift. Synka arbetskopian utan att skriva över lokalt arbete. Skapa inga nya grenar om inte Kenny ber om det.
+- Läs [STATUS.md](STATUS.md) efter synk. Vid överlapp, pausa berörda ändringar och meddela Kenny.
+- Före större ändringar, pusha en egen rad i STATUS.md till `main`. Om pushen nekas, synka och kontrollera överlapp igen. Ta bort bara din rad när arbetet är klart eller avbryts.
 - När uppgiften är klar och relevanta kontroller har gått igenom, gör automatiskt en commit med en kort beskrivning och pusha direkt till `main` på GitHub, om Kenny inte har bett om något annat.
 - Ta med färdiga ändringar som hör till uppgiften, oavsett om Kenny eller Codex gjort dem. Kontrollera även vilka tidigare commits som följer med. Använd aldrig force-push.
 - Verifiera att rätt commit finns på `main` och redovisa kort commit-id. Om uppladdningen uteblir, ange orsaken och vad som finns kvar lokalt.
