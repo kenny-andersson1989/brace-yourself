@@ -346,16 +346,42 @@ public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
     }
 }
 
+@objc(AppBackgroundPlugin)
+public class AppBackgroundPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "AppBackgroundPlugin"
+    public let jsName = "AppBackground"
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "setColor", returnType: CAPPluginReturnPromise)]
+
+    @objc func setColor(_ call: CAPPluginCall) {
+        guard let hex = call.getString("color"), let color = UIColor.capacitor.color(fromHex: hex) else {
+            call.reject("Invalid background color")
+            return
+        }
+        DispatchQueue.main.async {
+            let webView = self.bridge?.webView
+            webView?.backgroundColor = color
+            webView?.scrollView.backgroundColor = color
+            webView?.underPageBackgroundColor = color
+            webView?.window?.backgroundColor = color
+            call.resolve()
+        }
+    }
+}
+
 // Samma vy som Capacitor, med appens egna tillägg inlagda.
 class BridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
-        webView?.isOpaque = false
-        webView?.backgroundColor = .clear
-        webView?.scrollView.backgroundColor = .clear
-        webView?.underPageBackgroundColor = .clear
+        webView?.isOpaque = true
+        webView?.underPageBackgroundColor = webView?.backgroundColor
+        bridge?.registerPluginInstance(AppBackgroundPlugin())
         bridge?.registerPluginInstance(ClinicSearchPlugin())
         bridge?.registerPluginInstance(WidgetDataPlugin())
         bridge?.registerPluginInstance(CalendarSyncPlugin())
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        view.window?.backgroundColor = webView?.backgroundColor
     }
 }
 

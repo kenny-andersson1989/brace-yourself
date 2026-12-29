@@ -1,6 +1,7 @@
 // Gemensamma byggstenar för gränssnittet: ikoner, ark, toast och diagram.
 
 import { t } from './i18n.js';
+import { syncBackground } from './appearance.js';
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -73,6 +74,7 @@ export function openSheet(html, { label = t('Dialog'), onClose } = {}) {
   sheetClose = onClose || null;
   // Arket får fokus, inte första fältet: på iPhone skulle tangentbordet annars dyka upp direkt.
   const sheet = wrap.querySelector('.sheet');
+  syncBackground();
   setTimeout(() => sheet.focus({ preventScroll: true }), 50);
   dragToClose(sheet);
   return sheet;
@@ -103,6 +105,7 @@ export function closeSheet() {
   document.getElementById('sheet-root').innerHTML = '';
   const f = sheetClose; sheetClose = null;
   f?.();
+  syncBackground();
 }
 export const sheetOpen = () => !!document.querySelector('#sheet-root .sheet');
 

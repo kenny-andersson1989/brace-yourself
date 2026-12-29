@@ -15,6 +15,7 @@ export const THEMES = [
 export const preview = (theme) => theme[document.documentElement.dataset.mode === 'light' ? 'light' : 'dark'];
 
 const media = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
+let nativeBackground;
 
 export function resolveMode(mode) {
   if (mode === 'dark' || mode === 'light') return mode;
@@ -28,13 +29,24 @@ export function applyLook(settings) {
   root.dataset.theme = theme;
   root.dataset.mode = mode;
   setLang(resolveLang(settings.lang));
-  // Statusraden och Safaris färg följer bakgrunden.
-  requestAnimationFrame(() => {
-    const bg = getComputedStyle(document.body).getPropertyValue('--bg').trim();
-    let meta = document.querySelector('meta[name="theme-color"]');
-    if (meta && bg) meta.setAttribute('content', bg);
-  });
+  syncBackground();
   try { plugin('StatusBar')?.setStyle?.({ style: mode === 'light' ? 'LIGHT' : 'DARK' }); } catch { /* finns inte i webbläsaren */ }
+}
+
+export function syncBackground() {
+  // Safari och iOS-vyn bakom webbsidan följer samma färg som sidans ytterkant.
+  requestAnimationFrame(() => {
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--page-background').trim();
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (!color) return;
+    if (meta && meta.content !== color) meta.content = color;
+    const app = plugin('AppBackground');
+    if (!app?.setColor || nativeBackground === color) return;
+    nativeBackground = color;
+    app.setColor({ color }).catch(() => {
+      if (nativeBackground === color) nativeBackground = undefined;
+    });
+  });
 }
 
 export function onSystemModeChange(fn) {

@@ -234,7 +234,9 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); }
-body { min-height: 100vh; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
+html { --page-background:var(--bg); background-color:var(--page-background); overscroll-behavior-y:none }
+html:has(#sheet-root .sheet) { --page-background:var(--sheet) }
+body { min-height: 100vh; min-height: 100dvh; overscroll-behavior-y: none; -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 h1, h2, h3, p { margin: 0; }
