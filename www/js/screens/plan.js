@@ -383,49 +383,89 @@ const returnDay = el => el?.closest('.sheet')?.dataset.returnDay;
 const directions = address => 'https://maps.apple.com/?daddr=' + encodeURIComponent(address);
 
 function clinicDetails(a) {
-  if (!a.clinic && !a.phone && !a.address) return '';
+  if (!a.dentist && !a.clinic && !a.phone && !a.address) return '';
   return `<div class="clinic-details">
+    ${a.dentist ? `<span>${esc(a.dentist)}</span>` : ''}
     ${a.clinic ? `<b>${esc(a.clinic)}</b>` : ''}
     ${a.phone ? `<span>${esc(a.phone)}</span>` : ''}
     ${a.address ? `<a href="${directions(a.address)}" target="_blank" rel="noopener">${esc(a.address)}</a>` : ''}
   </div>`;
 }
 
-async function findClinics(panel, button) {
+function clinicSearch(panel) {
+  const clinic = panel.querySelector('#a-clinic');
+  const button = panel.querySelector('#find-clinic');
   const results = panel.querySelector('#clinic-results');
+  const status = panel.querySelector('#clinic-status');
   const manual = tr('Fyll i uppgifterna manuellt.', 'Enter the details manually.');
   const search = plugin('ClinicSearch');
-  if (!search) {
-    results.textContent = tr('Sökning kräver iPhone-appen.', 'Search requires the iPhone app.') + ' ' + manual;
-    return;
+  let version = 0;
+  let debounce;
+  function clearResults() {
+    clearTimeout(debounce);
+    results.replaceChildren();
+    status.textContent = '';
+    return ++version;
   }
-  button.disabled = true;
-  results.textContent = tr('Söker i närheten…', 'Searching nearby…');
-  try {
-    const { items } = await search.nearby({ query: tr('Tandläkare', 'Dentist') });
+
+  async function lookup(mode, query, request) {
     if (!panel.isConnected) return;
-    if (!items.length) {
-      results.textContent = tr('Inga tandläkare hittades inom 15 km.', 'No dentists found within 15 km.') + ' ' + manual;
+    const nearby = mode === 'nearby';
+    const current = () => panel.isConnected && request === version;
+    status.textContent = nearby ? tr('Söker i närheten…', 'Searching nearby…') : t('Söker efter kliniker…');
+    try {
+      const { items } = await search[mode]({ query });
+      if (!current()) return;
+      if (!items.length) {
+        status.textContent = (nearby ? tr('Inga tandläkare hittades inom 15 km.', 'No dentists found within 15 km.') :
+          t('Inga företag hittades. Prova att lägga till en ort.')) + ' ' + manual;
+        return;
+      }
+      status.textContent = t('Välj en klinik eller ett företag.');
+      for (const item of items) {
+        const row = document.createElement('button');
+        row.type = 'button';
+        row.className = 'item';
+        row.innerHTML = `<span>${esc(item.clinic)}${item.address ? `<br><span class="small soft">${esc(item.address)}</span>` : ''}</span>`;
+        row.onclick = () => {
+          for (const field of ['clinic','phone','address']) panel.querySelector('#a-' + field).value = item[field] || '';
+          panel.querySelector('#a-address').dispatchEvent(new Event('input'));
+          clearResults();
+          (nearby ? button : clinic).focus({ preventScroll: true });
+        };
+        results.append(row);
+      }
+    } catch (error) {
+      if (!current()) return;
+      status.textContent = (nearby && error?.code === 'denied'
+        ? tr('Tillåt platsåtkomst i iPhones inställningar för att söka.', 'Allow location access in iPhone Settings to search.')
+        : nearby ? tr('Kunde inte söka. Kontrollera platstjänster och internetanslutning.', 'Search failed. Check Location Services and your connection.')
+          : t('Kunde inte hämta företagsförslag.')) + ' ' + manual;
+    }
+  }
+
+  button.onclick = async () => {
+    const request = clearResults();
+    if (!search) {
+      status.textContent = tr('Sökning kräver iPhone-appen.', 'Search requires the iPhone app.') + ' ' + manual;
       return;
     }
-    results.replaceChildren();
-    for (const item of items) {
-      const row = document.createElement('button');
-      row.className = 'item';
-      row.innerHTML = `<span>${esc(item.clinic)}<br><span class="small soft">${esc(item.address)}</span></span>`;
-      row.onclick = () => {
-        for (const field of ['clinic','phone','address']) panel.querySelector('#a-' + field).value = item[field] || '';
-        panel.querySelector('#a-address').dispatchEvent(new Event('input'));
-        results.replaceChildren();
-        button.focus();
-      };
-      results.append(row);
-    }
-  } catch (error) {
-    results.textContent = (error.code === 'denied'
-      ? tr('Tillåt platsåtkomst i iPhones inställningar för att söka.', 'Allow location access in iPhone Settings to search.')
-      : tr('Kunde inte söka. Kontrollera platstjänster och internetanslutning.', 'Search failed. Check Location Services and your connection.')) + ' ' + manual;
-  } finally { button.disabled = false; }
+    button.disabled = true;
+    try { await lookup('nearby', tr('Tandläkare', 'Dentist'), request); }
+    finally { button.disabled = false; }
+  };
+  clinic.addEventListener('input', event => {
+    const request = clearResults();
+    const query = clinic.value.trim();
+    if (typeof search?.suggest !== 'function' || event.isComposing || query.length < 3) return;
+    debounce = setTimeout(() => lookup('suggest', query, request), 350);
+  });
+  panel.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !status.textContent) return;
+    event.stopPropagation();
+    clearResults();
+    clinic.focus({ preventScroll: true });
+  });
 }
 
 async function exportVisit(a) {
@@ -457,8 +497,11 @@ function apptSheet(a = {}, day) {
       <div class="field"><label for="a-time">${t('Tid')}</label><input class="input" type="time" id="a-time" value="${a.time || '09:00'}"></div>
     </div>
     <button class="btn ghost small" id="find-clinic">${tr('Sök tandläkare nära mig','Find nearby dentists')}</button>
-    <div id="clinic-results" class="list small soft" role="status"></div>
-    <div class="field"><label for="a-clinic">${tr('Klinik eller företag','Clinic or company')}</label><input class="input" id="a-clinic" value="${esc(a.clinic)}"></div>
+    <div class="field"><label for="a-dentist">${t('Tandläkarens namn')}</label><input class="input" id="a-dentist" value="${esc(a.dentist)}"></div>
+    <div class="field"><label for="a-clinic">${tr('Klinik eller företag','Clinic or company')}</label>
+      <input class="input" id="a-clinic" autocomplete="off" spellcheck="false" aria-controls="clinic-results" value="${esc(a.clinic)}">
+      <div id="clinic-status" class="small soft" role="status"></div>
+      <div id="clinic-results" class="list small soft"></div></div>
     <div class="field"><label for="a-phone">${tr('Telefonnummer','Phone number')}</label><input class="input" id="a-phone" type="tel" value="${esc(a.phone)}"></div>
     <div class="field"><label for="a-address">${tr('Gatuadress och ort','Street address and city')}</label><input class="input" id="a-address" value="${esc(a.address)}">
       <a id="visit-directions" target="_blank" rel="noopener">${tr('Vägbeskrivning i Apple Kartor','Directions in Apple Maps')}</a></div>
@@ -467,8 +510,7 @@ ${esc(a.note || '')}</textarea></div>
     <button class="btn block" data-act="appt-save" data-id="${esc(a.id)}">${t('Spara')}</button>
     <button class="btn ghost block" data-act="appt-save" data-calendar-copy="true" data-id="${esc(a.id)}">${icon('calendar',18)} ${tr('Spara även i iPhone-kalendern','Also save to iPhone Calendar')}</button>
     ${a.id ? `<button class="btn danger block" data-act="appt-delete" data-id="${esc(a.id)}">${t('Ta bort')}</button>` : ''}`, t('Tandläkarbesök'), day);
-  const search = sheet.querySelector('#find-clinic');
-  search.onclick = () => findClinics(sheet, search);
+  clinicSearch(sheet);
   const address = sheet.querySelector('#a-address');
   const link = sheet.querySelector('#visit-directions');
   address.oninput = () => {
@@ -537,7 +579,7 @@ register({
     const v = (k) => document.getElementById(k).value.trim();
     if (!v('a-date')) { toast(t('Välj ett datum')); return; }
     const a = { id: id || uid(), title: v('a-title'), date: v('a-date'), time: v('a-time'), note: v('a-note'),
-      clinic: v('a-clinic'), phone: v('a-phone'), address: v('a-address') };
+      dentist: v('a-dentist'), clinic: v('a-clinic'), phone: v('a-phone'), address: v('a-address') };
     set((st) => ({ ...st, appointments: [...st.appointments.filter((x) => x.id !== a.id), a] }));
     closeSheet();
     if (calendarCopy) return exportVisit(a);

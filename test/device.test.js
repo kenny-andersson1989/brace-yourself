@@ -76,9 +76,9 @@ test('enskild kalenderexport och synk använder samma klinikuppgifter även för
   const visit = { id: 'v', date: todayStr(), time: '14:00', note: 'Hämta skenor' };
   assert.equal(appointmentEvent(visit).notes, visit.note);
   assert.equal(appointmentEvent(visit).location, '');
-  Object.assign(visit, { clinic: 'Tandvård', phone: '01234', address: 'Ågatan 1, Lund' });
+  Object.assign(visit, { dentist: 'Anna Lind', clinic: 'Tandvård', phone: '01234', address: 'Ågatan 1, Lund' });
   const event = appointmentEvent(visit);
   assert.equal(event.location, visit.address);
-  assert.equal(event.notes, 'Tandvård\n01234\nHämta skenor');
+  assert.equal(event.notes, 'Anna Lind\nTandvård\n01234\nHämta skenor');
   assert.deepEqual(calendarEvents({ ...base(), appointments: [visit] }).find(e => e.id === 'besok-v'), event);
 });

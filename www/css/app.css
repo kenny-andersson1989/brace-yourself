@@ -1595,7 +1595,7 @@ body:has(.sheet,.overlay) .crystal :is(.crystal-pulse,.crystal-glint,.crystal-fl
 
 /* Besök och kliniksökning */
 .clinic-details { display:grid; gap:4px; font-size:14px; overflow-wrap:anywhere }
-.clinic-details:empty, #clinic-results:empty { display:none }
+.clinic-details:empty, #clinic-results:empty, #clinic-status:empty { display:none }
 .clinic-details a, #visit-directions { color:var(--accent); padding-block:6px; font-size:14px }
 #clinic-results { flex:none; overflow-wrap:anywhere }
 .sheet:has(#a-title) > .plain { align-self:flex-end; color:var(--accent); min-height:44px }

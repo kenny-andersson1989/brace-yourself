@@ -2,6 +2,11 @@
 // test/i18n.test.js checks that every text in the app has a translation here.
 
 export default {
+  'Tandläkarens namn': 'Dentist’s name',
+  'Söker efter kliniker…': 'Searching for clinics…',
+  'Inga företag hittades. Prova att lägga till en ort.': 'No businesses found. Try adding a city.',
+  'Välj en klinik eller ett företag.': 'Choose a clinic or business.',
+  'Kunde inte hämta företagsförslag.': 'Could not load business suggestions.',
   'Min resa': 'My journey',
   'Din behandling.': 'Your treatment.',
   'En dag i taget.': 'One day at a time.',

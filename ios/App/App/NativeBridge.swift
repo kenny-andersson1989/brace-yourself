@@ -240,11 +240,53 @@ public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDel
 public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
     public let identifier = "ClinicSearchPlugin"
     public let jsName = "ClinicSearch"
-    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "nearby", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "nearby", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "suggest", returnType: CAPPluginReturnPromise)
+    ]
     private var manager: CLLocationManager?
     private var pending: CAPPluginCall?
     private var search: MKLocalSearch?
     private var timeout: Timer?
+    private var suggestion: MKLocalSearch?
+    private var suggestionCall: CAPPluginCall?
+
+    @objc func suggest(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            let query = (call.getString("query") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard query.count >= 3 else { call.resolve(["items": [JSObject]()]); return }
+            let previous = self.suggestion
+            self.suggestion = nil
+            self.suggestionCall?.reject("Search replaced", "cancelled")
+            previous?.cancel()
+
+            let request = MKLocalSearch.Request()
+            request.naturalLanguageQuery = query
+            request.resultTypes = .pointOfInterest
+            let lookup = MKLocalSearch(request: request)
+            self.suggestion = lookup
+            self.suggestionCall = call
+            lookup.start { [weak self] response, error in
+                guard let self = self, self.suggestion === lookup else { return }
+                self.suggestion = nil
+                self.suggestionCall = nil
+                if let error = error, (error as? MKError)?.code != .placemarkNotFound {
+                    call.reject("Search failed", "search")
+                    return
+                }
+                let items = (response?.mapItems ?? []).compactMap(Self.clinic).prefix(6)
+                call.resolve(["items": Array(items)])
+            }
+        }
+    }
+
+    private static func clinic(_ item: MKMapItem) -> JSObject? {
+        guard let name = item.name, !name.isEmpty else { return nil }
+        let p = item.placemark
+        let street = [p.thoroughfare, p.subThoroughfare].compactMap { $0 }.joined(separator: " ")
+        let address = [street, p.locality ?? p.subAdministrativeArea ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+        return ["clinic": name, "phone": item.phoneNumber ?? "", "address": address]
+    }
 
     @objc func nearby(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
@@ -292,13 +334,10 @@ public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
                 self.finish(error: "search"); return
             }
             let matches: [JSObject] = (response?.mapItems ?? []).compactMap { item -> (Double, JSObject)? in
-                let p = item.placemark
-                guard let name = item.name, let location = p.location else { return nil }
+                guard let location = item.placemark.location, let clinic = Self.clinic(item) else { return nil }
                 let distance = location.distance(from: origin)
                 guard distance <= 15000 else { return nil }
-                let street = [p.thoroughfare, p.subThoroughfare].compactMap { $0 }.joined(separator: " ")
-                let address = [street, p.locality ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
-                return (distance, ["clinic": name, "phone": item.phoneNumber ?? "", "address": address])
+                return (distance, clinic)
             }.sorted { $0.0 < $1.0 }.prefix(10).map { $0.1 }
             self.finish(items: matches)
         }

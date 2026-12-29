@@ -132,7 +132,7 @@ export function calendarEvents(state, now = Date.now()) {
 export function appointmentEvent(a) {
   const start = at(a.date, a.time || '09:00').getTime();
   return { id: `besok-${a.id}`, title: a.title || t('Tandläkarbesök'), start, end: start + 3600000,
-    allDay: !a.time, location: a.address || '', notes: [a.clinic, a.phone, a.note].filter(Boolean).join('\n') };
+    allDay: !a.time, location: a.address || '', notes: [a.dentist, a.clinic, a.phone, a.note].filter(Boolean).join('\n') };
 }
 
 let lastCal = '';
