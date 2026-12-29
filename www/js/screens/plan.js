@@ -394,7 +394,6 @@ function clinicDetails(a) {
 
 function clinicSearch(panel) {
   const clinic = panel.querySelector('#a-clinic');
-  const button = panel.querySelector('#find-clinic');
   const results = panel.querySelector('#clinic-results');
   const status = panel.querySelector('#clinic-status');
   const manual = tr('Fyll i uppgifterna manuellt.', 'Enter the details manually.');
@@ -408,23 +407,18 @@ function clinicSearch(panel) {
     return ++version;
   }
 
-  async function lookup(mode, query, request) {
+  async function lookup(query, request) {
     if (!panel.isConnected) return;
-    const nearby = mode === 'nearby';
     const current = () => panel.isConnected && request === version;
-    status.textContent = nearby ? tr('Söker i närheten…', 'Searching nearby…') : t('Söker efter kliniker…');
+    status.textContent = t('Söker efter kliniker…');
     try {
-      const { items, needsLocation } = await search[mode]({ query });
+      const { items } = await search.suggest({ query });
       if (!current()) return;
       if (!items.length) {
-        status.textContent = (nearby ? tr('Inga tandläkare hittades inom 15 km.', 'No dentists found within 15 km.') :
-          t('Inga företag hittades. Prova att lägga till en ort.')) + ' ' + manual;
+        status.textContent = t('Inga företag hittades. Prova att lägga till en ort.') + ' ' + manual;
         return;
       }
-      status.textContent = needsLocation
-        ? tr('För att visa närmaste förslag först, välj Sök tandläkare nära mig.',
-          'To show the nearest suggestions first, choose Find nearby dentists.')
-        : t('Välj en klinik eller ett företag.');
+      status.textContent = t('Välj en klinik eller ett företag.');
       for (const item of items) {
         const row = document.createElement('button');
         row.type = 'button';
@@ -434,34 +428,21 @@ function clinicSearch(panel) {
           for (const field of ['clinic','phone','address']) panel.querySelector('#a-' + field).value = item[field] || '';
           panel.querySelector('#a-address').dispatchEvent(new Event('input'));
           clearResults();
-          (nearby ? button : clinic).focus({ preventScroll: true });
+          clinic.focus({ preventScroll: true });
         };
         results.append(row);
       }
-    } catch (error) {
+    } catch {
       if (!current()) return;
-      status.textContent = (nearby && error?.code === 'denied'
-        ? tr('Tillåt platsåtkomst i iPhones inställningar för att söka.', 'Allow location access in iPhone Settings to search.')
-        : nearby ? tr('Kunde inte söka. Kontrollera platstjänster och internetanslutning.', 'Search failed. Check Location Services and your connection.')
-          : t('Kunde inte hämta företagsförslag.')) + ' ' + manual;
+      status.textContent = t('Kunde inte hämta företagsförslag.') + ' ' + manual;
     }
   }
 
-  button.onclick = async () => {
-    const request = clearResults();
-    if (!search) {
-      status.textContent = tr('Sökning kräver iPhone-appen.', 'Search requires the iPhone app.') + ' ' + manual;
-      return;
-    }
-    button.disabled = true;
-    try { await lookup('nearby', tr('Tandläkare', 'Dentist'), request); }
-    finally { button.disabled = false; }
-  };
   clinic.addEventListener('input', event => {
     const request = clearResults();
     const query = clinic.value.trim();
     if (typeof search?.suggest !== 'function' || event.isComposing || query.length < 3) return;
-    debounce = setTimeout(() => lookup('suggest', query, request), 350);
+    debounce = setTimeout(() => lookup(query, request), 350);
   });
   panel.addEventListener('keydown', event => {
     if (event.key !== 'Escape' || !status.textContent) return;
@@ -499,7 +480,6 @@ function apptSheet(a = {}, day) {
       <div class="field"><label for="a-date">${t('Datum')}</label><input class="input" type="date" id="a-date" value="${a.date || todayStr()}"></div>
       <div class="field"><label for="a-time">${t('Tid')}</label><input class="input" type="time" id="a-time" value="${a.time || '09:00'}"></div>
     </div>
-    <button class="btn ghost small" id="find-clinic">${tr('Sök tandläkare nära mig','Find nearby dentists')}</button>
     <div class="field"><label for="a-dentist">${t('Tandläkarens namn')}</label><input class="input" id="a-dentist" value="${esc(a.dentist)}"></div>
     <div class="field"><label for="a-clinic">${tr('Klinik eller företag','Clinic or company')}</label>
       <input class="input" id="a-clinic" autocomplete="off" spellcheck="false" aria-controls="clinic-results" value="${esc(a.clinic)}">

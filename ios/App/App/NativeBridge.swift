@@ -240,14 +240,7 @@ public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDel
 public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
     public let identifier = "ClinicSearchPlugin"
     public let jsName = "ClinicSearch"
-    public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "nearby", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "suggest", returnType: CAPPluginReturnPromise)
-    ]
-    private var manager: CLLocationManager?
-    private var pending: CAPPluginCall?
-    private var search: MKLocalSearch?
-    private var timeout: Timer?
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "suggest", returnType: CAPPluginReturnPromise)]
     private var suggestion: MKLocalSearch?
     private var suggestionCall: CAPPluginCall?
     private var suggestionManager: CLLocationManager?
@@ -266,26 +259,13 @@ public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
 
             if self.suggestionManager != nil { return }
             let manager = CLLocationManager()
-            switch manager.authorizationStatus {
-            case .authorizedAlways, .authorizedWhenInUse:
-                if let location = self.recentLocation, abs(location.timestamp.timeIntervalSinceNow) < 30 {
-                    self.startSuggestion(near: location)
-                    return
-                }
-                self.suggestionManager = manager
-                manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
-                manager.delegate = self
-                self.suggestionTimeout = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
-                    self?.startSuggestion(near: nil)
-                }
-                manager.requestLocation()
-            default:
-                self.startSuggestion(near: nil, needsLocation: true)
-            }
+            self.suggestionManager = manager
+            manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+            manager.delegate = self
         }
     }
 
-    private func startSuggestion(near origin: CLLocation?, needsLocation: Bool = false) {
+    private func startSuggestion(near origin: CLLocation?) {
         suggestionTimeout?.invalidate()
         suggestionTimeout = nil
         suggestionManager?.delegate = nil
@@ -301,8 +281,8 @@ public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
                 call.reject("Search failed", "search")
                 return
             }
-            let items = Self.clinics(response?.mapItems ?? [], near: origin, limit: 6)
-            call.resolve(["items": items, "needsLocation": needsLocation])
+            let items = Self.clinics(response?.mapItems ?? [], near: origin)
+            call.resolve(["items": items])
         }
     }
 
@@ -316,14 +296,13 @@ public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
         return MKLocalSearch(request: request)
     }
 
-    private static func clinics(_ items: [MKMapItem], near origin: CLLocation?, limit: Int, radius: Double? = nil) -> [JSObject] {
-        guard let origin = origin else { return Array(items.compactMap(Self.clinic).prefix(limit)) }
+    private static func clinics(_ items: [MKMapItem], near origin: CLLocation?) -> [JSObject] {
+        guard let origin = origin else { return Array(items.compactMap(Self.clinic).prefix(6)) }
         return items.compactMap { item -> (Double, JSObject)? in
             guard let clinic = Self.clinic(item) else { return nil }
             let distance = item.placemark.location?.distance(from: origin) ?? .infinity
-            if let radius = radius, distance > radius { return nil }
             return (distance, clinic)
-        }.sorted { $0.0 < $1.0 }.prefix(limit).map { $0.1 }
+        }.sorted { $0.0 < $1.0 }.prefix(6).map { $0.1 }
     }
 
     private static func clinic(_ item: MKMapItem) -> JSObject? {
@@ -334,81 +313,36 @@ public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
         return ["clinic": name, "phone": item.phoneNumber ?? "", "address": address]
     }
 
-    @objc func nearby(_ call: CAPPluginCall) {
-        DispatchQueue.main.async {
-            guard self.pending == nil else { call.reject("Busy", "busy"); return }
-            self.pending = call
-            let manager = CLLocationManager()
-            self.manager = manager
-            manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
-            manager.delegate = self
-            // A new manager reports its initial authorization through the delegate.
-        }
-    }
-
     public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        if manager === suggestionManager {
-            if manager.authorizationStatus != .authorizedWhenInUse && manager.authorizationStatus != .authorizedAlways {
-                recentLocation = nil
-                startSuggestion(near: nil, needsLocation: true)
-            }
-            return
-        }
-        guard manager === self.manager else { return }
+        guard manager === suggestionManager else { return }
         switch manager.authorizationStatus {
-        case .notDetermined: manager.requestWhenInUseAuthorization()
+        case .notDetermined:
+            manager.requestWhenInUseAuthorization()
         case .authorizedAlways, .authorizedWhenInUse:
-            guard timeout == nil else { return }
-            timeout = Timer.scheduledTimer(withTimeInterval: 25, repeats: false) { [weak self] _ in
-                self?.finish(error: "timeout")
+            if let location = recentLocation, abs(location.timestamp.timeIntervalSinceNow) < 30 {
+                startSuggestion(near: location)
+                return
+            }
+            guard suggestionTimeout == nil else { return }
+            suggestionTimeout = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
+                self?.startSuggestion(near: nil)
             }
             manager.requestLocation()
-        default: finish(error: "denied")
+        default:
+            recentLocation = nil
+            startSuggestion(near: nil)
         }
     }
 
     public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        if manager === suggestionManager {
-            startSuggestion(near: nil)
-            return
-        }
-        guard manager === self.manager else { return }
-        finish(error: (error as? CLError)?.code == .denied ? "denied" : "location")
+        guard manager === suggestionManager else { return }
+        startSuggestion(near: nil)
     }
 
     public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        if manager === suggestionManager {
-            let origin = locations.last
-            recentLocation = origin
-            startSuggestion(near: origin)
-            return
-        }
-        guard manager === self.manager, search == nil else { return }
-        guard let origin = locations.last else { finish(error: "location"); return }
-        recentLocation = origin
-        let lookup = Self.lookup(pending?.getString("query") ?? "Dentist", near: origin)
-        search = lookup
-        lookup.start { [weak self] response, error in
-            guard let self = self, self.search === lookup else { return }
-            if let error = error, (error as? MKError)?.code != .placemarkNotFound {
-                self.finish(error: "search"); return
-            }
-            let matches = Self.clinics(response?.mapItems ?? [], near: origin, limit: 10, radius: 15000)
-            self.finish(items: matches)
-        }
-    }
-
-    private func finish(items: [JSObject] = [], error: String? = nil) {
-        timeout?.invalidate()
-        timeout = nil
-        manager?.delegate = nil
-        manager = nil
-        let lookup = search
-        search = nil
-        lookup?.cancel()
-        if let error = error { pending?.reject(error, error) }
-        else { pending?.resolve(["items": items]) }
-        pending = nil
+        guard manager === suggestionManager else { return }
+        recentLocation = locations.last
+        startSuggestion(near: recentLocation)
     }
 }
 
