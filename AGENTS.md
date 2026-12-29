@@ -11,6 +11,14 @@
 - Arbeta självständigt. Fråga vid avgörande oklarheter, betydande designbeslut eller risk för dataförlust. Utöka inte omfattningen utan godkännande.
 - Koden är facit. Uppdatera dokumentationen om ändringen gör den felaktig, men kopiera inte information mellan dokument.
 
+## Effektiv resursanvändning
+- Håll tokenförbrukningen låg utan att kompromissa med kvalitet eller säkerhet. Använd bara den kontext som behövs och håll statusuppdateringar och slutsvar korta.
+- Bestäm vad som bekräftar resultatet. När en tillförlitlig kontroll har gett svar, återanvänd det. Upprepa bara kontrollen om något kan ha ändrats, resultatet är oklart eller en separat verifiering krävs.
+- Läs bara relevanta delar av webbsidor. Ta skärmbilder när en visuell kontroll behövs. Undvik externa sökningar när befintliga uppgifter räcker.
+- När Kenny enbart ber om att starta ett externt bygge eller en långvarig process, bekräfta starten och avsluta. Övervaka bara på uttrycklig begäran.
+- Föreslå en kraftfullare modell om uppgiften kräver det.
+- Dokumentera bestående projektbeslut i rätt fil så att nya chattar kan fortsätta utan tidigare konversationshistorik.
+
 ## Kvalitet och säkerhet
 - Bevara lokal, kontofri drift och befintliga användardata, inklusive historik, foton och säkerhetskopior. Ändra inte lagringsformat, signering, behörigheter eller delad native-data utan motiverat behov och kontroll av följdeffekter.
 - Ny synlig text ska följa befintlig svensk/engelsk översättning. Bevara ljus/mörk design, tillgänglighet och stöd för minskad rörelse.
