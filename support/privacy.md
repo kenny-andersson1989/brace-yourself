@@ -10,7 +10,7 @@ Behandlingsplan, bärtid, pauser, besök, foton, anteckningar och inställningar
 
 * Lokala notiser, widgetar, låsskärmen och en parkopplad Apple Watch kan visa information om din plan och dina pauser även när applåset är aktivt.
 * Om du kopierar byten och besök till kalendern kan ditt kalenderkonto synkronisera dem med andra enheter.
-* Apple Kartor använder söktexten från fältet **Klinik eller företag** för att ge förslag. Om du väljer **Sök tandläkare nära mig** används din position för sökningen. Brace Yourself sparar inte positionen.
+* Apple Kartor använder söktexten från fältet **Klinik eller företag** för att ge förslag. Med platsåtkomst används din position för att visa närmaste förslag först och för **Sök tandläkare nära mig**. Brace Yourself sparar inte positionen.
 * Du väljer själv var du sparar och delar rapporter, filmer och säkerhetskopior. Enhetens säkerhetskopior kan också innehålla appdata. Mottagare och molntjänster hanterar kopior enligt sina egna villkor.
 
 Du kan ändra behörigheter i iPhones inställningar.

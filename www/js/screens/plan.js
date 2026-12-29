@@ -414,14 +414,17 @@ function clinicSearch(panel) {
     const current = () => panel.isConnected && request === version;
     status.textContent = nearby ? tr('Söker i närheten…', 'Searching nearby…') : t('Söker efter kliniker…');
     try {
-      const { items } = await search[mode]({ query });
+      const { items, needsLocation } = await search[mode]({ query });
       if (!current()) return;
       if (!items.length) {
         status.textContent = (nearby ? tr('Inga tandläkare hittades inom 15 km.', 'No dentists found within 15 km.') :
           t('Inga företag hittades. Prova att lägga till en ort.')) + ' ' + manual;
         return;
       }
-      status.textContent = t('Välj en klinik eller ett företag.');
+      status.textContent = needsLocation
+        ? tr('För att visa närmaste förslag först, välj Sök tandläkare nära mig.',
+          'To show the nearest suggestions first, choose Find nearby dentists.')
+        : t('Välj en klinik eller ett företag.');
       for (const item of items) {
         const row = document.createElement('button');
         row.type = 'button';

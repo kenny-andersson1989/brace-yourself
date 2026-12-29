@@ -250,6 +250,9 @@ public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
     private var timeout: Timer?
     private var suggestion: MKLocalSearch?
     private var suggestionCall: CAPPluginCall?
+    private var suggestionManager: CLLocationManager?
+    private var suggestionTimeout: Timer?
+    private var recentLocation: CLLocation?
 
     @objc func suggest(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
@@ -258,26 +261,69 @@ public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
             let previous = self.suggestion
             self.suggestion = nil
             self.suggestionCall?.reject("Search replaced", "cancelled")
+            self.suggestionCall = call
             previous?.cancel()
 
-            let request = MKLocalSearch.Request()
-            request.naturalLanguageQuery = query
-            request.resultTypes = .pointOfInterest
-            let lookup = MKLocalSearch(request: request)
-            self.suggestion = lookup
-            self.suggestionCall = call
-            lookup.start { [weak self] response, error in
-                guard let self = self, self.suggestion === lookup else { return }
-                self.suggestion = nil
-                self.suggestionCall = nil
-                if let error = error, (error as? MKError)?.code != .placemarkNotFound {
-                    call.reject("Search failed", "search")
+            if self.suggestionManager != nil { return }
+            let manager = CLLocationManager()
+            switch manager.authorizationStatus {
+            case .authorizedAlways, .authorizedWhenInUse:
+                if let location = self.recentLocation, abs(location.timestamp.timeIntervalSinceNow) < 30 {
+                    self.startSuggestion(near: location)
                     return
                 }
-                let items = (response?.mapItems ?? []).compactMap(Self.clinic).prefix(6)
-                call.resolve(["items": Array(items)])
+                self.suggestionManager = manager
+                manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+                manager.delegate = self
+                self.suggestionTimeout = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
+                    self?.startSuggestion(near: nil)
+                }
+                manager.requestLocation()
+            default:
+                self.startSuggestion(near: nil, needsLocation: true)
             }
         }
+    }
+
+    private func startSuggestion(near origin: CLLocation?, needsLocation: Bool = false) {
+        suggestionTimeout?.invalidate()
+        suggestionTimeout = nil
+        suggestionManager?.delegate = nil
+        suggestionManager = nil
+        guard let call = suggestionCall, let query = call.getString("query") else { return }
+        let lookup = Self.lookup(query.trimmingCharacters(in: .whitespacesAndNewlines), near: origin)
+        suggestion = lookup
+        lookup.start { [weak self] response, error in
+            guard let self = self, self.suggestion === lookup else { return }
+            self.suggestion = nil
+            self.suggestionCall = nil
+            if let error = error, (error as? MKError)?.code != .placemarkNotFound {
+                call.reject("Search failed", "search")
+                return
+            }
+            let items = Self.clinics(response?.mapItems ?? [], near: origin, limit: 6)
+            call.resolve(["items": items, "needsLocation": needsLocation])
+        }
+    }
+
+    private static func lookup(_ query: String, near origin: CLLocation?) -> MKLocalSearch {
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = query
+        request.resultTypes = .pointOfInterest
+        if let origin = origin {
+            request.region = MKCoordinateRegion(center: origin.coordinate, latitudinalMeters: 30000, longitudinalMeters: 30000)
+        }
+        return MKLocalSearch(request: request)
+    }
+
+    private static func clinics(_ items: [MKMapItem], near origin: CLLocation?, limit: Int, radius: Double? = nil) -> [JSObject] {
+        guard let origin = origin else { return Array(items.compactMap(Self.clinic).prefix(limit)) }
+        return items.compactMap { item -> (Double, JSObject)? in
+            guard let clinic = Self.clinic(item) else { return nil }
+            let distance = item.placemark.location?.distance(from: origin) ?? .infinity
+            if let radius = radius, distance > radius { return nil }
+            return (distance, clinic)
+        }.sorted { $0.0 < $1.0 }.prefix(limit).map { $0.1 }
     }
 
     private static func clinic(_ item: MKMapItem) -> JSObject? {
@@ -301,6 +347,13 @@ public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
     }
 
     public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        if manager === suggestionManager {
+            if manager.authorizationStatus != .authorizedWhenInUse && manager.authorizationStatus != .authorizedAlways {
+                recentLocation = nil
+                startSuggestion(near: nil, needsLocation: true)
+            }
+            return
+        }
         guard manager === self.manager else { return }
         switch manager.authorizationStatus {
         case .notDetermined: manager.requestWhenInUseAuthorization()
@@ -315,30 +368,32 @@ public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerD
     }
 
     public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        if manager === suggestionManager {
+            startSuggestion(near: nil)
+            return
+        }
         guard manager === self.manager else { return }
         finish(error: (error as? CLError)?.code == .denied ? "denied" : "location")
     }
 
     public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        if manager === suggestionManager {
+            let origin = locations.last
+            recentLocation = origin
+            startSuggestion(near: origin)
+            return
+        }
         guard manager === self.manager, search == nil else { return }
         guard let origin = locations.last else { finish(error: "location"); return }
-        let request = MKLocalSearch.Request()
-        request.naturalLanguageQuery = pending?.getString("query") ?? "Dentist"
-        request.resultTypes = .pointOfInterest
-        request.region = MKCoordinateRegion(center: origin.coordinate, latitudinalMeters: 30000, longitudinalMeters: 30000)
-        let lookup = MKLocalSearch(request: request)
+        recentLocation = origin
+        let lookup = Self.lookup(pending?.getString("query") ?? "Dentist", near: origin)
         search = lookup
         lookup.start { [weak self] response, error in
             guard let self = self, self.search === lookup else { return }
             if let error = error, (error as? MKError)?.code != .placemarkNotFound {
                 self.finish(error: "search"); return
             }
-            let matches: [JSObject] = (response?.mapItems ?? []).compactMap { item -> (Double, JSObject)? in
-                guard let location = item.placemark.location, let clinic = Self.clinic(item) else { return nil }
-                let distance = location.distance(from: origin)
-                guard distance <= 15000 else { return nil }
-                return (distance, clinic)
-            }.sorted { $0.0 < $1.0 }.prefix(10).map { $0.1 }
+            let matches = Self.clinics(response?.mapItems ?? [], near: origin, limit: 10, radius: 15000)
             self.finish(items: matches)
         }
     }
