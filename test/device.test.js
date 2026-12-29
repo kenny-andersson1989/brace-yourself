@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyEvents, payload, calendarEvents } from '../www/js/device.js';
+import { applyEvents, payload, calendarEvents, appointmentEvent } from '../www/js/device.js';
 import { defaults, setup } from '../www/js/store.js';
 import { todayStr, addDays } from '../www/js/dates.js';
 
@@ -70,4 +70,15 @@ test('kalendern får kommande byten och besök, inga gamla', () => {
   assert.ok(ev.some((e) => e.title === 'Kontroll'));
   assert.ok(!ev.some((e) => e.title === 'Gammal'));
   assert.ok(ev.some((e) => e.id === 'klar'));
+});
+
+test('enskild kalenderexport och synk använder samma klinikuppgifter även för äldre besök utan adress', () => {
+  const visit = { id: 'v', date: todayStr(), time: '14:00', note: 'Hämta skenor' };
+  assert.equal(appointmentEvent(visit).notes, visit.note);
+  assert.equal(appointmentEvent(visit).location, '');
+  Object.assign(visit, { clinic: 'Tandvård', phone: '01234', address: 'Ågatan 1, Lund' });
+  const event = appointmentEvent(visit);
+  assert.equal(event.location, visit.address);
+  assert.equal(event.notes, 'Tandvård\n01234\nHämta skenor');
+  assert.deepEqual(calendarEvents({ ...base(), appointments: [visit] }).find(e => e.id === 'besok-v'), event);
 });

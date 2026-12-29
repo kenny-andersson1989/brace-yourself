@@ -1585,3 +1585,18 @@ body:has(.sheet,.overlay) .crystal :is(.crystal-pulse,.crystal-glint,.crystal-fl
 .supply-row button { min-height:44px; color:var(--accent) }
 .supply-hint { margin:0 0 8px; line-height:1.4 }
 .trip-grid .supply-icon { position:absolute; top:4px; left:5px; line-height:1; opacity:.85 }
+
+/* Låt hela arket ligga kvar under tangentbordet även på korta formulär. */
+.sheet:has(input,textarea) {
+  padding-bottom:calc(22px + max(var(--safe-bottom), var(--keyboard-inset, 0px)));
+  scroll-padding-bottom:var(--keyboard-inset, 0px);
+}
+:is(input,textarea):focus { scroll-margin-block:12px }
+
+/* Besök och kliniksökning */
+.clinic-details { display:grid; gap:4px; font-size:14px; overflow-wrap:anywhere }
+.clinic-details:empty, #clinic-results:empty { display:none }
+.clinic-details a, #visit-directions { color:var(--accent); padding-block:6px; font-size:14px }
+#clinic-results { flex:none; overflow-wrap:anywhere }
+.sheet:has(#a-title) > .plain { align-self:flex-end; color:var(--accent); min-height:44px }
+.sheet:has(#a-title) .btn { height:auto; white-space:normal; padding-block:12px }

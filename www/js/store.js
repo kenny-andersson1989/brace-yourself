@@ -22,7 +22,7 @@ export function defaults() {
     wearSince: null,       // ms, när bärtiden började räknas
     notes: {},             // { [idx]: { sore: 1-5, fit: 'bra'|'tryck'|'glapp', text, marks: { [jaw]: { [zone]: { kind, level } } } } }
     chewies: {},           // { 'ÅÅÅÅ-MM-DD': antal }
-    appointments: [],      // [{ id, date, time, title, note }]
+    appointments: [],      // [{ id, date, time, title, note, clinic?, phone?, address? }]
     supply: null,         // { last: last received aligner (1-based), updatedAt: ms }
     retainer: null,        // { since: 'ÅÅÅÅ-MM-DD', time: '21:30' }
     pause: null,           // { since: 'ÅÅÅÅ-MM-DD' } när behandlingen är pausad

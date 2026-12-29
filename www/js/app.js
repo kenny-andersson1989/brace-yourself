@@ -92,6 +92,15 @@ document.addEventListener('click', (e) => {
   if (fn) { e.preventDefault(); fn({ ...el.dataset }, el, e); }
 });
 
+// Keep the sheet's glass background behind the iOS keyboard while its fields scroll above it.
+function updateKeyboardInset() {
+  const viewport = window.visualViewport;
+  const bottom = viewport.scale === 1 ? window.innerHeight - viewport.height - viewport.offsetTop : 0;
+  document.documentElement.style.setProperty('--keyboard-inset', Math.max(0, bottom) + 'px');
+}
+window.visualViewport?.addEventListener('resize', updateKeyboardInset);
+window.visualViewport?.addEventListener('scroll', updateKeyboardInset);
+
 document.addEventListener('input', (e) => {
   const el = e.target;
   if (el.dataset.bind) setupScreen.bind(el);

@@ -32,6 +32,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Din plats används för att hitta tandläkare i närheten med Apple Kartor.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Brace Yourself lägger in dina bytesdagar och besök i en egen kalender och flyttar dem när schemat ändras.</string>
 	<key>NSCalendarsUsageDescription</key>

@@ -133,6 +133,7 @@ function drawComet(layers,t,index,tint) {
 // Paint behind and in front of the SVG so the glass tints the far side.
 export function mountComets(ring,motion) {
   const layers={};
+  const box=ring.viewBox.baseVal;
   const pixels=Math.max(220,Math.min(660,Math.round(Math.min(ring.clientWidth,ring.clientHeight)*(window.devicePixelRatio || 1))));
   for(const name of ['back','front']){
     const canvas=document.createElement('canvas');
@@ -141,7 +142,8 @@ export function mountComets(ring,motion) {
     canvas.width=canvas.height=pixels;
     const c=canvas.getContext('2d');
     if(!c)return;
-    c.scale(pixels/220,pixels/220);
+    c.scale(pixels/box.width,pixels/box.height);
+    c.translate(-box.x,-box.y);
     c.lineCap='round';
     layers[name]=c;
   }
@@ -149,8 +151,8 @@ export function mountComets(ring,motion) {
   ring.after(layers.front.canvas);
   let frame, lastTime=-Infinity, tint, secondary;
   function paint(time){
-    layers.back.clearRect(0,0,220,220);
-    layers.front.clearRect(0,0,220,220);
+    layers.back.clearRect(box.x,box.y,box.width,box.height);
+    layers.front.clearRect(box.x,box.y,box.width,box.height);
     drawComet(layers,time,0,tint);
     drawComet(layers,time,1,secondary);
   }

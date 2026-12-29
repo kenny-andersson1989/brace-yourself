@@ -1,9 +1,13 @@
 // Appens egna tillägg till Capacitor: data till widgeten och snabbvalen (WidgetData)
 // och bytesdagar och besök i iPhonens kalender (CalendarSync). Webbappen anropar dem från www/js/device.js.
 import UIKit
+import WebKit
 import Capacitor
 import WidgetKit
 import EventKit
+import EventKitUI
+import MapKit
+import CoreLocation
 
 // Tar emot det widgeten ska visa och lämnar tillbaka det som gjorts i widgeten, med Siri eller snabbvalen.
 @objc(WidgetDataPlugin)
@@ -102,10 +106,11 @@ enum QuickActions {
 // Bytesdagar och besök i en egen kalender som heter Brace Yourself. Vid varje ändring tas
 // de kommande händelserna bort och läggs in på nytt, så att kalendern följer med när schemat flyttas.
 @objc(CalendarSyncPlugin)
-public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin {
+public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelegate {
     public let identifier = "CalendarSyncPlugin"
     public let jsName = "CalendarSync"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "addVisit", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "sync", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "remove", returnType: CAPPluginReturnPromise),
     ]
@@ -143,6 +148,50 @@ public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin {
         return v as? Double
     }
 
+    private var editorCall: CAPPluginCall?
+
+    @objc func addVisit(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if #available(iOS 17, *) {
+                // EventKit UI lets the user save a single event without granting read access.
+                self.presentVisit(call)
+            } else {
+                self.access { ok in
+                    DispatchQueue.main.async {
+                        guard ok else { call.reject("Calendar access", "denied"); return }
+                        self.presentVisit(call)
+                    }
+                }
+            }
+        }
+    }
+
+    private func presentVisit(_ call: CAPPluginCall) {
+        guard editorCall == nil, let host = bridge?.viewController, host.presentedViewController == nil,
+              let start = call.getDouble("start"), let end = call.getDouble("end") else {
+            call.reject("Calendar unavailable", "failed"); return
+        }
+        let editor = EKEventEditViewController()
+        let event = EKEvent(eventStore: store)
+        event.title = call.getString("title")
+        event.startDate = Date(timeIntervalSince1970: start / 1000)
+        event.endDate = Date(timeIntervalSince1970: end / 1000)
+        event.isAllDay = call.getBool("allDay") ?? false
+        event.location = call.getString("location")
+        event.notes = call.getString("notes")
+        editor.eventStore = store
+        editor.event = event
+        editor.editViewDelegate = self
+        editorCall = call
+        host.present(editor, animated: true)
+    }
+
+    public func eventEditViewController(_ controller: EKEventEditViewController, didCompleteWith action: EKEventEditViewAction) {
+        controller.dismiss(animated: true)
+        editorCall?.resolve(["saved": action == .saved])
+        editorCall = nil
+    }
+
     @objc func sync(_ call: CAPPluginCall) {
         let events = call.getArray("events", JSObject.self) ?? []
         access { ok in
@@ -161,6 +210,7 @@ public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin {
                         let start = Date(timeIntervalSince1970: (self.num(o["start"]) ?? Date().timeIntervalSince1970 * 1000) / 1000)
                         ev.startDate = start
                         ev.endDate = Date(timeIntervalSince1970: (self.num(o["end"]) ?? start.timeIntervalSince1970 * 1000 + 3600000) / 1000)
+                        ev.location = o["location"] as? String
                         ev.isAllDay = (o["allDay"] as? Bool) ?? false
                         if let n = o["notes"] as? String, !n.isEmpty { ev.notes = n }
                         try self.store.save(ev, span: .thisEvent, commit: false)
@@ -186,9 +236,96 @@ public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 }
 
+@objc(ClinicSearchPlugin)
+public class ClinicSearchPlugin: CAPPlugin, CAPBridgedPlugin, CLLocationManagerDelegate {
+    public let identifier = "ClinicSearchPlugin"
+    public let jsName = "ClinicSearch"
+    public let pluginMethods: [CAPPluginMethod] = [CAPPluginMethod(name: "nearby", returnType: CAPPluginReturnPromise)]
+    private var manager: CLLocationManager?
+    private var pending: CAPPluginCall?
+    private var search: MKLocalSearch?
+    private var timeout: Timer?
+
+    @objc func nearby(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            guard self.pending == nil else { call.reject("Busy", "busy"); return }
+            self.pending = call
+            let manager = CLLocationManager()
+            self.manager = manager
+            manager.desiredAccuracy = kCLLocationAccuracyHundredMeters
+            manager.delegate = self
+            // A new manager reports its initial authorization through the delegate.
+        }
+    }
+
+    public func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        guard manager === self.manager else { return }
+        switch manager.authorizationStatus {
+        case .notDetermined: manager.requestWhenInUseAuthorization()
+        case .authorizedAlways, .authorizedWhenInUse:
+            guard timeout == nil else { return }
+            timeout = Timer.scheduledTimer(withTimeInterval: 25, repeats: false) { [weak self] _ in
+                self?.finish(error: "timeout")
+            }
+            manager.requestLocation()
+        default: finish(error: "denied")
+        }
+    }
+
+    public func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        guard manager === self.manager else { return }
+        finish(error: (error as? CLError)?.code == .denied ? "denied" : "location")
+    }
+
+    public func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard manager === self.manager, search == nil else { return }
+        guard let origin = locations.last else { finish(error: "location"); return }
+        let request = MKLocalSearch.Request()
+        request.naturalLanguageQuery = pending?.getString("query") ?? "Dentist"
+        request.resultTypes = .pointOfInterest
+        request.region = MKCoordinateRegion(center: origin.coordinate, latitudinalMeters: 30000, longitudinalMeters: 30000)
+        let lookup = MKLocalSearch(request: request)
+        search = lookup
+        lookup.start { [weak self] response, error in
+            guard let self = self, self.search === lookup else { return }
+            if let error = error, (error as? MKError)?.code != .placemarkNotFound {
+                self.finish(error: "search"); return
+            }
+            let matches: [JSObject] = (response?.mapItems ?? []).compactMap { item -> (Double, JSObject)? in
+                let p = item.placemark
+                guard let name = item.name, let location = p.location else { return nil }
+                let distance = location.distance(from: origin)
+                guard distance <= 15000 else { return nil }
+                let street = [p.thoroughfare, p.subThoroughfare].compactMap { $0 }.joined(separator: " ")
+                let address = [street, p.locality ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+                return (distance, ["clinic": name, "phone": item.phoneNumber ?? "", "address": address])
+            }.sorted { $0.0 < $1.0 }.prefix(10).map { $0.1 }
+            self.finish(items: matches)
+        }
+    }
+
+    private func finish(items: [JSObject] = [], error: String? = nil) {
+        timeout?.invalidate()
+        timeout = nil
+        manager?.delegate = nil
+        manager = nil
+        let lookup = search
+        search = nil
+        lookup?.cancel()
+        if let error = error { pending?.reject(error, error) }
+        else { pending?.resolve(["items": items]) }
+        pending = nil
+    }
+}
+
 // Samma vy som Capacitor, med appens egna tillägg inlagda.
 class BridgeViewController: CAPBridgeViewController {
     override open func capacitorDidLoad() {
+        webView?.isOpaque = false
+        webView?.backgroundColor = .clear
+        webView?.scrollView.backgroundColor = .clear
+        webView?.underPageBackgroundColor = .clear
+        bridge?.registerPluginInstance(ClinicSearchPlugin())
         bridge?.registerPluginInstance(WidgetDataPlugin())
         bridge?.registerPluginInstance(CalendarSyncPlugin())
     }

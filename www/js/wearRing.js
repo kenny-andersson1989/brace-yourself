@@ -77,7 +77,7 @@ export function glassRing(data) {
   }
   const sparks=Array.from({length:8},(_,i)=>
     `<g transform="rotate(${i*45+18} 110 110)"><path class="ring-spark" style="--delay:${i*115}ms" d="M110 8l.8 2.4 2.4.8-2.4.8-.8 2.4-.8-2.4-2.4-.8 2.4-.8Z"/></g>`).join('');
-  return `<svg class="glass-ring" ${attributes} viewBox="0 0 220 220" fill="none" aria-hidden="true">
+  return `<svg class="glass-ring" ${attributes} viewBox="${clock?'-12 -12 244 244':'0 0 220 220'}" fill="none" aria-hidden="true">
     <defs>
       ${clock?`<mask id="pause-history-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="220" height="220">${pauseArcs(clock.breaks,14)}</mask>`:''}
       <linearGradient id="glass-color" x1="0" y1="0" x2="1" y2=".85">
@@ -144,9 +144,9 @@ export function glassRing(data) {
       <circle class="tip-core" cx="110" cy="18.5" r="3.3" fill="#fff" stroke="currentColor" stroke-width="1"/>
     </g>
     <g fill="currentColor">${sparks}</g>
-    ${clock?`<g class="ring-hours" fill="var(--text)" text-anchor="middle" font-size="9.5" font-family="inherit">
-      <text x="110" y="8">00</text><text x="213" y="113.5">06</text>
-      <text x="110" y="219">12</text><text x="7" y="113.5">18</text>
+    ${clock?`<g class="ring-hours" fill="var(--text)" text-anchor="middle" font-size="12.5" font-family="inherit">
+      <text x="110" y="1">00</text><text x="222" y="114.5">06</text>
+      <text x="110" y="228">12</text><text x="-2" y="114.5">18</text>
     </g>`:''}
   </svg>`;
 }

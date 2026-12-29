@@ -124,11 +124,15 @@ export function calendarEvents(state, now = Date.now()) {
   }
   for (const a of state.appointments) {
     if (a.date < today) continue;
-    const allDay = !a.time;
-    const ms = at(a.date, a.time || '09:00').getTime();
-    ev.push({ id: `besok-${a.id}`, title: a.title || t('Tandläkarbesök'), start: ms, end: ms + 3600000, allDay, notes: a.note || '' });
+    ev.push(appointmentEvent(a));
   }
   return ev;
+}
+
+export function appointmentEvent(a) {
+  const start = at(a.date, a.time || '09:00').getTime();
+  return { id: `besok-${a.id}`, title: a.title || t('Tandläkarbesök'), start, end: start + 3600000,
+    allDay: !a.time, location: a.address || '', notes: [a.clinic, a.phone, a.note].filter(Boolean).join('\n') };
 }
 
 let lastCal = '';

@@ -12,7 +12,8 @@ import { dayStatus, dayEvents, monthGrid, monthOf, nextVisit } from '../calendar
 import { getLang } from '../i18n.js';
 import { changeTo, keepUntil, pause } from '../schedule.js';
 import { addPhase, uid } from '../store.js';
-import { haptic } from '../native.js';
+import { appointmentEvent, syncCalendar } from '../device.js';
+import { haptic, plugin } from '../native.js';
 import { t, tn } from '../i18n.js';
 
 // Den första omgången heter Behandling i sparad data; den visas på valt språk.
@@ -36,6 +37,7 @@ export function visitSummary(id) {
   return `<div class="between"><h2 class="h2">${tr('Inför besöket','Visit summary')}</h2>
     <button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>
     ${visit?`<button class="plain between" data-act="appt-edit" data-id="${esc(visit.id)}">${esc(visit.title||t('Tandläkarbesök'))} · ${fmtDay(visit.date)} ${esc(visit.time||'')} ${icon('chevron',15)}</button>`:''}
+    ${visit ? clinicDetails(visit) : ''}
     <section class="card"><b>${t('Snitt 7 dagar')}</b>${avg==null?'—':fmtDuration(avg)}</section>
     <button class="card" data-act="questions"><span class="between"><b>${tr('Frågor till tandläkaren','Questions for the dentist')}</b>${icon('pencil',16)}</span>
       <span class="summary-text">${esc(st.questions||tr('Skriv en fråga','Add a question'))}</span></button>
@@ -45,15 +47,15 @@ export function visitSummary(id) {
       ${n.text?`<span class="summary-text">${esc(n.text)}</span>`:''}</section>`).join('')}`;
 }
 register({
-  prepare:({id}={})=>openSheet(visitSummary(id),{label:tr('Inför besöket','Visit summary')}),
+  prepare:({id}={}, el)=>visitSheet(visitSummary(id),tr('Inför besöket','Visit summary'),returnDay(el)),
   'plan-options':()=>{
     const panel=openSheet(options());
     panel.querySelector('details.aligners').ontoggle=e=>{showAll=e.target.open;};
   },
-  questions:()=>{
-    const panel=openSheet(`<h2 class="h2">${tr('Frågor till tandläkaren','Questions for the dentist')}</h2>
+  questions:(_, el)=>{
+    const panel=visitSheet(`<h2 class="h2">${tr('Frågor till tandläkaren','Questions for the dentist')}</h2>
       <textarea class="input" rows="7" aria-label="${tr('Frågor','Questions')}">${esc(ctx.state.questions)}</textarea>
-      <button class="btn" data-act="close-sheet">${t('Stäng')}</button>`);
+      <button class="btn" data-act="close-sheet">${t('Stäng')}</button>`, tr('Frågor','Questions'), returnDay(el));
     panel.querySelector('textarea').onchange=()=>ctx.render();
     panel.querySelector('textarea').oninput=e=>set(st=>({...st,questions:e.target.value}),{silent:true});
   }
@@ -352,36 +354,128 @@ function daySheet(d) {
   const events = [];
   if (ev.change != null) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('tooth', 18)}</span><span style="flex:1" class="title">${s.list[ev.change].status !== 'upcoming' ? t`Bytte till skena ${ev.change + 1}` : t`Byte till skena ${ev.change + 1}`}</span></div>`);
   if (ev.finish) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('check', 18)}</span><span style="flex:1" class="title">${t('Sista skenan klar')}</span></div>`);
-  events.push(...ev.appts.flatMap(a=>[apptRow(a),`<button class="btn ghost small" data-act="prepare" data-id="${esc(a.id)}">${tr('Inför besöket','Visit summary')}</button>`]));
+  events.push(...ev.appts.flatMap(a=>[apptRow(a),clinicDetails(a),`<button class="btn ghost small" data-act="prepare" data-id="${esc(a.id)}">${tr('Inför besöket','Visit summary')}</button>`]));
   const chew = chewRow(st, d, s);
   if (chew) events.push(chew);
 
-  openSheet(`
+  const panel = openSheet(`
     <h2 class="h2">${esc(fmtLong(d))}</h2>
     ${it ? `<span class="small muted">${t`Skena ${it.idx + 1}`}${it.end ? ` · ${t`dag ${diffDays(it.start, d) + 1} av ${diffDays(it.start, it.end)}`}` : ''}</span>` : ''}
     ${wearHtml}
     ${events.length ? `<div class="list">${events.join('')}</div>` : ''}
     <button class="btn ghost block" data-act="appt-new" data-date="${d}">${icon('plus', 18)} ${t('Lägg till tandläkarbesök')}</button>`, { label: fmtLong(d) });
+  panel.dataset.returnDay = d;
 }
 
-const apptRow = (a) => `<button class="item" data-act="appt-edit" data-id="${a.id}">
+const apptRow = (a) => `<button class="item" data-act="appt-edit" data-id="${esc(a.id)}">
   <span class="badge">${icon('dentist', 18)}</span>
   <span style="flex:1;min-width:0"><span class="title" style="display:block;font-size:14px">${esc(a.title || t('Tandläkarbesök'))}</span>
   <span class="small muted">${esc(fmtDay(a.date))}${a.time ? ' ' + t('kl') + ' ' + esc(a.time) : ''}${a.note ? ' · ' + esc(a.note) : ''}</span></span>
   ${icon('chevron', 18)}</button>`;
 
-function apptSheet(a = {}) {
-  const sheet = openSheet(`
+function visitSheet(html, label, day) {
+  const panel = openSheet(html, { label, onClose: day ? () => daySheet(day) : undefined });
+  if (day) panel.dataset.returnDay = day;
+  return panel;
+}
+
+const returnDay = el => el?.closest('.sheet')?.dataset.returnDay;
+const directions = address => 'https://maps.apple.com/?daddr=' + encodeURIComponent(address);
+
+function clinicDetails(a) {
+  if (!a.clinic && !a.phone && !a.address) return '';
+  return `<div class="clinic-details">
+    ${a.clinic ? `<b>${esc(a.clinic)}</b>` : ''}
+    ${a.phone ? `<span>${esc(a.phone)}</span>` : ''}
+    ${a.address ? `<a href="${directions(a.address)}" target="_blank" rel="noopener">${esc(a.address)}</a>` : ''}
+  </div>`;
+}
+
+async function findClinics(panel, button) {
+  const results = panel.querySelector('#clinic-results');
+  const manual = tr('Fyll i uppgifterna manuellt.', 'Enter the details manually.');
+  const search = plugin('ClinicSearch');
+  if (!search) {
+    results.textContent = tr('Sökning kräver iPhone-appen.', 'Search requires the iPhone app.') + ' ' + manual;
+    return;
+  }
+  button.disabled = true;
+  results.textContent = tr('Söker i närheten…', 'Searching nearby…');
+  try {
+    const { items } = await search.nearby({ query: tr('Tandläkare', 'Dentist') });
+    if (!panel.isConnected) return;
+    if (!items.length) {
+      results.textContent = tr('Inga tandläkare hittades inom 15 km.', 'No dentists found within 15 km.') + ' ' + manual;
+      return;
+    }
+    results.replaceChildren();
+    for (const item of items) {
+      const row = document.createElement('button');
+      row.className = 'item';
+      row.innerHTML = `<span>${esc(item.clinic)}<br><span class="small soft">${esc(item.address)}</span></span>`;
+      row.onclick = () => {
+        for (const field of ['clinic','phone','address']) panel.querySelector('#a-' + field).value = item[field] || '';
+        panel.querySelector('#a-address').dispatchEvent(new Event('input'));
+        results.replaceChildren();
+        button.focus();
+      };
+      results.append(row);
+    }
+  } catch (error) {
+    results.textContent = (error.code === 'denied'
+      ? tr('Tillåt platsåtkomst i iPhones inställningar för att söka.', 'Allow location access in iPhone Settings to search.')
+      : tr('Kunde inte söka. Kontrollera platstjänster och internetanslutning.', 'Search failed. Check Location Services and your connection.')) + ' ' + manual;
+  } finally { button.disabled = false; }
+}
+
+async function exportVisit(a) {
+  const calendar = plugin('CalendarSync');
+  if (!calendar) return toast(tr('Kalendern kräver iPhone-appen.', 'Calendar requires the iPhone app.'));
+  try {
+    if (ctx.state.settings.calendar && a.date >= todayStr()) {
+      const result = await syncCalendar(ctx.state);
+      if (!result.ok) throw result;
+    } else {
+      const { saved } = await calendar.addVisit(appointmentEvent(a));
+      if (!saved) return toast(tr('Besöket sparades bara i appen.', 'Visit saved in the app only.'));
+    }
+    toast(tr('Besöket är sparat i appen och kalendern.', 'Visit saved in the app and calendar.'));
+  } catch (error) {
+    toast(error.denied || error.code === 'denied'
+      ? tr('Sparat i appen. Tillåt kalenderåtkomst i Inställningar.', 'Saved in the app. Allow calendar access in Settings.')
+      : tr('Sparat i appen. Kalendern är inte tillgänglig.', 'Saved in the app. Calendar unavailable.'));
+  }
+}
+
+function apptSheet(a = {}, day) {
+  const sheet = visitSheet(`
+    <button class="plain" data-act="close-sheet">${t('Avbryt')}</button>
     <h2 class="h2">${a.id ? t('Ändra tandläkarbesök') : t('Nytt tandläkarbesök')}</h2>
     <div class="field"><label for="a-title">${t('Vad')}</label><input class="input" id="a-title" value="${esc(a.title || t('Kontroll hos tandläkaren'))}"></div>
     <div class="grid2">
       <div class="field"><label for="a-date">${t('Datum')}</label><input class="input" type="date" id="a-date" value="${a.date || todayStr()}"></div>
       <div class="field"><label for="a-time">${t('Tid')}</label><input class="input" type="time" id="a-time" value="${a.time || '09:00'}"></div>
     </div>
+    <button class="btn ghost small" id="find-clinic">${tr('Sök tandläkare nära mig','Find nearby dentists')}</button>
+    <div id="clinic-results" class="list small soft" role="status"></div>
+    <div class="field"><label for="a-clinic">${tr('Klinik eller företag','Clinic or company')}</label><input class="input" id="a-clinic" value="${esc(a.clinic)}"></div>
+    <div class="field"><label for="a-phone">${tr('Telefonnummer','Phone number')}</label><input class="input" id="a-phone" type="tel" value="${esc(a.phone)}"></div>
+    <div class="field"><label for="a-address">${tr('Gatuadress och ort','Street address and city')}</label><input class="input" id="a-address" value="${esc(a.address)}">
+      <a id="visit-directions" target="_blank" rel="noopener">${tr('Vägbeskrivning i Apple Kartor','Directions in Apple Maps')}</a></div>
     <div class="field"><label for="a-note">${t('Anteckning')}</label><textarea class="input" id="a-note" rows="1" enterkeyhint="enter" placeholder="${t('T.ex. hämta nya skenor')}">
 ${esc(a.note || '')}</textarea></div>
-    <button class="btn block" data-act="appt-save" data-id="${a.id || ''}">${t('Spara')}</button>
-    ${a.id ? `<button class="btn danger block" data-act="appt-delete" data-id="${a.id}">${t('Ta bort')}</button>` : ''}`, { label: t('Tandläkarbesök') });
+    <button class="btn block" data-act="appt-save" data-id="${esc(a.id)}">${t('Spara')}</button>
+    <button class="btn ghost block" data-act="appt-save" data-calendar-copy="true" data-id="${esc(a.id)}">${icon('calendar',18)} ${tr('Spara även i iPhone-kalendern','Also save to iPhone Calendar')}</button>
+    ${a.id ? `<button class="btn danger block" data-act="appt-delete" data-id="${esc(a.id)}">${t('Ta bort')}</button>` : ''}`, t('Tandläkarbesök'), day);
+  const search = sheet.querySelector('#find-clinic');
+  search.onclick = () => findClinics(sheet, search);
+  const address = sheet.querySelector('#a-address');
+  const link = sheet.querySelector('#visit-directions');
+  address.oninput = () => {
+    link.hidden = !address.value.trim();
+    link.href = directions(address.value.trim());
+  };
+  address.oninput();
   if (!CSS.supports('field-sizing', 'content')) {
     const note = sheet.querySelector('#a-note');
     const resize = () => {
@@ -426,7 +520,7 @@ register({
     if (!(await confirmSheet({ title: t('Ta bort omgången?'), ok: t('Ta bort'), danger: true }))) return;
     set((st) => ({ ...st, phases: st.phases.filter((_, j) => j !== Number(i)) }));
   },
-  'appt-new': ({ date }) => apptSheet(date ? { date } : {}),
+  'appt-new': ({ date }, el) => apptSheet(date ? { date } : {}, returnDay(el)),
   'jump-month':({y,m})=>{closeSheet();view={y:Number(y),m:Number(m)};ctx.tab='schema';ctx.render({scrollTop:true});},
   chewie,
   'cal-day': ({ d }) => { if (!dragging) daySheet(d); },
@@ -438,20 +532,23 @@ register({
   },
   'cal-move': ({ d }) => moveMonth(d),
   'cal-today': () => { closeSheet(); showMonth(monthOf(todayStr())); },
-  'appt-edit': ({ id }) => apptSheet(ctx.state.appointments.find((a) => a.id === id)),
-  'appt-save': ({ id }) => {
+  'appt-edit': ({ id }, el) => apptSheet(ctx.state.appointments.find((a) => a.id === id), returnDay(el)),
+  'appt-save': ({ id, calendarCopy }) => {
     const v = (k) => document.getElementById(k).value.trim();
     if (!v('a-date')) { toast(t('Välj ett datum')); return; }
-    const a = { id: id || uid(), title: v('a-title'), date: v('a-date'), time: v('a-time'), note: v('a-note') };
+    const a = { id: id || uid(), title: v('a-title'), date: v('a-date'), time: v('a-time'), note: v('a-note'),
+      clinic: v('a-clinic'), phone: v('a-phone'), address: v('a-address') };
     set((st) => ({ ...st, appointments: [...st.appointments.filter((x) => x.id !== a.id), a] }));
     closeSheet();
+    if (calendarCopy) return exportVisit(a);
     toast(t('Besöket är sparat'));
   },
-  'appt-delete': async ({ id }) => {
-    closeSheet();
+  'appt-delete': async ({ id }, el) => {
+    const day = returnDay(el);
     if (await confirmSheet({ title: t('Ta bort besöket?'), ok: t('Ta bort'), danger: true })) {
       set((st) => ({ ...st, appointments: st.appointments.filter((x) => x.id !== id) }));
     }
+    if (day) daySheet(day);
   },
   lost: () => {
     const s = ctx.sched;

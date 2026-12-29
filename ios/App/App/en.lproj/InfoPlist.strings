@@ -3,3 +3,4 @@
 "NSCalendarsUsageDescription" = "Sync aligner changes and appointments with a dedicated calendar.";
 "NSCameraUsageDescription" = "Take progress photos of your teeth and compare them on your phone.";
 "NSPhotoLibraryUsageDescription" = "Choose a photo of your teeth for your progress journal.";
+"NSLocationWhenInUseUsageDescription" = "Your location is used to find nearby dentists with Apple Maps.";
