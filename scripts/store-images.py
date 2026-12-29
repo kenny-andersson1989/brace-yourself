@@ -85,8 +85,20 @@ for lang in ["sv","en"]:
         main.write_text(script)
         sim("install",phone,str(app))
         sim("launch","--terminate-running-process",phone,bundle)
-        time.sleep(6)
-        shoot(phone,lang+"-"+screen)
+        name=lang+"-"+screen
+        # Cold simulator launches can show only the status bar (~86 KB).
+        for attempt in range(12):
+            time.sleep(10 if attempt==0 else 5)
+            shoot(phone,name)
+            size=(dest/(name+".png")).stat().st_size
+            print(name,attempt+1,size,flush=True)
+            if size>200_000:
+                time.sleep(4)  # let the pause dialog and animations settle
+                shoot(phone,name)
+                if (dest/(name+".png")).stat().st_size>200_000:
+                    break
+        else:
+            raise RuntimeError("Blank simulator screenshot: "+name)
 with zipfile.ZipFile(dest/"screens.zip","w") as archive:
     for f in dest.glob("*.png"):
         archive.write(f,f.name)
