@@ -13,9 +13,18 @@ export const angleLabel = (id) => t(ANGLES.find((a) => a.id === id)?.label || ''
 // Kamerans stödlinjer ligger ovanför videon och följer inte med i fotot.
 export function faceGuide() {
   return `<svg class="face-guide" viewBox="0 0 240 300" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-    <path d="M120 16C68 16 39 55 39 116c0 70 35 164 81 164s81-94 81-164C201 55 172 16 120 16Z" stroke-width="2" opacity=".8"/>
-    <path d="M59 118h43m36 0h43M120 37v96m0 95v34" stroke-width="1.5" stroke-dasharray="4 6" opacity=".6"/>
-    <path class="teeth-guide" d="M70 173q26-13 50-8 24-5 50 8-20 34-50 34t-50-34Zm4 1q46 20 92 0M120 156v14m0 31v14" stroke-width="2.5"/>
+    <path d="M120 17c-45 0-73 28-77 68-3 19-1 35 3 55 3 17 2 37 10 54 7 17 19 34 31 48 10 12 20 20 33 20s23-8 33-20c12-14 24-31 31-48 8-17 7-37 10-54 4-20 6-36 3-55-4-40-32-68-77-68Z" stroke-width="2" opacity=".8"/>
+    <g stroke-width="1.45" opacity=".66">
+      <path d="M45 115c-9-8-17-2-16 9 2 19 7 38 20 42m146-51c9-8 17-2 16 9-2 19-7 38-20 42M34 126c1-5 5-7 9-1m163 1c-1-5-5-7-9-1"/>
+      <path d="M61 97c11-8 25-8 40-2m38 0c15-6 29-6 40 2M62 112c11-11 24-11 37 0-11 8-25 8-37 0Zm79 0c13-11 26-11 37 0-12 8-26 8-37 0Z"/>
+      <path d="M74 107a7 7 0 1 0 13 0m66 0a7 7 0 1 0 13 0M112 116c-1 13-7 22-8 32-1 5 1 8 6 8m18-40c1 13 7 22 8 32 1 5-1 8-6 8m-17 1q7 6 14 0"/>
+      <path d="M111 168q9 4 18 0m-24 64q15 5 30 0"/>
+    </g>
+    <g class="teeth-guide">
+      <path d="M73 189c16-2 26-10 38-10 4 0 6 3 9 3s5-3 9-3c12 0 22 8 38 10-13 17-28 25-47 25s-34-8-47-25Z" stroke-width="2.6"/>
+      <path d="M77 190c16 4 30 0 43 1 13-1 27 3 43-1-12 11-27 17-43 17s-31-6-43-17Zm12 7q31 7 62 0M120 192v14m-13-14 1 12m25-12-1 12" stroke-width="1.35" opacity=".92"/>
+      <path d="M65 184v10m110-10v10" stroke-width="1.75" opacity=".85"/>
+    </g>
   </svg>`;
 }
 
@@ -102,7 +111,10 @@ export function openCapture({idx,title,onDone}) {
   }
   const frameObserver = new ResizeObserver(resizeFrame);
   frameObserver.observe(stage);
-  const shutterListener = hardware?.addListener?.('shutter', () => control('shoot').click()).catch(() => null);
+  // Capacitor på iOS returnerar ett handtag direkt, medan webbproxyer kan returnera ett löfte.
+  const shutterListener = Promise.resolve()
+    .then(() => hardware?.addListener?.('shutter', () => control('shoot').click()))
+    .catch(() => null);
   let lastReady;
   function syncShutter(open = true) {
     const enabled = open && ready && !preview && !tipsOpen;
@@ -208,7 +220,7 @@ export function openCapture({idx,title,onDone}) {
     stopCamera();
     frameObserver.disconnect();
     syncShutter(false);
-    shutterListener?.then(listener => listener?.remove()).catch(() => {});
+    shutterListener.then(listener => listener?.remove()).catch(() => {});
     if(preview)URL.revokeObjectURL(preview.url);
     overlay.remove();
     document.body.classList.remove('no-tabs');
