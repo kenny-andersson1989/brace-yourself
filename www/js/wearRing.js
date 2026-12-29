@@ -144,9 +144,9 @@ export function glassRing(data) {
       <circle class="tip-core" cx="110" cy="18.5" r="3.3" fill="#fff" stroke="currentColor" stroke-width="1"/>
     </g>
     <g fill="currentColor">${sparks}</g>
-    ${clock?`<g class="ring-hours" fill="var(--soft)" text-anchor="middle" font-size="7" font-family="inherit">
-      <text x="110" y="7">00</text><text x="214" y="112.5">06</text>
-      <text x="110" y="219">12</text><text x="6" y="112.5">18</text>
+    ${clock?`<g class="ring-hours" fill="var(--text)" text-anchor="middle" font-size="9.5" font-family="inherit">
+      <text x="110" y="8">00</text><text x="213" y="113.5">06</text>
+      <text x="110" y="219">12</text><text x="7" y="113.5">18</text>
     </g>`:''}
   </svg>`;
 }

@@ -1,10 +1,17 @@
 // Månadskalendern i Schema: hur varje dag gick, och vad som händer vilka dagar.
 // Rena funktioner, så att de går att testa.
 
-import { addDays, todayStr, parseDate } from './dates.js';
+import { addDays, at, todayStr, parseDate } from './dates.js';
 import * as wear from './wear.js';
 
 const H = 3600000;
+
+export function nextVisit(state, now = Date.now()) {
+  const today = todayStr(new Date(now));
+  return state.appointments
+    .filter(a => a.date > today || (a.date === today && (!a.time || +at(a.date, a.time) + 60000 > now)))
+    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0];
+}
 
 // Hur det gick en dag. met = målet nått, missed = under målet, today = pågår, future, none = före spårningen.
 export function dayStatus(state, date, now = Date.now()) {

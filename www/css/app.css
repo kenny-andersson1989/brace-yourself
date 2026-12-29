@@ -342,6 +342,7 @@ body.no-tabs #tabs { display: none; }
 .field label, .field .label { font-size: 13px; color: var(--soft); }
 .input { height: 50px; border-radius: 14px; border: 1px solid var(--edge-2); background: var(--card-2); padding: 0 14px; font-size: 16px; width: 100%; }
 textarea.input { height: 96px; padding: 12px 14px; resize: none; }
+#a-note { height:auto; min-height:50px; overflow:hidden; field-sizing:content }
 .input:focus { outline: 2px solid var(--green); outline-offset: 1px; }
 input[type="date"].input, input[type="time"].input { -webkit-appearance: none; appearance: none; }
 .stepper { display: flex; align-items: center; gap: 10px; }
@@ -759,6 +760,7 @@ body:has(#view[data-page]) { min-height:100dvh }
 .current-aligner b { font-size:16px; color:var(--accent) }
 .current-aligner span { font-size:11px; color:var(--soft) }
 .overview-events { display:grid; grid-template-columns:minmax(0,1fr); margin-bottom:clamp(6px,3dvh,34px) }
+.dial-card .overview-events { margin-bottom:0 }
 #view .dial-text { width:min(72%,32dvh,245px); gap:5px }
 #view .dial-text strong { font-size:clamp(23px,4.45dvh,38px); font-weight:400; letter-spacing:-.045em; white-space:nowrap }
 #view .dial-text :is(.date-kicker,.small,.dial-eta) { font-size:clamp(11px,1.65dvh,14px) }
@@ -768,6 +770,7 @@ body:has(#view[data-page]) { min-height:100dvh }
 }
 :is(.upcoming-row,.pause-link) :is(svg,b) { flex:none; white-space:nowrap }
 .upcoming-row span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.aligner-change span { white-space:normal }
 :is(.upcoming-row,.pause-link) b { display:flex; align-items:center; gap:7px; font-weight:500; color:var(--text) }
 :is(.upcoming-row,.pause-link) b::before {
   content:''; width:3px; height:3px; border-radius:50%; background:var(--muted); opacity:.8
@@ -1536,7 +1539,7 @@ body {
 }
 
 [data-mode=light] .glass-ring[data-clock] { --ring-break:#d38239 }
-.glass-ring .ring-hours { font-weight:500; letter-spacing:0; pointer-events:none }
+.glass-ring .ring-hours { font-weight:600; letter-spacing:0; pointer-events:none }
 
 .crystal-pulse { opacity:.48; transform-origin:center; animation:crystal-breathe 6.6s ease-in-out var(--energy-offset,0s) infinite }
 .crystal-glint { transform-origin:110px 110px; animation:crystal-lap var(--lap) linear var(--start) infinite }

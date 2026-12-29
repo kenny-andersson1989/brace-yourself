@@ -7,8 +7,8 @@ import { tr } from '../changes.js';
 
 import { ctx, set, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
-import { at, todayStr, fmtShort, fmtDay, fmtFull, fmtLong, relDays, diffDays, fmtDuration, fmtTime, parseDate, addDays, monthName, weekdayNames } from '../dates.js';
-import { dayStatus, dayEvents, monthGrid, monthOf } from '../calendar.js';
+import { todayStr, fmtShort, fmtDay, fmtFull, fmtLong, relDays, diffDays, fmtDuration, fmtTime, parseDate, addDays, monthName, weekdayNames } from '../dates.js';
+import { dayStatus, dayEvents, monthGrid, monthOf, nextVisit } from '../calendar.js';
 import { getLang } from '../i18n.js';
 import { changeTo, keepUntil, pause } from '../schedule.js';
 import { addPhase, uid } from '../store.js';
@@ -17,12 +17,6 @@ import { t, tn } from '../i18n.js';
 
 // Den första omgången heter Behandling i sparad data; den visas på valt språk.
 export const phaseLabel = (name) => (name === 'Behandling' ? t('Behandling') : name);
-
-function nextVisit(st) {
-  const today=todayStr();
-  return st.appointments.filter(a=>a.date>today || a.date===today && (!a.time || +at(a.date,a.time)+60000>Date.now()))
-    .sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];
-}
 
 export function render() {
   const st=ctx.state, s=ctx.sched;
@@ -377,16 +371,26 @@ const apptRow = (a) => `<button class="item" data-act="appt-edit" data-id="${a.i
   ${icon('chevron', 18)}</button>`;
 
 function apptSheet(a = {}) {
-  openSheet(`
+  const sheet = openSheet(`
     <h2 class="h2">${a.id ? t('Ändra tandläkarbesök') : t('Nytt tandläkarbesök')}</h2>
     <div class="field"><label for="a-title">${t('Vad')}</label><input class="input" id="a-title" value="${esc(a.title || t('Kontroll hos tandläkaren'))}"></div>
     <div class="grid2">
       <div class="field"><label for="a-date">${t('Datum')}</label><input class="input" type="date" id="a-date" value="${a.date || todayStr()}"></div>
       <div class="field"><label for="a-time">${t('Tid')}</label><input class="input" type="time" id="a-time" value="${a.time || '09:00'}"></div>
     </div>
-    <div class="field"><label for="a-note">${t('Anteckning')}</label><input class="input" id="a-note" value="${esc(a.note || '')}" placeholder="${t('T.ex. hämta nya skenor')}"></div>
+    <div class="field"><label for="a-note">${t('Anteckning')}</label><textarea class="input" id="a-note" rows="1" enterkeyhint="enter" placeholder="${t('T.ex. hämta nya skenor')}">
+${esc(a.note || '')}</textarea></div>
     <button class="btn block" data-act="appt-save" data-id="${a.id || ''}">${t('Spara')}</button>
     ${a.id ? `<button class="btn danger block" data-act="appt-delete" data-id="${a.id}">${t('Ta bort')}</button>` : ''}`, { label: t('Tandläkarbesök') });
+  if (!CSS.supports('field-sizing', 'content')) {
+    const note = sheet.querySelector('#a-note');
+    const resize = () => {
+      note.style.height = 'auto';
+      note.style.height = `${note.scrollHeight + note.offsetHeight - note.clientHeight}px`;
+    };
+    note.addEventListener('input', resize);
+    resize();
+  }
 }
 
 register({

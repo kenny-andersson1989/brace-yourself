@@ -239,6 +239,7 @@ export default {
   'Dag {0} av {1}': 'Day {0} of {1}',
   'Visa {0}': 'Show {0}',
   'Nästa byte': 'Next switch',
+  'Nästa byte {0}': 'Next switch {0}',
   '{0} % klart.': '{0} % done.',
   '{0} kvar efter den här, klar {1}.': '{0} left after this one, done {1}.',
   'Det här är sista skenan.': 'This is the last aligner.',

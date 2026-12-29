@@ -69,10 +69,10 @@ export function crystalRing(attributes, clock, pauses) {
     ${reflection(175, 98, 19, 6.1, now)}
     ${reflection(55, 84, 22, 5.3, now)}
     ${reflection(230, 83, 22, 7.3, now)}
-    <g class="ring-hours" fill="var(--soft)" text-anchor="middle" font-size="10.6" font-family="inherit">
+    <g class="ring-hours" fill="var(--text)" text-anchor="middle" font-size="12" font-family="inherit">
       <path d="M110 2V7.5 M212.5 110H217 M110 212.5V218 M3 110H7.5" stroke="var(--soft)" stroke-width=".65"/>
-      <text x="110" y="-.8">00</text><text x="225.5" y="113.8">06</text>
-      <text x="110" y="228.5">12</text><text x="-5.5" y="113.8">18</text>
+      <text x="110" y="-.8">00</text><text x="225" y="114.2">06</text>
+      <text x="110" y="228.5">12</text><text x="-5" y="114.2">18</text>
     </g>
   </svg>`;
 }

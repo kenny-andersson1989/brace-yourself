@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults, setup } from '../www/js/store.js';
-import { todayStr, addDays } from '../www/js/dates.js';
+import { todayStr, addDays, fmtDay } from '../www/js/dates.js';
+import { setLang } from '../www/js/i18n.js';
 
 globalThis.localStorage = { getItem: () => null };
 const { ctx } = await import('../www/js/core.js');
@@ -67,9 +68,13 @@ test('Kommande visar bara närmaste besöket, även i retainerfasen',()=>{
   assert.match(html,/Kontroll &amp; foto/);
   assert.match(html,/09:15/);
   assert.doesNotMatch(html,/data-id="(late|old)"/);
-  assert.ok(html.indexOf('aligner-next')<html.indexOf('Kontroll'));
+  assert.ok(html.indexOf('aligner-change')<html.indexOf('Kontroll'));
+  assert.match(html,/data-act="prepare" data-id="first"/);
+  assert.ok(html.includes(icon('calendar',18)));
   ctx.state.retainer={since:todayStr(),time:'21:00'};
   assert.match(today.render(),/09:15/);
+  ctx.state.appointments=[{id:'later',date:addDays(date,1),time:'13:00'}];
+  assert.match(today.render(),/data-act="appt-edit" data-id="later"/);
 });
 
 test('Min resa markerar anteckningar på rätt skena och anpassar antalet rader',()=>{
@@ -206,17 +211,31 @@ test('Min resa animerar endast den tryckta skenan, inte vid sidbläddring',async
   } finally {globalThis.document=original;journey.leave();}
 });
 
-test('översikten samlar skena och bytesdatum och förenklar bärtiden',()=>{
+test('översikten visar en rad med nästa schemalagda byte under ringen',()=>{
   treatment();
+  ctx.state.extra[32]=2;
   const html=today.render();
   assert.match(html,/Skena 33<\/h1>/);
-  assert.match(html,/aligner-next[^]*Byt om 7 dagar · /);
+  const date = fmtDay(addDays(todayStr(),9));
+  assert.ok(html.includes(`${icon('tooth',18)}<span>Nästa byte om 9 dagar</span>`));
+  assert.match(html,/class="dial-link"[^]*class="overview-events"[^]*Nästa byte[^]*data-act="take-out"/);
+  assert.ok(html.includes(`<b>${date}</b>`));
   assert.match(html,/class="small soft">av 22 t<\/span>/);
-  assert.doesNotMatch(html,/data-wear-pct|Mål kl|Dag 1 av 7|Nästa byte/);
-  assert.doesNotMatch(html,/class="overview-events"/);
-  assert.equal((html.match(/aligner-next/g)||[]).length,1);
+  assert.doesNotMatch(html,/data-wear-pct|Mål kl|Dag 1 av 7/);
+  assert.equal((html.match(/Nästa byte/g)||[]).length,1);
   assert.equal((html.match(/dial-budget/g)||[]).length,1);
   assert.doesNotMatch(html,/class="pause-link"/);
+});
+
+test('dagens byte har lokaliserat datum och öppnar bytesflödet',()=>{
+  treatment();
+  ctx.state.changes[0].date=addDays(todayStr(),-7);
+  setLang('en');
+  try {
+    const html=today.render();
+    assert.match(html,/aligner-change highlight" data-act="status-options"/);
+    assert.ok(html.includes(`<span>Next switch today</span>\n      <b>${fmtDay(todayStr())}</b>`));
+  } finally {setLang('sv');}
 });
 
 test('pausad behandling behåller åtkomsten till att fortsätta',()=>{
@@ -225,6 +244,17 @@ test('pausad behandling behåller åtkomsten till att fortsätta',()=>{
   const html=today.render();
   assert.match(html,/aligner-next highlight" data-act="status-options"/);
   assert.match(html,/Pausad sedan/);
+  assert.doesNotMatch(html,/Nästa byte/);
+});
+
+test('sista skenan och avslutad behandling visar behandlingsstatus',()=>{
+  treatment();
+  ctx.state.changes[0].idx=69;
+  assert.match(today.render(),/Sista skenan till/);
+  assert.doesNotMatch(today.render(),/Nästa byte/);
+  ctx.state.changes[0].date=addDays(todayStr(),-7);
+  assert.match(today.render(),/Starta retainerfasen/);
+  assert.doesNotMatch(today.render(),/Nästa byte/);
 });
 
 test('bärtidsförenklingen behåller paustimer och sätt i-knapp',()=>{

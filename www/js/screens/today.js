@@ -9,6 +9,7 @@ import { chooseDuration, projection, checklist, celebrateProgress } from '../stu
 import { ctx, set, go, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
 import { todayStr, fmtDay, fmtLong, relDays, fmtDuration, fmtTime, addDays, weekday, parseDate, at } from '../dates.js';
+import { nextVisit } from '../calendar.js';
 import * as wear from '../wear.js';
 import { keepLonger, keepUntil, resume } from '../schedule.js';
 import { glassRing, mountRing, tickRing } from '../wearRing.js';
@@ -37,7 +38,7 @@ export function render() {
     <header class="top-bar overview-top">
       <div class="current-aligner">
         <h1>${t('Skena')} ${s.curIdx+1}</h1>
-        ${changeSummary(s)}
+        ${s.paused || s.finished || !s.next ? treatmentStatus(s) : ''}
       </div>
       <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button>
     </header>
@@ -52,32 +53,28 @@ register({
   },
 });
 
-function upcoming() {
-  const now=Date.now(), today=todayStr(new Date(now));
-  const events=[];
-  const visit=ctx.state.appointments
-    .filter(a=>a.date>today || (a.date===today && (!a.time || +at(a.date,a.time)+60000>now)))
-    .sort((a,b)=>(a.date+(a.time||'')).localeCompare(b.date+(b.time||'')))[0];
-  if (visit) {
-    const date=visit.date===today?t('Idag'):fmtDay(visit.date);
-    events.push({date:visit.date, html:`<button class="upcoming-row" data-act="${visit.date<=addDays(today,1)?'prepare':'appt-edit'}" data-id="${esc(visit.id)}">
-      ${icon('dentist',18)}<span>${esc(!visit.title || visit.title===t('Kontroll hos tandläkaren') ? t('Tandläkarbesök') : visit.title)}</span>
-      <b>${esc(date)}${visit.time?' · '+esc(visit.time):''}</b></button>`});
-  }
-  if (!events.length) return '';
+function upcoming(st, s, now) {
+  const visit = nextVisit(st, now);
+  const change = s?.next && !s.paused && !s.finished;
+  if (!visit && !change) return '';
+  const tomorrow = addDays(todayStr(new Date(now)), 1);
   return `<section class="overview-events" aria-label="${tr('Kommande','Upcoming')}">
-    ${events.sort((a,b)=>a.date.localeCompare(b.date)).map(e=>e.html).join('')}</section>`;
+    ${change ? `<button class="upcoming-row aligner-change ${s.changeDue ? 'highlight' : ''}" data-act="${s.changeDue ? 'status-options' : 'go'}" data-tab="schema">
+      ${icon('tooth', 18)}<span>${esc(t`Nästa byte ${relDays(s.daysToChange)}`)}</span>
+      <b>${esc(fmtDay(s.next.start))}</b></button>` : ''}
+    ${visit ? `<button class="upcoming-row" data-act="${visit.date <= tomorrow ? 'prepare' : 'appt-edit'}" data-id="${esc(visit.id)}">
+      ${icon('calendar', 18)}<span>${esc(visit.title || t('Tandläkarbesök'))}</span>
+      <b>${esc(fmtDay(visit.date))}${visit.time ? ' · ' + esc(visit.time) : ''}</b></button>` : ''}
+  </section>`;
 }
 
-function changeSummary(s) {
-  const special=s.paused || s.changeDue || s.finished;
-  const when=s.paused?s.paused.since:s.next?.start || s.finishDate;
-  let caption=s.next?tr('Byt ','Switch ')+relDays(s.daysToChange):tr('Sista skenan till','Final aligner until');
-  if(s.paused)caption=tr('Pausad sedan','Paused since');
-  else if(s.finished)caption=t('Starta retainerfasen');
-  else if(s.changeDue)caption=tr('Byt till skena ','Switch to aligner ')+(s.next.idx+1);
-  return `<button class="aligner-next ${special?'highlight':''}" data-act="${special?'status-options':'go'}" data-tab="schema">
-    ${esc(caption)}${s.finished?'':' · '+esc(fmtDay(when))}</button>`;
+function treatmentStatus(s) {
+  if (s.paused) return `<button class="aligner-next highlight" data-act="status-options">
+    ${tr('Pausad sedan','Paused since')} · ${esc(fmtDay(s.paused.since))}</button>`;
+  if (s.finished) return `<button class="aligner-next highlight" data-act="status-options">
+    ${t('Starta retainerfasen')}</button>`;
+  return `<button class="aligner-next" data-act="go" data-tab="schema">
+    ${tr('Sista skenan till','Final aligner until')} · ${esc(fmtDay(s.finishDate))}</button>`;
 }
 
 function pausedCard(s) {
@@ -139,10 +136,10 @@ function wearCard(st, s) {
       ${b?`<span class="dial-eta">${tr('Ute sedan ','Out since ')+fmtTime(o.s)}</span>`:''}
       ${o?'':`<span class="dial-budget">${tr('Paustid kvar idag','Break time left today')}: <span class="num">${fmtDuration(remaining(st,now).left)}</span></span>`}</span>
     </button>
-    ${upcoming()}
     ${o?`<div class="between small"><div class="pause-forecast"><span data-projection class="soft">${b?.night?tr('Rengör skenan · ','Clean aligner · '):''}${b ? b.finish>now ? tr('Efter pausen · ','After break · ')+projection(st,b.finish) : t('Sätt i skenan igen.') : hint}</span>
       <small>${tr('Med +5 min','With +5 min')} · ${extension}</small></div>
       <button class="pill extend" data-act="extend-break">+5 min</button></div>`:''}
+    ${upcoming(st, s, now)}
     <button class="btn block" data-act="${o?'put-in':'take-out'}">${icon(o?'check':'timer',19)} ${o?t('Sätt i skenan'):t('Ta ut skenan')}</button>
   </section>`;
 }
@@ -188,7 +185,7 @@ function retainer() {
     <header class="top-bar overview-top"><h1 class="date-kicker">${esc(fmtLong(today))}</h1>
       <div class="row" style="gap:8px"><span class="pill">${t('Retainerfas')}</span>
       <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button></div></header>
-    ${upcoming()}
+    ${upcoming(st, null, Date.now())}
     <span class="lead">${t`Retainern i <b>natt</b>, kl <b>${esc(st.retainer.time)}</b>.`}</span>
     <section class="card">
       <div class="title">${t('Senaste två veckorna')}</div>
