@@ -68,7 +68,7 @@ const N = () => NAMES[getLang()] || NAMES.sv;
 export const fmtShort = (s) => { const d = parseDate(s); return `${d.getDate()} ${N().months[d.getMonth()]}`; };
 export const fmtDay = (s) => { const d = parseDate(s); return `${N().days[d.getDay()]} ${d.getDate()} ${N().months[d.getMonth()]}`; };
 export const fmtLong = (s) => { const d = parseDate(s); return `${N().daysLong[d.getDay()]} ${d.getDate()} ${N().monthsLong[d.getMonth()]}`; };
-export const fmtMonthDay = (s) => { const d = parseDate(s); return `${d.getDate()} ${N().monthsLong[d.getMonth()]}`; };
+const fmtMonthDay = (s) => { const d = parseDate(s); return `${d.getDate()} ${N().monthsLong[d.getMonth()]}`; };
 export const fmtFull = (s) => `${fmtMonthDay(s)} ${parseDate(s).getFullYear()}`;
 export const weekday = (s) => N().days[parseDate(s).getDay()];
 export const monthName = (m) => { const n = N().monthsLong[m]; return n[0].toUpperCase() + n.slice(1); };

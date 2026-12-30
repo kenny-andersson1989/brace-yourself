@@ -42,7 +42,7 @@ test('en lång behandling visar aktuell grupp och en separat kalender', () => {
   const month = calendar.render();
   assert.match(month, /<h1><button class="plain" data-act="year"/);
   assert.doesNotMatch(month, /calendar-preview|data-act="agenda"/);
-  assert.doesNotMatch(html, /class="top-bar"/);
+  assert.match(html, /<header class="top-bar">/);
   assert.doesNotMatch(html, /data-act="history"|>Anteckna/);
   assert.doesNotMatch(month, /data-act="journey"|clear-aligner.png/);
 });
@@ -177,24 +177,20 @@ test('Vald skena visar sina egna markeringar och byter till käken med besvär',
 });
 
 
-test('Min resa visar ett planerat bytesdatum för behandlingen och öppnar skenor från listan', async()=>{
+test('Min resa visar aktuell skena i rubriken och öppnar skenor från listan', async()=>{
   const {actions}=await import('../www/js/core.js');
   treatment();
   journey.leave();
   try {
     const initial=journey.render();
-    assert.match(initial,/Skena 33/);
-    assert.match(initial,/class="upcoming-row journey-switch"[^]*Nästa byte/);
-    assert.doesNotMatch(initial,/Faktiskt bytesdatum|Ändra datum/);
+    assert.match(initial,/<div class="current-aligner"><h1>Skena 33<\/h1>/);
+    assert.doesNotMatch(initial,/Nästa byte|Faktiskt bytesdatum|Ändra datum/);
     assert.match(initial,/data-act="tray-details" aria-haspopup="dialog"/);
     actions['trip-date']({i:'34'});
     const future=journey.render();
     assert.match(future,/aria-pressed="true" data-i="34"/);
-    assert.match(future,/class="upcoming-row journey-switch"[^]*Nästa byte/);
     assert.doesNotMatch(future,/Planerat bytesdatum/);
     assert.equal(ctx.sched.curIdx,32);
-    ctx.state.pause={since:todayStr()};
-    assert.match(journey.render(),/Nästa byte pausat/);
   } finally {journey.leave();}
 });
 

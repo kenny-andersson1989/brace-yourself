@@ -21,7 +21,15 @@ const assert = require('node:assert/strict');
         go('logg');
       });
 
-      assert.equal(await page.locator('.journey-summary h1').textContent(), 'Skena 8');
+      const heading = page.locator('#view .current-aligner h1');
+      assert.equal(await heading.textContent(), 'Skena 8');
+      assert.equal(await page.locator('#view').getByText('Nästa byte', { exact: true }).count(), 0);
+      const journeyPosition = await heading.evaluate(el => [el.offsetLeft, el.offsetTop, getComputedStyle(el).fontSize]);
+      await page.locator('[data-tab="idag"]').click();
+      assert.equal(await heading.textContent(), 'Skena 8');
+      assert.deepEqual(await heading.evaluate(el => [el.offsetLeft, el.offsetTop, getComputedStyle(el).fontSize]), journeyPosition);
+      await page.locator('[data-tab="logg"]').click();
+
       const jawBelowModel = await page.locator('.journey-model').evaluate(container => {
         const model = container.querySelector('.tray-stage').getBoundingClientRect();
         const jaw = container.querySelector('.tray-bar').getBoundingClientRect();

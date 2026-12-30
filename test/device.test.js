@@ -73,7 +73,7 @@ test('kalendern får kommande byten och besök, inga gamla', () => {
 });
 
 test('enskild kalenderexport och synk använder samma klinikuppgifter även för äldre besök utan adress', () => {
-  const visit = { id: 'v', date: todayStr(), time: '14:00', note: 'Hämta skenor' };
+  const visit = { id: 'v', date: addDays(todayStr(), 1), time: '14:00', note: 'Hämta skenor' };
   assert.equal(appointmentEvent(visit).notes, visit.note);
   assert.equal(appointmentEvent(visit).location, '');
   Object.assign(visit, { dentist: 'Anna Lind', clinic: 'Tandvård', phone: '01234', address: 'Ågatan 1, Lund' });

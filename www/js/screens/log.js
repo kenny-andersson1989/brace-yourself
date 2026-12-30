@@ -7,7 +7,7 @@ import { celebrateProgress, editTrayDates } from '../studio.js';
 import { tr } from '../changes.js';
 import { insights } from '../insights.js';
 import { streak } from '../calendar.js';
-import { diffDays, fmtDay, fmtShort, fmtMonthDay } from '../dates.js';
+import { diffDays, fmtDay, fmtShort } from '../dates.js';
 import * as photos from '../photos.js';
 // Min resa, statistik, historik och anteckningar. Flikens interna id är logg för befintliga länkar.
 
@@ -39,16 +39,6 @@ function selectTray(idx, animateSelection=false){
 }
 export function leave(){selected=null;jaw='upper';pose={};}
 const hasNote = n => !!(n?.text?.trim() || n?.fit || n?.sore || allMarks(n).length);
-
-function journeySwitch(s) {
-  const label = ctx.state.retainer ? tr('Retainerfas','Retainer phase')
-    : s.paused ? tr('Nästa byte pausat','Next switch paused')
-    : s.next ? t('Nästa byte') : t('Sista skenan klar');
-  const date = !ctx.state.retainer && !s.paused && !s.finished
-    ? s.next?.plannedStart || s.current.plannedEnd : null;
-  return `<div class="upcoming-row journey-switch">${icon('tooth', 18)}<span>${label}</span>
-    ${date ? `<b>${esc(fmtMonthDay(date))}</b>` : ''}</div>`;
-}
 
 function journeyContext(s, days) {
   if (ctx.state.retainer || s.paused || s.finished) return '';
@@ -83,10 +73,9 @@ export function render() {
   const progress=Math.floor(100*s.progress);
   const days=Math.max(0,diffDays(todayStr(),s.finishDate));
   const context = journeyContext(s, days);
-  return `<section class="journey-summary">
-      <h1>${t('Skena')} ${s.curIdx + 1}</h1>
-      ${journeySwitch(s)}
-    </section>
+  return `<header class="top-bar">
+      <div class="current-aligner"><h1>${t('Skena')} ${s.curIdx + 1}</h1></div>
+    </header>
     <div class="journey-model">
       ${trayView(idx+1,aligner(),s.progress)}
       <div class="tray-bar"><div class="seg" role="group" aria-label="${tr('Käke','Jaw')}">
