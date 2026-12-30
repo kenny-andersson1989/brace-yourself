@@ -55,6 +55,21 @@ function journeyContext(s, days) {
   return days === 1 ? tr('1 dag kvar av behandlingen','1 day left of treatment')
     : days + tr(' dagar kvar av behandlingen',' days left of treatment');
 }
+function supplyRow(s, supply) {
+  if (ctx.state.retainer) return '';
+  const label = !supply ? tr('Skenor hemma: ej angivet', 'Aligners at home: not set')
+    : supply.first > supply.last || s.finished ? tr('Inga kommande skenor hemma', 'No upcoming aligners at home')
+    : tr('Hemma: skena ', 'At home: aligner ') + supply.first + (supply.first < supply.last ? '–' + supply.last : '');
+  const low = supply && !s.finished && supply.last < s.total && supply.left <= ctx.state.settings.reorderAt;
+  return `<div class="supply-row small">
+    ${icon('home', 16)}
+    <div><span>${label}</span>
+      ${low ? `<p class="supply-hint soft">${supply.left} ${tr('kommande skenor kvar hemma · Kontakta tandläkare om fler skenor', 'upcoming aligners left at home · Contact your dentist for more aligners')}</p>` : ''}
+    </div>
+    <button class="plain" data-act="supply-edit">${supply ? tr('Ändra', 'Edit') : tr('Ange', 'Set')}</button>
+  </div>`;
+}
+
 export function render() {
   const s = ctx.sched;
   if (!s) return '';
@@ -64,18 +79,19 @@ export function render() {
   const note=ctx.state.notes[idx];
   const supply=supplyStatus(ctx.state,s);
   const start=Math.floor(idx/size)*size;
+  const end = Math.min(start + size, s.total);
   const progress=Math.floor(100*s.progress);
   const days=Math.max(0,diffDays(todayStr(),s.finishDate));
   const context = journeyContext(s, days);
   return `<section class="journey-summary">
-      <h1 class="h2">${t('Skena')} ${s.curIdx + 1} <span class="soft">/ ${s.total}</span></h1>
+      <h1>${t('Skena')} ${s.curIdx + 1}</h1>
       ${journeySwitch(s)}
     </section>
     <div class="journey-model">
+      ${trayView(idx+1,aligner(),s.progress)}
       <div class="tray-bar"><div class="seg" role="group" aria-label="${tr('Käke','Jaw')}">
         ${jaws.map(j=>`<button data-act="tray-jaw" data-jaw="${j}" aria-pressed="${jaw===j}">${jawName(j)}${entries(note,j).length?' •':''}</button>`).join('')}
       </div></div>
-      ${trayView(idx+1,aligner(),s.progress)}
       ${entries(note,jaw).length?`<div class="tray-key">${kinds.filter(k=>entries(note,jaw).some(m=>m.kind===k)).map(k=>`<span data-kind="${k}">${kindName(k)}</span>`).join('')}</div>`:''}
     </div>
     <div class="journey-progress small soft">
@@ -83,14 +99,16 @@ export function render() {
       <div class="route"><i style="width:${progress}%"></i></div><b class="num">${progress}%</b>
     </div>
     <section class="journey-steps">
-      ${!ctx.state.retainer?`<div class="supply-row small"><span>${icon('home',16)} ${supply?(supply.first<=supply.last&&!s.finished?tr('Hemma: skena ','At home: aligner ')+supply.first+(supply.first<supply.last?'–'+supply.last:''):tr('Inga kommande skenor hemma','No upcoming aligners at home')):tr('Skenor hemma: ej angivet','Aligners at home: not set')}</span><button class="plain" data-act="supply-edit">${supply?tr('Ändra','Edit'):tr('Ange','Set')}</button></div>
-      ${supply&&supply.last<s.total&&supply.left<=ctx.state.settings.reorderAt&&!s.finished?`<p class="small soft supply-hint">${supply.left} ${tr('kommande skenor kvar hemma · Kontakta tandläkaren om fler skenor','upcoming aligners left at home · Contact your dentist for more aligners')}</p>`:''}`:''}
+      ${supplyRow(s, supply)}
       ${s.total>size?`<div class="between">
         <button class="iconbtn" data-act="trip-date" data-i="${start-1}" ${start===0?'disabled':''} aria-label="${tr('Föregående skenor','Previous aligners')}">‹</button>
-        <span class="small soft" aria-live="polite">${tr('Skenor','Aligners')} ${start+1}–${Math.min(start+size,s.total)}</span>
+        <span class="small soft" aria-live="polite">${tr('Skenor','Aligners')} ${start+1}–${end}</span>
         <button class="iconbtn" data-act="trip-date" data-i="${start+size}" ${start+size>=s.total?'disabled':''} aria-label="${tr('Fler skenor','More aligners')}">›</button>
       </div>`:''}
-      <div class="trip-grid">${s.list.slice(start,start+size).map(it=>`<button class="${it.status}" data-act="tray-details" aria-haspopup="dialog" aria-pressed="${it.idx===idx}" data-i="${it.idx}" ${it.idx===s.curIdx?'aria-current="step"':''} aria-label="${t('Skena')} ${it.idx+1}${!ctx.state.retainer&&supply?.has(it.idx)?tr(' · Hemma',' · At home'):''}">${it.idx+1}${icon('chevron',10)}${!ctx.state.retainer&&supply?.has(it.idx)?`<span class="supply-icon" aria-hidden="true">${icon('home',11)}</span>`:''}${hasNote(ctx.state.notes[it.idx])?'<i class="note-dot"></i>':''}</button>`).join('')}</div>
+      <div class="trip-grid">
+        ${s.list.slice(start, end).map(it=>`<button class="${it.status}" data-act="tray-details" aria-haspopup="dialog" aria-pressed="${it.idx===idx}" data-i="${it.idx}" ${it.idx===s.curIdx?'aria-current="step"':''} aria-label="${t('Skena')} ${it.idx+1}">${it.idx+1}${hasNote(ctx.state.notes[it.idx])?'<i class="note-dot"></i>':''}</button>`).join('')}
+        ${end === s.total ? `<button data-act="phase-new" aria-haspopup="dialog" aria-label="${tr('Lägg till fler skenor', 'Add more aligners')}">${icon('plus', 18)}</button>` : ''}
+      </div>
     </section>
     <div class="journey-actions">
       <button class="plain edit-plan" data-act="plan-options">${icon('pencil',16)} ${tr('Ändra behandlingsplan','Edit plan')}</button>

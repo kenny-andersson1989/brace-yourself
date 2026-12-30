@@ -695,14 +695,13 @@ body:has(#view[data-page]) { min-height:100dvh }
 .journey-image { flex:1; position:relative; min-height:84px; background:radial-gradient(closest-side,var(--glow),transparent) }
 .journey-image img { position:absolute; inset:0; height:100%; max-height:260px; margin:auto }
 .journey-summary { display:grid; gap:0; padding:0 4px }
-.journey-summary .h2 span { font-size:.62em; font-weight:400 }
 .journey-summary .journey-switch { min-height:30px; color:var(--accent) }
-.journey-model { flex:1; display:flex; flex-direction:column; gap:0; min-width:0 }
-.journey-model > .journey-image { min-height:clamp(170px,35dvh,350px); margin-inline:-4px }
+.journey-model { display:flex; flex-direction:column; gap:0; min-width:0 }
+.journey-model > .journey-image { flex:none; height:clamp(150px,31dvh,310px); min-height:0; margin-inline:-4px }
 .journey-progress { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
 .journey-progress .route { flex:1; min-width:36px; margin:0 }
 .journey-progress b { color:var(--accent) }
-.trip-grid [data-act=tray-details] > svg { margin-inline-start:2px; vertical-align:middle }
+.trip-grid [data-act=phase-new] { display:grid; place-items:center }
 .journey-steps { display:grid; gap:8px; padding:4px 0 }
 .journey-steps .iconbtn { font-size:24px }
 .journey-steps .trip-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px }
@@ -1312,11 +1311,6 @@ body {
 }
 @keyframes tray-hover { 50% {transform:translateY(-3px)} }
 .tray-ready.tray-learned .tray-stage .tray-hint { display:none }
-.trip-grid .done::after {
-  content:'';position:absolute;top:6px;right:5px;width:7px;height:4px;
-  transform:rotate(-45deg);border-bottom:1.5px solid currentColor;border-left:1.5px solid currentColor;
-  opacity:.72;filter:drop-shadow(0 1px 0 #04191e60);
-}
 .trip-grid .current::after {
   content:''; pointer-events:none; position:absolute; inset:-1px; border-radius:inherit; opacity:.4;
   box-shadow:0 0 13px color-mix(in srgb,var(--green) 47%,transparent); animation:aligner-glow 4.8s ease-in-out infinite;
@@ -1540,7 +1534,7 @@ body {
 
 /* One overview heading for the current aligner and its next change. */
 .overview-top .current-aligner { text-align:left; white-space:normal; min-width:0; gap:3px }
-.overview-top .current-aligner h1 { margin:0; color:var(--accent); font-size:22px; font-weight:600 }
+.overview-top .current-aligner h1,.journey-summary h1 { margin:0; color:var(--accent); font-size:22px; font-weight:600 }
 .aligner-next { display:block; padding:0; border:0; background:none; color:var(--soft); text-align:left; font:inherit; font-size:13px; line-height:1.5; min-height:32px }
 .aligner-next.highlight { color:var(--accent) }
 .overview-top > .iconbtn { flex:none }
@@ -1593,11 +1587,13 @@ body:has(.sheet,.overlay) .crystal :is(.crystal-pulse,.crystal-glint,.crystal-fl
   .switch input,.switch input::after { transition:none; animation:none!important }
 }
 
-.supply-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px }
-.supply-row > span { display:flex; align-items:center; gap:6px }
-.supply-row button { min-height:44px; color:var(--accent) }
-.supply-hint { margin:0 0 8px; line-height:1.4 }
-.trip-grid .supply-icon { position:absolute; top:4px; left:5px; line-height:1; opacity:.85 }
+.supply-row {
+  display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:start;
+  column-gap:7px; padding-block:2px;
+}
+.supply-row > svg { color:var(--accent); margin-top:3px }
+.supply-row button { align-self:center; min-height:44px; padding-inline:4px; color:var(--accent) }
+.supply-hint { margin:2px 0 0; font-size:.9em; line-height:1.3 }
 
 /* Låt hela arket ligga kvar under tangentbordet även på korta formulär. */
 .sheet:has(input,textarea) {
