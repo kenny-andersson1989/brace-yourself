@@ -144,8 +144,8 @@ export function setup(state, { total, interval, current, startedOn, wearGoal, ch
   };
 }
 
-export function validPhase(phases, { count, interval }) {
-  return Number.isInteger(count) && count >= 1 && count <= 1000 &&
+export function validPhase(phases, { count, interval }, { legacy = false } = {}) {
+  return Number.isInteger(count) && count >= 1 && count <= (legacy ? 10000 : 1000) &&
     Number.isInteger(interval) && interval >= 1 && interval <= 365 &&
     phases.reduce((total, phase) => total + phase.count, count) <= 10000;
 }

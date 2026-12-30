@@ -99,7 +99,7 @@ public class WidgetDataPlugin: CAPPlugin, CAPBridgedPlugin {
                         call.reject("Invalid reminder", "invalid"); return
                     }
                     let trigger: UNNotificationTrigger
-                    if let time = reminder["timestamp"] as? Double {
+                    if let time = (reminder["timestamp"] as? NSNumber)?.doubleValue {
                         let delay = time / 1000 - Date().timeIntervalSince1970
                         if delay <= 0 { continue }
                         trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)

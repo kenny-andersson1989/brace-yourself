@@ -34,3 +34,13 @@ test('ett avbrott i återställningen lämnar den gamla profilen tills bildtrans
     assert.equal(loadProfile().state.questions, 'Från kopian');
   } finally { delete globalThis.localStorage; }
 });
+
+test('en äldre heltalsplan som appen har kunnat skapa kan återställas', async () => {
+  globalThis.localStorage = { getItem: () => null };
+  try {
+    const { validateBackup } = await import('../www/js/screens/more.js');
+    const state = setup(defaults(), { total: 14, interval: 7, current: 7, startedOn: '2026-12-23', wearGoal: 22 });
+    state.phases.push({ id: 'legacy', name: 'Äldre omgång', count: 1001, interval: 7 });
+    assert.equal(validateBackup({ app: 'braceyourself', version: 1, state, photos: [] }).phases[1].count, 1001);
+  } finally { delete globalThis.localStorage; }
+});

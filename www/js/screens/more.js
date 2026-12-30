@@ -269,7 +269,7 @@ export function validateBackup(data) {
       !Array.isArray(data.photos) || !Array.isArray(x.phases) || !x.phases.length ||
       !Array.isArray(x.changes) || !x.changes.length || !Array.isArray(x.out) ||
       !Array.isArray(x.appointments) || !(x.settings?.wearGoal > 0 && x.settings.wearGoal <= 24) ||
-      !x.phases.every(p => store.validPhase([], p))) throw Error('format');
+      !x.phases.every(p => store.validPhase([], p, { legacy: true }))) throw Error('format');
   const count = x.phases.reduce((n,p) => n + p.count, 0);
   if (count > 10000 || !x.changes.every(c => Number.isInteger(c.idx) && c.idx >= 0 && c.idx < count && validDay(c.date)
       && (c.plannedDate == null || validDay(c.plannedDate))) ||
