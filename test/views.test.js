@@ -83,8 +83,8 @@ test('Min resa markerar anteckningar på rätt skena och anpassar antalet rader'
   globalThis.matchMedia=()=>({matches:true});
   try {
     const html=journey.render();
-    assert.equal(html.match(/data-act="journal"/g).length,12);
-    assert.match(html,/data-i="31"[^>]+>32<i class="note-dot"/);
+    assert.equal(html.match(/data-act="tray-details"/g).length,12);
+    assert.match(html,/data-i="31"[^>]+>32(?:(?!<\/button>).)*<i class="note-dot"/);
     assert.equal(html.match(/note-dot/g).length,1);
   } finally {delete globalThis.matchMedia;}
 });
@@ -158,9 +158,9 @@ test('Vald skena visar sina egna markeringar och byter till käken med besvär',
   notes[1]={marks:changeMark(null,'lower',24,'gap',2)};
   const original=ctx.sched.curIdx;
   try {
-    actions.journal({i:'0'});
+    actions['trip-date']({i:'0'});
     assert.match(journey.render(),/data-kind="pain"/);
-    actions.journal({i:'1'});
+    actions['trip-date']({i:'1'});
     assert.match(journey.render(),/data-jaw="lower" aria-pressed="true"/);
     assert.match(journey.render(),/data-kind="gap"/);
     assert.doesNotMatch(journey.render(),/data-kind="pain"/);
@@ -177,39 +177,25 @@ test('Vald skena visar sina egna markeringar och byter till käken med besvär',
 });
 
 
-test('Min resa visar nästa faktiska byte och datum för en annan vald skena utan att ändra aktuell skena', async()=>{
+test('Min resa visar ett planerat bytesdatum för behandlingen och öppnar skenor från listan', async()=>{
   const {actions}=await import('../www/js/core.js');
   treatment();
   journey.leave();
   try {
     const initial=journey.render();
-    assert.match(initial,/Nästa byte/);
-    assert.doesNotMatch(initial,/Nu · Skena 33 av 70|journey-end/);
-    actions.journal({i:'34'});
+    assert.match(initial,/Skena 33/);
+    assert.match(initial,/class="upcoming-row journey-switch"[^]*Nästa byte/);
+    assert.doesNotMatch(initial,/Faktiskt bytesdatum|Ändra datum/);
+    assert.match(initial,/data-act="tray-details" aria-haspopup="dialog"/);
+    actions['trip-date']({i:'34'});
     const future=journey.render();
-    assert.match(future,/Planerat bytesdatum/);
-    assert.match(future,/data-act="edit-tray-dates" data-i="34"/);
-    assert.match(future,/journey-context">[0-9]+ dagar kvar av behandlingen/);
+    assert.match(future,/aria-pressed="true" data-i="34"/);
+    assert.match(future,/class="upcoming-row journey-switch"[^]*Nästa byte/);
+    assert.doesNotMatch(future,/Planerat bytesdatum/);
     assert.equal(ctx.sched.curIdx,32);
-    actions.journal({i:'31'});
-    assert.match(journey.render(),/Datum för vald skena saknas/);
     ctx.state.pause={since:todayStr()};
-    actions.journal({i:'34'});
-    assert.match(journey.render(),/Nästa byte pausat/);
     assert.match(journey.render(),/Nästa byte pausat/);
   } finally {journey.leave();}
-});
-
-test('Min resa animerar endast den tryckta skenan, inte vid sidbläddring',async()=>{
-  const {actions}=await import('../www/js/core.js');
-  treatment(); journey.leave();
-  const original=globalThis.document, seen=[];
-  globalThis.document={querySelector(selector){return {animate(){seen.push(selector);}};}};
-  try {
-    actions.journal({i:'33'});
-    actions['trip-date']({i:'48'});
-    assert.deepEqual(seen,['.trip-grid [data-i="33"]']);
-  } finally {globalThis.document=original;journey.leave();}
 });
 
 test('översikten visar en rad med nästa schemalagda byte under ringen',()=>{

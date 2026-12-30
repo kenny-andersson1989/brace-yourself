@@ -1,3 +1,4 @@
+import { editTrayDates } from '../studio.js';
 import { allMarks, describe } from '../trayMarks.js';
 import { allowsMotion } from '../motion.js';
 import { average } from '../wear.js';
@@ -7,7 +8,7 @@ import { tr } from '../changes.js';
 
 import { ctx, set, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
-import { todayStr, fmtShort, fmtDay, fmtFull, fmtLong, relDays, diffDays, fmtDuration, fmtTime, parseDate, addDays, monthName, weekdayNames, validDay, validLocalTime, at } from '../dates.js';
+import { todayStr, fmtShort, fmtDay, fmtFull, fmtLong, diffDays, fmtDuration, fmtTime, parseDate, addDays, monthName, weekdayNames, validDay, validLocalTime, at } from '../dates.js';
 import { dayStatus, dayEvents, monthGrid, monthOf, nextVisit } from '../calendar.js';
 import { getLang } from '../i18n.js';
 import { changeTo, keepUntil, pause, updatePhase, canUpdatePhase } from '../schedule.js';
@@ -48,10 +49,9 @@ export function visitSummary(id) {
 }
 register({
   prepare:({id}={}, el)=>visitSheet(visitSummary(id),tr('Inför besöket','Visit summary'),returnDay(el)),
-  'plan-options':()=>{
-    const panel=openSheet(options());
-    panel.querySelector('details.aligners').ontoggle=e=>{showAll=e.target.open;};
-  },
+  'plan-options': showPlan,
+  'plan-tray': ({ i }) => editTrayDates(Number(i), { onClose: showPlan }),
+  'manage-treatment': showTreatmentActions,
   questions:(_, el)=>{
     const panel=visitSheet(`<h2 class="h2">${tr('Frågor till tandläkaren','Questions for the dentist')}</h2>
       <textarea class="input" rows="7" aria-label="${tr('Frågor','Questions')}">${esc(ctx.state.questions)}</textarea>
@@ -61,86 +61,70 @@ register({
   }
 });
 
+function showPlan() {
+  const panel = openSheet(options(), { label: t('Behandlingsplan') });
+  const previous = panel.querySelector('details.aligners');
+  if (previous) previous.ontoggle = () => { showPrevious = previous.open; };
+}
+
 function options() {
   const st = ctx.state;
   const s = ctx.sched;
   if (!s) return '';
-  const today = todayStr();
-  const appts = [...st.appointments].sort((a, b) => (a.date + (a.time || '') < b.date + (b.time || '') ? -1 : 1));
-
-  let lastPhase = null;
-  const row = (it) => {
-    const head = it.phaseId !== lastPhase && st.phases.length > 1
-      ? `<div class="label" style="padding:16px 0 4px">${esc(phaseLabel(it.phaseName))}</div>` : '';
-    lastPhase = it.phaseId;
-    let when = '';
-    if (it.status === 'done') when = it.start && it.end ? `${fmtShort(it.start)} – ${fmtShort(it.end)}` : t('Klar');
-    if (it.status === 'current') when = `${fmtShort(it.start)} – ${fmtShort(it.end)}`;
-    if (it.status === 'upcoming') when = fmtShort(it.plannedStart);
-    const extra = st.extra[it.idx] ? ` <span class="chip grey">${st.extra[it.idx] > 0 ? '+' : ''}${st.extra[it.idx]} ${t('d')}</span>` : '';
-    // Besök som infaller medan skenan används visas på samma rad.
-    const visits = it.start ? appts.filter((a) => a.date >= it.start && (!it.end || a.date < it.end)) : [];
-    const visit = visits.map((a) => `<div class="small" style="color:var(--accent)">${icon('calendar', 13)} ${esc(a.title || t('Tandläkarbesök'))} ${esc(fmtShort(a.date))}</div>`).join('');
-    const right = it.status === 'current'
-      ? `<span class="chip">${t`Dag ${Math.min(s.dayOf, s.curLength)} av ${s.curLength}`}</span>`
-      : it.status === 'upcoming' && it.idx === s.curIdx + 1
-        ? `<span class="chip grey">${relDays(diffDays(today, it.plannedStart))}</span>`
-        : '';
-    return `${head}<div class="aligner ${it.status}" ${it.status === 'current' ? 'id="current-aligner"' : ''}>
-      <span class="n">${it.idx + 1}</span>
-      <div style="flex:1;min-width:0"><div class="title" style="font-size:14px">${t`Skena ${it.idx + 1}`}${extra}</div><div class="small muted num">${when}</div>${visit}</div>
-      ${right}</div>`;
-  };
-  // Klara skenor fälls ihop, så att nuvarande och kommande syns direkt.
-  const done = s.list.filter((it) => it.status === 'done');
-  const rest = s.list.filter((it) => it.status !== 'done');
-  const rows = (done.length
-    ? `<details><summary class="small muted" style="cursor:pointer;padding:10px 0">${t`Visa ${tn(done.length, 'klar skena', 'klara skenor')}`}</summary>${done.map(row).join('')}</details>`
-    : '') + rest.map(row).join('');
+  const row = (it, date) => `<button class="item aligner ${it.status}" data-act="plan-tray" data-i="${it.idx}" aria-haspopup="dialog">
+    <span class="title">${t`Skena ${it.idx + 1}`}</span>${date ? `<span class="small soft">${esc(fmtFull(date))}</span>` : ''}
+    ${icon('chevron', 16)}</button>`;
+  const previous = s.list.filter(it => it.status === 'done');
+  const upcoming = s.list.filter(it => it.status === 'upcoming');
+  const paused = s.paused || st.retainer;
+  const date = s.next?.plannedStart || s.current.plannedEnd;
+  const nextLabel = st.retainer ? tr('Retainerfas', 'Retainer phase')
+    : s.paused ? tr('Nästa byte pausat', 'Next switch paused')
+    : s.next ? t('Nästa byte') : t('Sista skenan klar');
   return `<div class="between"><h2 class="h2">${t('Behandlingsplan')}</h2><button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>
-
     <section class="card">
-      <div class="between" style="align-items:flex-start">
-        <div><div class="label">${t('Nu')}</div><div class="big num">${t`Skena ${s.curIdx + 1}`}<span class="muted" style="font-weight:300"> / ${s.total}</span></div></div>
-        <div style="text-align:right"><div class="label">${s.next ? t('Nästa byte') : t('Sista skenan klar')}</div>
-          <div class="title">${esc(s.next ? fmtDay(s.next.plannedStart) : fmtDay(s.current.plannedEnd))}</div></div></div>
-      <div class="bar"><div style="width:${(s.progress * 100).toFixed(1)}%"></div></div>
-      <div class="milestones">
-        <div><span>${t`Start för skena ${s.total}`}</span><b>${esc(fmtFull(s.list[s.total-1].plannedStart || s.list[s.total-1].start))}</b></div>
-        <div><span>${t('Sista skenan klar')}</span><b>${esc(fmtFull(s.finishDate))}</b></div>
-      </div>
-      ${s.next && !s.paused && !st.retainer ? `<button class="btn block ${s.changeDue ? "" : "ghost"}" data-act="change-now">${t`Byt till skena ${s.curIdx + 2} nu`}</button>` : ''}
-      <div class="list">
-        ${[['keep', 'timer', 'Behåll längre', 'Flytta nästa byte och alla efter'],
-          ['lost', 'alert', 'Tappad eller trasig', 'Gå tillbaka eller vidare en skena'],
-          ['jump', 'swap', 'Byt till en annan skena', 'Om tandläkaren har sagt en annan skena'],
-          s.paused ? ['resume', 'play', 'Fortsätt behandlingen', 'Pausen läggs till på schemat'] : ['pause', 'pause', 'Pausa behandlingen', 'Vid sjukdom eller när du väntar på nya skenor']]
-          .map(([act, ic, title, sub]) => `<button class="item" data-act="${act}"><span class="badge">${icon(ic, 18)}</span><span style="flex:1;min-width:0"><span class="title" style="display:block;font-size:14px">${t(title)}</span><span class="small muted">${t(sub)}</span></span>${icon('chevron', 18)}</button>`).join('')}
-      </div>
+      <button class="item plan-current" data-act="plan-tray" data-i="${s.curIdx}" aria-haspopup="dialog">
+        <span><span class="label">${t('Nu')}</span><span class="big num">${t`Skena ${s.curIdx + 1}`} <span class="soft">/ ${s.total}</span></span></span>
+        ${icon('chevron', 18)}
+      </button>
+      <div class="upcoming-row plan-switch">${icon('tooth', 18)}<span>${nextLabel}</span>${paused ? '' : `<b>${esc(fmtFull(date))}</b>`}</div>
+      ${s.next && !paused ? `<button class="btn block ${s.changeDue ? '' : 'ghost'}" data-act="change-now">${t`Byt till skena ${s.curIdx + 2} nu`}</button>` : ''}
     </section>
+    <button class="btn ghost block" data-act="manage-treatment">${icon('settings', 18)} ${tr('Hantera behandling', 'Manage treatment')}</button>
+    ${upcoming.length ? `<section class="card tight plan-aligners"><h3 class="title">${tr('Kommande skenor', 'Upcoming aligners')}</h3>
+      <div class="list">${upcoming.map(it => row(it, paused ? null : it.plannedStart)).join('')}</div></section>` : ''}
+    ${previous.length ? `<section class="card tight plan-aligners">
+      <details class="aligners" ${showPrevious ? 'open' : ''}><summary class="between title">${tr('Tidigare skenor', 'Previous aligners')} ${icon('chevron', 16)}</summary>
+      <div class="list">${previous.map(it => row(it, it.actualStart)).join('')}</div></details></section>` : ''}`;
+}
 
-    <button class="btn ghost block" data-act="go" data-tab="schema">${icon('calendar', 18)} ${tr('Öppna Kalender för tandläkarbesök', 'Open Calendar for dental visits')}</button>
-
-    <section class="card" style="gap:0">
-      <details class="aligners" ${showAll ? 'open' : ''}><summary class="between" style="cursor:pointer;list-style:none"><span class="title">${t('Alla skenor')}</span><span class="small muted">${t`${s.total} st`} ${icon('chevron', 16)}</span></summary>
-      <div style="padding-top:4px">${rows}</div></details>
-    </section>
-
+function showTreatmentActions() {
+  const st = ctx.state;
+  const s = ctx.sched;
+  if (!s) return;
+  const title = tr('Hantera behandling', 'Manage treatment');
+  const items = [
+    ['keep', 'timer', 'Behåll längre', 'Flytta nästa byte och alla efter'],
+    ['lost', 'alert', 'Tappad eller trasig', 'Gå tillbaka eller vidare en skena'],
+    ['jump', 'swap', 'Byt till en annan skena', 'Om tandläkaren har sagt en annan skena'],
+    s.paused ? ['resume', 'play', 'Fortsätt behandlingen', 'Pausen läggs till på schemat']
+      : ['pause', 'pause', 'Pausa behandlingen', 'Vid sjukdom eller när du väntar på nya skenor'],
+  ];
+  openSheet(`<div class="between"><h2 class="h2">${title}</h2><button class="iconbtn" data-act="close-sheet" aria-label="${tr('Tillbaka', 'Back')}">${icon('back')}</button></div>
+    <div class="list">${items.map(([act, ic, label, sub]) => `<button class="item" data-act="${act}">
+      <span class="badge">${icon(ic, 18)}</span><span class="treatment-action"><span class="title">${t(label)}</span><span class="small muted">${t(sub)}</span></span>${icon('chevron', 18)}</button>`).join('')}</div>
     <section class="card">
       <span class="title">${t('Omgångar')}</span>
-      <div class="list">
-        ${st.phases.map((p, i) => `<button class="item" data-act="phase-edit" data-i="${i}"><span class="badge">${icon('tooth', 18)}</span>
-          <span style="flex:1"><span class="title" style="display:block;font-size:14px">${esc(phaseLabel(p.name))}</span><span class="small muted">${t`${tn(p.count, 'skena', 'skenor')}, ${tn(p.interval, 'dag', 'dagar')} per skena`}</span></span>${icon('chevron', 18)}</button>`).join('')}
-      </div>
-      <p class="small muted">${t('Har tandläkaren gett dig en extra omgång skenor (refinement), lägg till den här så fortsätter schemat. När du är klar med skenorna kan du starta retainerfasen.')}</p>
+      <div class="list">${st.phases.map((p, i) => `<button class="item" data-act="phase-edit" data-i="${i}"><span class="badge">${icon('tooth', 18)}</span>
+        <span class="treatment-action"><span class="title">${esc(phaseLabel(p.name))}</span><span class="small muted">${t`${tn(p.count, 'skena', 'skenor')}, ${tn(p.interval, 'dag', 'dagar')} per skena`}</span></span>${icon('chevron', 18)}</button>`).join('')}</div>
       <button class="btn ghost block" data-act="phase-new">${icon('plus', 18)} ${t('Lägg till extra omgång')}</button>
       ${!st.retainer ? `<button class="btn ghost block" data-act="start-retainer">${icon('moon', 18)} ${s.finished ? t('Starta retainerfasen') : tr('Starta retainerfasen i förtid', 'Start the retainer phase early')}</button>` : ''}
-    </section>`;
+    </section>`, { label: title, onClose: showPlan });
 }
 
 // Månadsvyn. view är den månad som visas; den börjar på innevarande månad.
 let view = null;
-let showAll = false;
+let showPrevious = false;
 
 function showMonth(next,axis="X"){
   const direction=Math.sign(12*(next.y-view.y)+next.m-view.m);
@@ -354,7 +338,7 @@ function daySheet(d) {
     events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('tooth', 18)}</span><span class="title">${label}</span></div>`);
   }
   if (ev.finish) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('check', 18)}</span><span style="flex:1" class="title">${t('Sista skenan klar')}</span></div>`);
-  events.push(...ev.appts.flatMap(a=>[apptRow(a),clinicDetails(a),`<button class="btn ghost small" data-act="prepare" data-id="${esc(a.id)}">${tr('Inför besöket','Visit summary')}</button>`]));
+  events.push(...ev.appts.flatMap(a => [apptRow(a), clinicDetails(a)]));
   const chew = chewRow(st, d, s);
   if (chew) events.push(chew);
 
@@ -476,13 +460,12 @@ function apptSheet(a = {}, day) {
   const sheet = visitSheet(`
     <button class="plain" data-act="close-sheet">${t('Avbryt')}</button>
     <h2 class="h2">${a.id ? t('Ändra tandläkarbesök') : t('Nytt tandläkarbesök')}</h2>
-    <div class="field"><label for="a-title">${t('Vad')}</label><input class="input" id="a-title" value="${esc(a.title || t('Kontroll hos tandläkaren'))}"></div>
+    <div class="field"><label for="a-title">${tr('Ämne', 'Subject')}</label><input class="input" id="a-title" value="${esc(a.title || t('Kontroll hos tandläkaren'))}"></div>
     <div class="grid2">
       <div class="field"><label for="a-date">${t('Datum')}</label><input class="input" type="date" id="a-date" value="${a.date || todayStr()}"></div>
       <div class="field"><label for="a-time">${t('Tid')}</label><input class="input" type="time" id="a-time" value="${a.time ?? (a.id ? '' : '09:00')}"></div>
     </div>
     ${a.time && a.zone && a.zone !== Intl.DateTimeFormat().resolvedOptions().timeZone ? `<p class="small soft">${tr('Besökets tidszon','Visit time zone')} · ${esc(a.zone)}</p>` : ''}
-    <button class="plain" data-act="appt-clear-time">${tr('Ingen tid angiven','No time specified')}</button>
     <div class="field"><label for="a-dentist">${t('Tandläkarens namn')}</label><input class="input" id="a-dentist" value="${esc(a.dentist)}"></div>
     <div class="field"><label for="a-clinic">${tr('Klinik eller företag','Clinic or company')}</label>
       <input class="input" id="a-clinic" autocomplete="off" spellcheck="false" aria-controls="clinic-results" value="${esc(a.clinic)}">
@@ -562,7 +545,6 @@ register({
   'cal-move': ({ d }) => moveMonth(d),
   'cal-today': () => { closeSheet(); showMonth(monthOf(todayStr())); },
   'appt-edit': ({ id }, el) => apptSheet(ctx.state.appointments.find((a) => a.id === id), returnDay(el)),
-  'appt-clear-time': () => { document.getElementById('a-time').value = ''; },
   'appt-save': ({ id, calendarCopy }) => {
     const v = (k) => document.getElementById(k).value.trim();
     if (!validDay(v('a-date'))) { toast(t('Välj ett datum')); return; }

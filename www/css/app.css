@@ -694,7 +694,15 @@ body:has(#view[data-page]) { min-height:100dvh }
 }
 .journey-image { flex:1; position:relative; min-height:84px; background:radial-gradient(closest-side,var(--glow),transparent) }
 .journey-image img { position:absolute; inset:0; height:100%; max-height:260px; margin:auto }
-.journey-summary { display:grid; padding:0 6px }
+.journey-summary { display:grid; gap:0; padding:0 4px }
+.journey-summary .h2 span { font-size:.62em; font-weight:400 }
+.journey-summary .journey-switch { min-height:30px; color:var(--accent) }
+.journey-model { flex:1; display:flex; flex-direction:column; gap:0; min-width:0 }
+.journey-model > .journey-image { min-height:clamp(170px,35dvh,350px); margin-inline:-4px }
+.journey-progress { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+.journey-progress .route { flex:1; min-width:36px; margin:0 }
+.journey-progress b { color:var(--accent) }
+.trip-grid [data-act=tray-details] > svg { margin-inline-start:2px; vertical-align:middle }
 .journey-steps { display:grid; gap:8px; padding:4px 0 }
 .journey-steps .iconbtn { font-size:24px }
 .journey-steps .trip-grid { grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px }
@@ -817,9 +825,6 @@ body:has(#view[data-page]) { min-height:100dvh }
 .month-nav [data-act=appt-new] { background:var(--teal); margin-left:6px }
 .calendar-links { display:flex; justify-content:space-between; color:var(--accent); font-size:13px }
 .calendar-links button { min-height:44px }
-.journey-summary { text-align:center; gap:4px }
-.journey-summary .route { margin:10px 0; height:5px }
-.journey-percent { font-size:clamp(34px,6dvh,52px); line-height:1.04; letter-spacing:-.05em; font-weight:600; color:var(--accent) }
 .trip-grid button { position:relative }
 .note-dot { position:absolute; width:4px; height:4px; border-radius:50%; bottom:4px; left:calc(50% - 2px); background:currentColor }
 .note-photos:not([hidden]) { display:flex; gap:8px; overflow-x:auto; flex:none }
@@ -934,7 +939,6 @@ input[type=time].pref-value { width:104px; -webkit-appearance:none; appearance:n
 }
 @media(max-height:760px) {
   .journey-image { min-height:42px }
-  .journey-summary .route { margin:5px 0 }
 }
 @media(max-height:640px) {
   .calendar-links button { min-height:36px }
@@ -998,10 +1002,6 @@ input[type=time].pref-value { width:104px; -webkit-appearance:none; appearance:n
 .choices .over-budget,.over-budget { color:var(--warn) }
 .extend { flex:none; min-height:38px; color:var(--accent) }
 .summary-text { white-space:pre-wrap; overflow-wrap:anywhere; text-align:left }
-.journey-dates { display:grid; gap:4px; text-align:left }
-.journey-date-row { display:flex; align-items:baseline; justify-content:space-between; gap:8px; line-height:1.35 }
-.journey-date-row b { color:var(--accent); font-weight:600; text-align:right; flex-shrink:0 }
-.journey-edit-date { display:flex; align-items:center; gap:6px; align-self:flex-start; min-height:44px; color:var(--accent); font-size:12px }
 .sheet [data-recalculate] { padding:8px 12px; height:auto; min-height:48px; white-space:normal; text-align:center }
 .journey-context { font-size:clamp(11px,3.2vw,13px); line-height:1.35; min-height:1.35em }
 .edit-plan { display:flex; align-items:center; justify-content:center; gap:7px; color:var(--accent); font-size:14px; min-height:42px }
@@ -1322,14 +1322,6 @@ body {
   box-shadow:0 0 13px color-mix(in srgb,var(--green) 47%,transparent); animation:aligner-glow 4.8s ease-in-out infinite;
 }
 @keyframes aligner-glow { 50% { opacity:1 } }
-@supports (background-clip:text) or (-webkit-background-clip:text) {
-  .journey-percent {
-    justify-self:center;
-    background-image:linear-gradient(110deg,var(--accent) 15%,color-mix(in srgb,var(--accent) 30%,var(--ring-end)) 98%);
-    -webkit-background-clip:text; background-clip:text; color:transparent;
-  }
-}
-@media (forced-colors:active) { .journey-percent { color:CanvasText } }
 
 /* Photo films and scrubber */
 .focus-photo { overflow:hidden; isolation:isolate }
@@ -1489,10 +1481,8 @@ body {
 .tray-bar,.tray-bar .plain,.tray-key,.tray-key span,.mark-row,.tray-kinds button {
   display:flex; align-items:center; gap:6px; justify-content:center;
 }
-.tray-bar { justify-content:space-between; padding-inline:3px }
-.tray-bar .plain { color:var(--accent); min-height:40px; font-size:14px }
 .tray-bar .seg { flex-wrap:nowrap }
-.tray-bar .seg button { padding:0 clamp(6px,2.4vw,14px); font-size:clamp(11px,3.2vw,14px) }
+.tray-bar .seg button { height:32px; min-height:32px; padding:0 12px; font-size:12px }
 .tray-key { color:var(--soft); font-size:12px; gap:12px; flex-wrap:wrap }
 [data-kind=pain] { --ink-mark:#ff5865 }
 [data-kind=gap] { --ink-mark:#448fff }
@@ -1514,11 +1504,10 @@ body {
   opacity:calc(.12 + var(--treatment,0) * .8);
 }
 @media (prefers-reduced-motion:no-preference) {
-  .journey-summary .route i { box-shadow:0 0 9px var(--accent); animation:journey-light 5s ease-in-out infinite }
+  .journey-progress .route i { box-shadow:0 0 9px var(--accent); animation:journey-light 5s ease-in-out infinite }
   @keyframes journey-light { 50% { box-shadow:0 0 3px var(--accent) } }
 }
 @media(max-height:740px) {
-  .tray-bar .seg button,.tray-bar .plain { height:35px; min-height:35px }
   .tray-key { font-size:11px; gap:8px }
 }
 
@@ -1603,7 +1592,6 @@ body:has(.sheet,.overlay) .crystal :is(.crystal-pulse,.crystal-glint,.crystal-fl
 @media(prefers-reduced-motion:reduce) {
   .switch input,.switch input::after { transition:none; animation:none!important }
 }
-.tray-bar { justify-content:flex-end }
 
 .supply-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px }
 .supply-row > span { display:flex; align-items:center; gap:6px }
@@ -1630,3 +1618,16 @@ body:has(.sheet,.overlay) .crystal :is(.crystal-pulse,.crystal-glint,.crystal-fl
 [data-mode=light]:is([data-theme=blue],[data-theme=red]) .aligner.current .n { background:var(--accent); color:var(--green-ink) }
 .timeline-link { align-self:center; min-height:44px; display:inline-flex; align-items:center; gap:4px; color:var(--accent) }
 [data-sheet-inert] { pointer-events:none }
+
+
+.plan-current { display:flex; align-items:center; justify-content:space-between; width:100%; min-height:44px; padding:0; border:0; background:none; color:var(--text); text-align:start }
+.plan-current .big { display:block }
+.plan-switch { min-height:32px }
+.plan-switch { flex-wrap:wrap }
+.plan-switch span { white-space:normal }
+.plan-aligners h3 { margin:0 }
+.plan-aligners .aligner { min-height:44px; padding-block:6px }
+.plan-aligners .aligner span:first-child,.treatment-action { flex:1 }
+.plan-aligners summary { cursor:pointer; min-height:44px; list-style:none }
+.plan-aligners details[open] summary svg { transform:rotate(90deg) }
+.treatment-action { display:grid; gap:2px }

@@ -142,30 +142,35 @@ function chooseChangeDates(idx, kind, date, save, back) {
   };
 }
 
-export function editTrayDates(idx, values = {}) {
+export function editTrayDates(idx, { date, onClose, onNotes } = {}) {
   const row = ctx.sched?.list[idx];
   if (!row) return;
-  const title = t('Skena')+' '+(idx+1);
-  const actual = row.actualStart;
-  const repeated = ctx.sched.changes.filter(change => change.idx === idx).length > 1;
-  const panel = sheet(title, `<label class="field">${plannedLabel()}
-    <input class="input" type="date" data-change-date="planned" value="${esc(values.planned ?? row.plannedStart ?? '')}"></label>
-    <button class="btn ghost block" data-edit-date="planned">${tr('Spara planerat datum','Save planned date')}</button>
-    ${actual ? `${repeated ? `<p class="small soft">${tr('Du rättar den senaste gången skenan började användas.', 'You are editing the most recent start for this aligner.')}</p>` : ''}
-    <label class="field">${actualLabel()}
-    <input class="input" type="date" data-change-date="actual" max="${todayStr()}" value="${esc(values.actual ?? actual)}"></label>
-    <button class="btn ghost block" data-edit-date="actual">${tr('Spara faktiskt datum','Save actual date')}</button>` : ''}`);
-  for (const button of panel.querySelectorAll('[data-edit-date]')) button.onclick = () => {
-    const kind = button.dataset.editDate;
-    const input = panel.querySelector(`[data-change-date="${kind}"]`);
+  const title = t('Skena') + ' ' + (idx + 1);
+  const used = !!row.actualStart || row.status !== 'upcoming';
+  const original = used ? row.actualStart : row.plannedStart;
+  const kind = used ? 'actual' : 'planned';
+  const label = used ? actualLabel() : plannedLabel();
+  const repeated = used && ctx.sched.changes.filter(change => change.idx === idx).length > 1;
+  const panel = sheet(title, `
+    ${repeated ? `<p class="small soft">${tr('Du rättar den senaste gången skenan började användas.', 'You are editing the most recent start for this aligner.')}</p>` : ''}
+    ${original ? `<label class="field">${label}
+      <input class="input" type="date" data-change-date="${kind}" ${used ? `max="${todayStr()}"` : ''} value="${esc(date ?? original)}"></label>
+      <button class="btn block" data-edit-date="${kind}">${t('Spara')}</button>`
+      : `<p class="small soft">${tr('Inget faktiskt bytesdatum har registrerats.', 'No actual switch date has been recorded.')}</p>`}
+    ${onNotes ? `<button class="btn ghost block" data-tray-notes>${icon('pencil', 16)} ${tr('Anteckningar', 'Notes')}</button>` : ''}`, onClose);
+  if (onNotes) panel.querySelector('[data-tray-notes]').onclick = onNotes;
+  const save = panel.querySelector('[data-edit-date]');
+  if (!save) return;
+  save.onclick = () => {
+    const input = panel.querySelector('[data-change-date]');
     if (!input.value || !input.reportValidity()) return dateError();
-    if (input.value === (kind === 'planned' ? row.plannedStart : actual) &&
-      !(kind === 'actual' && ctx.state.changes.filter(change => change.idx === idx).length > 1)) return closeSheet();
-    const draft = Object.fromEntries([...panel.querySelectorAll('[data-change-date]')].map(field => [field.dataset.changeDate, field.value]));
+    if (input.value === original) return closeSheet();
     chooseChangeDates(idx, kind, input.value, updated => {
-      reversible(updated, () => `${title} · ${kind === 'planned' ? plannedLabel() : actualLabel()} ${fmtFull(input.value)}`);
+      reversible(updated, () => `${title} · ${label} ${fmtFull(input.value)}`);
+      // Reopen the parent after confirmation just as when closing the detail view.
       closeSheet();
-    }, () => editTrayDates(idx, draft));
+      onClose?.();
+    }, () => editTrayDates(idx, { date: input.value, onClose, onNotes }));
   };
 }
 

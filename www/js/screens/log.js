@@ -7,7 +7,7 @@ import { celebrateProgress, editTrayDates } from '../studio.js';
 import { tr } from '../changes.js';
 import { insights } from '../insights.js';
 import { streak } from '../calendar.js';
-import { diffDays, fmtDay, fmtShort, fmtFull } from '../dates.js';
+import { diffDays, fmtDay, fmtShort, fmtMonthDay } from '../dates.js';
 import * as photos from '../photos.js';
 // Min resa, statistik, historik och anteckningar. Flikens interna id är logg för befintliga länkar.
 
@@ -40,25 +40,20 @@ function selectTray(idx, animateSelection=false){
 export function leave(){selected=null;jaw='upper';pose={};}
 const hasNote = n => !!(n?.text?.trim() || n?.fit || n?.sore || allMarks(n).length);
 
-// En datumrad: nästa byte för aktuell skena, startdatum för vald skena.
-function journeyDates(s,idx){
-  const row=(label,date)=>`<div class="journey-date-row"><span>${label}</span>${date?`<b>${esc(date)}</b>`:''}</div>`;
-  if(ctx.state.retainer)return row(tr('Retainerfas','Retainer phase'),null);
-  if(s.paused)return row(tr('Nästa byte pausat','Next switch paused'),null);
-  if(idx!==s.curIdx){
-    const item=s.list[idx];
-    if(!item.start)return row(tr('Datum för vald skena saknas','No date for selected aligner'),null);
-    return row(item.status==='done'?tr('Faktiskt bytesdatum','Actual switch date'):tr('Planerat bytesdatum','Planned switch date'),
-      fmtDay(item.status==='upcoming' ? item.plannedStart : item.start));
-  }
-  return row(tr('Faktiskt bytesdatum','Actual switch date'),fmtDay(s.current.actualStart)) +
-    (s.next ? row(t('Nästa byte'),fmtDay(s.next.plannedStart)) :
-      row(t('Sista skenan klar'),s.finished?null:fmtDay(s.current.plannedEnd)));
+function journeySwitch(s) {
+  const label = ctx.state.retainer ? tr('Retainerfas','Retainer phase')
+    : s.paused ? tr('Nästa byte pausat','Next switch paused')
+    : s.next ? t('Nästa byte') : t('Sista skenan klar');
+  const date = !ctx.state.retainer && !s.paused && !s.finished
+    ? s.next?.plannedStart || s.current.plannedEnd : null;
+  return `<div class="upcoming-row journey-switch">${icon('tooth', 18)}<span>${label}</span>
+    ${date ? `<b>${esc(fmtMonthDay(date))}</b>` : ''}</div>`;
 }
-function journeyContext(s,idx,days){
-  return s.paused?tr('Pausad','Paused'):s.finished?t('Sista skenan klar'):
-    days===1?tr('1 dag kvar av behandlingen','1 day left of treatment'):
-    days+tr(' dagar kvar av behandlingen',' days left of treatment');
+
+function journeyContext(s, days) {
+  if (ctx.state.retainer || s.paused || s.finished) return '';
+  return days === 1 ? tr('1 dag kvar av behandlingen','1 day left of treatment')
+    : days + tr(' dagar kvar av behandlingen',' days left of treatment');
 }
 export function render() {
   const s = ctx.sched;
@@ -71,19 +66,22 @@ export function render() {
   const start=Math.floor(idx/size)*size;
   const progress=Math.floor(100*s.progress);
   const days=Math.max(0,diffDays(todayStr(),s.finishDate));
-  return `<h1 class="sr-only">${tr('Min behandlingsresa','My journey')}</h1>
-    <div class="tray-bar">
-      <div class="seg">${jaws.map(j=>`<button data-act="tray-jaw" data-jaw="${j}" aria-pressed="${jaw===j}">${jawName(j)}${entries(note,j).length?' •':''}</button>`).join('')}</div>
-    </div>
-    ${trayView(idx+1,aligner(),s.progress)}
-    ${entries(note,jaw).length?`<div class="tray-key">${kinds.filter(k=>entries(note,jaw).some(m=>m.kind===k)).map(k=>`<span data-kind="${k}">${kindName(k)}</span>`).join('')}</div>`:''}
-    <section class="journey-summary">
-      <div class="journey-percent num">${progress}%</div>
-      <span class="small soft journey-context">${esc(journeyContext(s,idx,days))}</span>
-      <div class="route"><i style="width:${progress}%"></i></div>
-      <div class="journey-dates small" aria-live="polite">${journeyDates(s,idx)}</div>
-      <button class="plain journey-edit-date" data-act="edit-tray-dates" data-i="${idx}">${icon('pencil',14)} ${tr('Ändra datum','Edit dates')} · ${t('Skena')} ${idx+1}</button>
+  const context = journeyContext(s, days);
+  return `<section class="journey-summary">
+      <h1 class="h2">${t('Skena')} ${s.curIdx + 1} <span class="soft">/ ${s.total}</span></h1>
+      ${journeySwitch(s)}
     </section>
+    <div class="journey-model">
+      <div class="tray-bar"><div class="seg" role="group" aria-label="${tr('Käke','Jaw')}">
+        ${jaws.map(j=>`<button data-act="tray-jaw" data-jaw="${j}" aria-pressed="${jaw===j}">${jawName(j)}${entries(note,j).length?' •':''}</button>`).join('')}
+      </div></div>
+      ${trayView(idx+1,aligner(),s.progress)}
+      ${entries(note,jaw).length?`<div class="tray-key">${kinds.filter(k=>entries(note,jaw).some(m=>m.kind===k)).map(k=>`<span data-kind="${k}">${kindName(k)}</span>`).join('')}</div>`:''}
+    </div>
+    <div class="journey-progress small soft">
+      ${context ? `<span class="journey-context">${esc(context)}</span>` : ''}
+      <div class="route"><i style="width:${progress}%"></i></div><b class="num">${progress}%</b>
+    </div>
     <section class="journey-steps">
       ${!ctx.state.retainer?`<div class="supply-row small"><span>${icon('home',16)} ${supply?(supply.first<=supply.last&&!s.finished?tr('Hemma: skena ','At home: aligner ')+supply.first+(supply.first<supply.last?'–'+supply.last:''):tr('Inga kommande skenor hemma','No upcoming aligners at home')):tr('Skenor hemma: ej angivet','Aligners at home: not set')}</span><button class="plain" data-act="supply-edit">${supply?tr('Ändra','Edit'):tr('Ange','Set')}</button></div>
       ${supply&&supply.last<s.total&&supply.left<=ctx.state.settings.reorderAt&&!s.finished?`<p class="small soft supply-hint">${supply.left} ${tr('kommande skenor kvar hemma · Kontakta tandläkaren om fler skenor','upcoming aligners left at home · Contact your dentist for more aligners')}</p>`:''}`:''}
@@ -92,7 +90,7 @@ export function render() {
         <span class="small soft" aria-live="polite">${tr('Skenor','Aligners')} ${start+1}–${Math.min(start+size,s.total)}</span>
         <button class="iconbtn" data-act="trip-date" data-i="${start+size}" ${start+size>=s.total?'disabled':''} aria-label="${tr('Fler skenor','More aligners')}">›</button>
       </div>`:''}
-      <div class="trip-grid">${s.list.slice(start,start+size).map(it=>`<button class="${it.status}" data-act="journal" aria-pressed="${it.idx===idx}" data-i="${it.idx}" ${it.idx===s.curIdx?'aria-current="step"':''} aria-label="${t('Skena')} ${it.idx+1}${!ctx.state.retainer&&supply?.has(it.idx)?tr(' · Hemma',' · At home'):''}">${it.idx+1}${!ctx.state.retainer&&supply?.has(it.idx)?`<span class="supply-icon" aria-hidden="true">${icon('home',11)}</span>`:''}${hasNote(ctx.state.notes[it.idx])?'<i class="note-dot"></i>':''}</button>`).join('')}</div>
+      <div class="trip-grid">${s.list.slice(start,start+size).map(it=>`<button class="${it.status}" data-act="tray-details" aria-haspopup="dialog" aria-pressed="${it.idx===idx}" data-i="${it.idx}" ${it.idx===s.curIdx?'aria-current="step"':''} aria-label="${t('Skena')} ${it.idx+1}${!ctx.state.retainer&&supply?.has(it.idx)?tr(' · Hemma',' · At home'):''}">${it.idx+1}${icon('chevron',10)}${!ctx.state.retainer&&supply?.has(it.idx)?`<span class="supply-icon" aria-hidden="true">${icon('home',11)}</span>`:''}${hasNote(ctx.state.notes[it.idx])?'<i class="note-dot"></i>':''}</button>`).join('')}</div>
     </section>
     <div class="journey-actions">
       <button class="plain edit-plan" data-act="plan-options">${icon('pencil',16)} ${tr('Ändra behandlingsplan','Edit plan')}</button>
@@ -232,20 +230,21 @@ register({
   },
   'supply-edit':editSupply,
   'trip-date':({i})=>selectTray(Number(i)),
-  'edit-tray-dates':({i})=>editTrayDates(Number(i)),
+  'tray-details': ({ i }) => {
+    const idx = Number(i);
+    if (idx !== (selected ?? ctx.sched.curIdx)) {
+      selectTray(idx, true);
+      document.querySelector(`.trip-grid [data-i="${idx}"]`)?.focus({ preventScroll: true });
+    }
+    editTrayDates(idx, { onNotes: () => openJournal(idx) });
+  },
   'tray-jaw':data=>{jaw=data.jaw;ctx.render();},
-  'tray-note':()=>openJournal(selected??ctx.sched.curIdx),
   'tray-mark':data=>{
     const idx=Number(document.querySelector('.journal')?.dataset.idx ?? selected ?? ctx.sched.curIdx);
     selected=idx;
     jaw=data.jaw;
     ctx.render();
     openMark(idx,Number(data.zone));
-  },
-  journal:({i}={})=>{
-    const idx=i==null?ctx.sched.curIdx:Number(i);
-    if(i!=null && idx!==(selected??ctx.sched.curIdx))selectTray(idx,true);
-    else openJournal(idx);
   },
   history:async()=>{
     const panel=openSheet(historyDetails());
@@ -320,7 +319,7 @@ const updateNote = (patch) => {
   const idx=Number(document.querySelector('.journal')?.dataset.idx);
   if(!ctx.sched?.list[idx])return;
   set((st) => ({ ...st, notes: { ...st.notes, [idx]: { ...(st.notes[idx] || {}), ...patch } } }), {silent:true});
-  const tile=document.querySelector('[data-act="journal"][data-i="'+idx+'"]');
+  const tile=document.querySelector('[data-act="tray-details"][data-i="'+idx+'"]');
   if(tile){
     tile.querySelector('.note-dot')?.remove();
     if(hasNote(ctx.state.notes[idx]))tile.insertAdjacentHTML('beforeend','<i class="note-dot"></i>');
