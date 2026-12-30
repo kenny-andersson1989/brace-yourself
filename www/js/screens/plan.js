@@ -7,11 +7,11 @@ import { tr } from '../changes.js';
 
 import { ctx, set, register } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
-import { todayStr, fmtShort, fmtDay, fmtFull, fmtLong, relDays, diffDays, fmtDuration, fmtTime, parseDate, addDays, monthName, weekdayNames } from '../dates.js';
+import { todayStr, fmtShort, fmtDay, fmtFull, fmtLong, relDays, diffDays, fmtDuration, fmtTime, parseDate, addDays, monthName, weekdayNames, validDay, validLocalTime, at } from '../dates.js';
 import { dayStatus, dayEvents, monthGrid, monthOf, nextVisit } from '../calendar.js';
 import { getLang } from '../i18n.js';
-import { changeTo, keepUntil, pause, updatePhase } from '../schedule.js';
-import { addPhase, uid } from '../store.js';
+import { changeTo, keepUntil, pause, updatePhase, canUpdatePhase } from '../schedule.js';
+import { addPhase, uid, validPhase } from '../store.js';
 import { appointmentEvent, syncCalendar } from '../device.js';
 import { haptic, plugin } from '../native.js';
 import { t, tn } from '../i18n.js';
@@ -67,7 +67,6 @@ function options() {
   if (!s) return '';
   const today = todayStr();
   const appts = [...st.appointments].sort((a, b) => (a.date + (a.time || '') < b.date + (b.time || '') ? -1 : 1));
-  const upcomingAppts = appts.filter((a) => a.date >= today);
 
   let lastPhase = null;
   const row = (it) => {
@@ -77,7 +76,7 @@ function options() {
     let when = '';
     if (it.status === 'done') when = it.start && it.end ? `${fmtShort(it.start)} – ${fmtShort(it.end)}` : t('Klar');
     if (it.status === 'current') when = `${fmtShort(it.start)} – ${fmtShort(it.end)}`;
-    if (it.status === 'upcoming') when = `${fmtShort(it.start)} – ${fmtShort(it.end)}`;
+    if (it.status === 'upcoming') when = fmtShort(it.plannedStart);
     const extra = st.extra[it.idx] ? ` <span class="chip grey">${st.extra[it.idx] > 0 ? '+' : ''}${st.extra[it.idx]} ${t('d')}</span>` : '';
     // Besök som infaller medan skenan används visas på samma rad.
     const visits = it.start ? appts.filter((a) => a.date >= it.start && (!it.end || a.date < it.end)) : [];
@@ -85,7 +84,7 @@ function options() {
     const right = it.status === 'current'
       ? `<span class="chip">${t`Dag ${Math.min(s.dayOf, s.curLength)} av ${s.curLength}`}</span>`
       : it.status === 'upcoming' && it.idx === s.curIdx + 1
-        ? `<span class="chip grey">${relDays(diffDays(today, it.start))}</span>`
+        ? `<span class="chip grey">${relDays(diffDays(today, it.plannedStart))}</span>`
         : '';
     return `${head}<div class="aligner ${it.status}" ${it.status === 'current' ? 'id="current-aligner"' : ''}>
       <span class="n">${it.idx + 1}</span>
@@ -104,27 +103,23 @@ function options() {
       <div class="between" style="align-items:flex-start">
         <div><div class="label">${t('Nu')}</div><div class="big num">${t`Skena ${s.curIdx + 1}`}<span class="muted" style="font-weight:300"> / ${s.total}</span></div></div>
         <div style="text-align:right"><div class="label">${s.next ? t('Nästa byte') : t('Sista skenan klar')}</div>
-          <div class="title">${esc(s.next ? fmtDay(s.current.end) : fmtDay(s.current.plannedEnd))}</div></div></div>
+          <div class="title">${esc(s.next ? fmtDay(s.next.plannedStart) : fmtDay(s.current.plannedEnd))}</div></div></div>
       <div class="bar"><div style="width:${(s.progress * 100).toFixed(1)}%"></div></div>
       <div class="milestones">
-        <div><span>${t`Start för skena ${s.total}`}</span><b>${esc(fmtFull(s.list[s.total-1].start))}</b></div>
+        <div><span>${t`Start för skena ${s.total}`}</span><b>${esc(fmtFull(s.list[s.total-1].plannedStart || s.list[s.total-1].start))}</b></div>
         <div><span>${t('Sista skenan klar')}</span><b>${esc(fmtFull(s.finishDate))}</b></div>
       </div>
-      ${s.next ? `<button class="btn block ${s.changeDue ? "" : "ghost"}" data-act="change-now">${t`Byt till skena ${s.curIdx + 2} nu`}</button>` : ''}
+      ${s.next && !s.paused && !st.retainer ? `<button class="btn block ${s.changeDue ? "" : "ghost"}" data-act="change-now">${t`Byt till skena ${s.curIdx + 2} nu`}</button>` : ''}
       <div class="list">
         ${[['keep', 'timer', 'Behåll längre', 'Flytta nästa byte och alla efter'],
           ['lost', 'alert', 'Tappad eller trasig', 'Gå tillbaka eller vidare en skena'],
-          ['jump', 'swap', 'Hoppa till skena', 'Om tandläkaren har sagt en annan skena'],
+          ['jump', 'swap', 'Byt till en annan skena', 'Om tandläkaren har sagt en annan skena'],
           s.paused ? ['resume', 'play', 'Fortsätt behandlingen', 'Pausen läggs till på schemat'] : ['pause', 'pause', 'Pausa behandlingen', 'Vid sjukdom eller när du väntar på nya skenor']]
           .map(([act, ic, title, sub]) => `<button class="item" data-act="${act}"><span class="badge">${icon(ic, 18)}</span><span style="flex:1;min-width:0"><span class="title" style="display:block;font-size:14px">${t(title)}</span><span class="small muted">${t(sub)}</span></span>${icon('chevron', 18)}</button>`).join('')}
       </div>
     </section>
 
-    <section class="card">
-      <div class="between"><span class="title">${t('Tandläkarbesök')}</span><button class="btn teal small" data-act="appt-new">${icon('plus', 16)} ${t('Lägg till')}</button></div>
-      ${upcomingAppts.length ? `<div class="list">${upcomingAppts.map(apptRow).join('')}</div>` : `<p class="small muted">${t('Inga inbokade besök. Lägg till kontroller hos tandläkaren så påminner appen dagen innan.')}</p>`}
-      ${appts.length > upcomingAppts.length ? `<details><summary class="small muted" style="cursor:pointer">${t`Tidigare besök (${appts.length - upcomingAppts.length})`}</summary><div class="list">${appts.filter((a) => a.date < today).reverse().map(apptRow).join('')}</div></details>` : ''}
-    </section>
+    <button class="btn ghost block" data-act="go" data-tab="schema">${icon('calendar', 18)} ${tr('Öppna Kalender för tandläkarbesök', 'Open Calendar for dental visits')}</button>
 
     <section class="card" style="gap:0">
       <details class="aligners" ${showAll ? 'open' : ''}><summary class="between" style="cursor:pointer;list-style:none"><span class="title">${t('Alla skenor')}</span><span class="small muted">${t`${s.total} st`} ${icon('chevron', 16)}</span></summary>
@@ -139,7 +134,7 @@ function options() {
       </div>
       <p class="small muted">${t('Har tandläkaren gett dig en extra omgång skenor (refinement), lägg till den här så fortsätter schemat. När du är klar med skenorna kan du starta retainerfasen.')}</p>
       <button class="btn ghost block" data-act="phase-new">${icon('plus', 18)} ${t('Lägg till extra omgång')}</button>
-      ${!st.retainer ? `<button class="btn ghost block" data-act="start-retainer">${icon('moon', 18)} ${t('Starta retainerfasen')}</button>` : ''}
+      ${!st.retainer ? `<button class="btn ghost block" data-act="start-retainer">${icon('moon', 18)} ${s.finished ? t('Starta retainerfasen') : tr('Starta retainerfasen i förtid', 'Start the retainer phase early')}</button>` : ''}
     </section>`;
 }
 
@@ -246,7 +241,7 @@ function setupDrag(cal,cancelSwipe) {
     dragging = false;
     src.classList.remove('lifted'); cal.classList.remove('dragging'); clear();
     const s = ctx.sched;
-    if (target && target !== s.next.start) {
+    if (target && target !== s.next.plannedStart) {
       set((st) => keepUntil(st, ctx.sched, target));
       toast(t`Nästa byte flyttat till ${fmtDay(target)}`);
     }
@@ -273,9 +268,9 @@ function calendarCard(st, s) {
     const ds = dayStatus(st, d);
     const ev = dayEvents(st, s, d);
     const cls = ['cal-day', ds.status, ds.level || '', d === today ? 'is-today' : '', d < today && ds.status === 'none' ? 'past' : '',
-      s.next && d === s.next.start && !s.paused ? 'movable' : ''].join(' ');
+      s.next && d === s.next.plannedStart && !s.paused && !st.retainer ? 'movable' : ''].join(' ');
     const change = ev.change !== null;
-    const event = change ? t`Byte till skena ${ev.change + 1}` : ev.finish ? t('Sista skenan klar') : '';
+    const event = change ? (ev.plannedChange && d < today ? tr(`Försenat byte till skena ${ev.change + 1}`, `Switch to aligner ${ev.change + 1} overdue`) : t`Byte till skena ${ev.change + 1}`) : ev.finish ? t('Sista skenan klar') : '';
     const visit = ev.appts.length ? t('Tandläkarbesök') : '';
     const label = [fmtLong(d), event, visit, statusLabel(ds)].filter(Boolean).join(', ');
     const symbol = change ? icon('tooth', 15, 2) : ev.finish ? icon('check',16) : '';
@@ -352,7 +347,12 @@ function daySheet(d) {
   }
 
   const events = [];
-  if (ev.change != null) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('tooth', 18)}</span><span style="flex:1" class="title">${s.list[ev.change].status !== 'upcoming' ? t`Bytte till skena ${ev.change + 1}` : t`Byte till skena ${ev.change + 1}`}</span></div>`);
+  if (ev.change != null) {
+    const n = ev.change + 1;
+    const label = !ev.plannedChange ? t`Bytte till skena ${n}` : d < todayStr()
+      ? tr(`Försenat byte till skena ${n}`, `Switch to aligner ${n} overdue`) : t`Byte till skena ${n}`;
+    events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('tooth', 18)}</span><span class="title">${label}</span></div>`);
+  }
   if (ev.finish) events.push(`<div class="item" style="cursor:default"><span class="badge">${icon('check', 18)}</span><span style="flex:1" class="title">${t('Sista skenan klar')}</span></div>`);
   events.push(...ev.appts.flatMap(a=>[apptRow(a),clinicDetails(a),`<button class="btn ghost small" data-act="prepare" data-id="${esc(a.id)}">${tr('Inför besöket','Visit summary')}</button>`]));
   const chew = chewRow(st, d, s);
@@ -456,8 +456,9 @@ async function exportVisit(a) {
   const calendar = plugin('CalendarSync');
   if (!calendar) return toast(tr('Kalendern kräver iPhone-appen.', 'Calendar requires the iPhone app.'));
   try {
-    if (ctx.state.settings.calendar && a.date >= todayStr()) {
-      const result = await syncCalendar(ctx.state);
+    if (ctx.state.settings.calendar) {
+      if (a.date < todayStr()) return toast(tr('Tidigare besök stannar i appen.', 'Past visits stay in the app.'));
+      const result = await syncCalendar(ctx.state, { force: true });
       if (!result.ok) throw result;
     } else {
       const { saved } = await calendar.addVisit(appointmentEvent(a));
@@ -478,8 +479,10 @@ function apptSheet(a = {}, day) {
     <div class="field"><label for="a-title">${t('Vad')}</label><input class="input" id="a-title" value="${esc(a.title || t('Kontroll hos tandläkaren'))}"></div>
     <div class="grid2">
       <div class="field"><label for="a-date">${t('Datum')}</label><input class="input" type="date" id="a-date" value="${a.date || todayStr()}"></div>
-      <div class="field"><label for="a-time">${t('Tid')}</label><input class="input" type="time" id="a-time" value="${a.time || '09:00'}"></div>
+      <div class="field"><label for="a-time">${t('Tid')}</label><input class="input" type="time" id="a-time" value="${a.time ?? (a.id ? '' : '09:00')}"></div>
     </div>
+    ${a.time && a.zone && a.zone !== Intl.DateTimeFormat().resolvedOptions().timeZone ? `<p class="small soft">${tr('Besökets tidszon','Visit time zone')} · ${esc(a.zone)}</p>` : ''}
+    <button class="plain" data-act="appt-clear-time">${tr('Ingen tid angiven','No time specified')}</button>
     <div class="field"><label for="a-dentist">${t('Tandläkarens namn')}</label><input class="input" id="a-dentist" value="${esc(a.dentist)}"></div>
     <div class="field"><label for="a-clinic">${tr('Klinik eller företag','Clinic or company')}</label>
       <input class="input" id="a-clinic" autocomplete="off" spellcheck="false" aria-controls="clinic-results" value="${esc(a.clinic)}">
@@ -491,7 +494,8 @@ function apptSheet(a = {}, day) {
     <div class="field"><label for="a-note">${t('Anteckning')}</label><textarea class="input" id="a-note" rows="1" enterkeyhint="enter" placeholder="${t('T.ex. hämta nya skenor')}">
 ${esc(a.note || '')}</textarea></div>
     <button class="btn block" data-act="appt-save" data-id="${esc(a.id)}">${t('Spara')}</button>
-    <button class="btn ghost block" data-act="appt-save" data-calendar-copy="true" data-id="${esc(a.id)}">${icon('calendar',18)} ${tr('Spara även i iPhone-kalendern','Also save to iPhone Calendar')}</button>
+    <button class="btn ghost block" data-act="appt-save" data-calendar-copy="true" data-id="${esc(a.id)}">${icon('calendar',18)} ${ctx.state.settings.calendar ? tr('Spara och synka kalendern','Save and sync calendar') : tr('Spara och skapa kalenderkopia','Save and create calendar copy')}</button>
+    ${!ctx.state.settings.calendar ? `<p class="small soft">${tr('En kalenderkopia redigeras i iPhone-kalendern.', 'Edit a calendar copy in iPhone Calendar.')}</p>` : ''}
     ${a.id ? `<button class="btn danger block" data-act="appt-delete" data-id="${esc(a.id)}">${t('Ta bort')}</button>` : ''}`, t('Tandläkarbesök'), day);
   clinicSearch(sheet);
   const address = sheet.querySelector('#a-address');
@@ -530,10 +534,8 @@ register({
     const name = document.getElementById('pe-name').value.trim();
     const count = Number(document.getElementById('pe-count').value);
     const interval = Number(document.getElementById('pe-int').value);
-    if (!(Number.isInteger(count) && count >= 1 && Number.isInteger(interval) && interval >= 1)) { toast(t('Kontrollera siffrorna')); return; }
-    const before = ctx.state.phases.slice(0, Number(i)).reduce((n, p) => n + p.count, 0);
-    const curIdx = ctx.sched?.curIdx ?? 0;
-    if (before + count <= curIdx) { toast(t`Du använder redan skena ${curIdx + 1}`); return; }
+    if (!validPhase(ctx.state.phases.filter((_, index) => index !== Number(i)), { count, interval })) return toast(t('Kontrollera siffrorna'));
+    if (!canUpdatePhase(ctx.state, Number(i), { count, interval })) return toast(tr('Antalet kan inte ändras eftersom skenor redan har registrerats.', 'The count cannot change because aligners have already been recorded.'));
     set((st) => {
       const p = st.phases[Number(i)];
       return updatePhase(st, Number(i), { ...p, name: name === t('Behandling') ? p.name : name || p.name, count, interval });
@@ -543,8 +545,7 @@ register({
   },
   'phase-remove': async ({ i }) => {
     closeSheet();
-    const before = ctx.state.phases.slice(0, Number(i)).reduce((n, p) => n + p.count, 0);
-    if ((ctx.sched?.curIdx ?? 0) >= before) { toast(t('Du använder redan en skena i den här omgången')); return; }
+    if (!canUpdatePhase(ctx.state, Number(i), null)) { toast(t('Du använder redan en skena i den här omgången')); return; }
     if (!(await confirmSheet({ title: t('Ta bort omgången?'), ok: t('Ta bort'), danger: true }))) return;
     set((st) => updatePhase(st, Number(i), null));
   },
@@ -561,11 +562,23 @@ register({
   'cal-move': ({ d }) => moveMonth(d),
   'cal-today': () => { closeSheet(); showMonth(monthOf(todayStr())); },
   'appt-edit': ({ id }, el) => apptSheet(ctx.state.appointments.find((a) => a.id === id), returnDay(el)),
+  'appt-clear-time': () => { document.getElementById('a-time').value = ''; },
   'appt-save': ({ id, calendarCopy }) => {
     const v = (k) => document.getElementById(k).value.trim();
-    if (!v('a-date')) { toast(t('Välj ett datum')); return; }
+    if (!validDay(v('a-date'))) { toast(t('Välj ett datum')); return; }
+    const previous = ctx.state.appointments.find(visit => visit.id === id);
+    const sameTime = previous?.time === v('a-time') && previous?.date === v('a-date') && Number.isFinite(previous.timestamp);
+    if (v('a-time') && !sameTime && !validLocalTime(v('a-date'), v('a-time'))) {
+      toast(tr('Klockslaget finns inte det här datumet. Välj en annan tid.', 'This time does not exist on that date. Choose another time.'));
+      return;
+    }
     const a = { id: id || uid(), title: v('a-title'), date: v('a-date'), time: v('a-time'), note: v('a-note'),
       dentist: v('a-dentist'), clinic: v('a-clinic'), phone: v('a-phone'), address: v('a-address') };
+    if (a.time) {
+      a.timestamp = sameTime ? previous.timestamp : +at(a.date, a.time);
+      a.zone = sameTime ? previous.zone : Intl.DateTimeFormat().resolvedOptions().timeZone;
+      a.eveTimestamp = sameTime ? previous.eveTimestamp : +at(addDays(a.date, -1), '18:00');
+    }
     set((st) => ({ ...st, appointments: [...st.appointments.filter((x) => x.id !== a.id), a] }));
     closeSheet();
     if (calendarCopy) return exportVisit(a);
@@ -598,19 +611,20 @@ register({
   jump: () => {
     const s = ctx.sched;
     openSheet(`
-      <h2 class="h2">${t('Hoppa till skena')}</h2>
+      <h2 class="h2">${tr('Byt till en annan skena', 'Switch to another aligner')}</h2>
       <p class="soft">${t('Om tandläkaren har sagt att du ska byta till en annan skena, eller om du skrev fel när du började.')}</p>
       <div class="grid2">
         <div class="field"><label for="j-n">${t('Skena')}</label><input class="input num" type="number" id="j-n" min="1" max="${s.total}" value="${s.curIdx + 1}"></div>
         <div class="field"><label for="j-d">${t('Började')}</label><input class="input" type="date" id="j-d" value="${todayStr()}" max="${todayStr()}"></div>
       </div>
-      <button class="btn block" data-act="jump-save">${t('Spara')}</button>`, { label: t('Hoppa till skena') });
+      <button class="btn block" data-act="jump-save">${t('Spara')}</button>`, { label: tr('Byt till en annan skena', 'Switch to another aligner') });
   },
   'jump-save': () => {
     const n = Number(document.getElementById('j-n').value);
     const d = document.getElementById('j-d').value;
     const total = ctx.sched.total;
-    if (!(n >= 1 && n <= total) || !d) { toast(t`Välj en skena mellan 1 och ${total}`); return; }
+    if (!(Number.isInteger(n) && n >= 1 && n <= total)) { toast(t`Välj en skena mellan 1 och ${total}`); return; }
+    if (!validDay(d) || d > todayStr()) return toast(t('Välj ett datum'));
     set(changeTo(ctx.state, n - 1, d, 'Ändrad för hand'));
     closeSheet();
     toast(t`Skena ${n} från ${fmtShort(d)}`);
@@ -632,7 +646,7 @@ register({
     const name = document.getElementById('p-name').value.trim() || t('Extra omgång');
     const count = Number(document.getElementById('p-count').value);
     const interval = Number(document.getElementById('p-int').value);
-    if (!(count >= 1 && interval >= 1)) { toast(t('Kontrollera siffrorna')); return; }
+    if (!validPhase(ctx.state.phases, { count, interval })) { toast(t('Kontrollera siffrorna')); return; }
     set(addPhase(ctx.state, { name, count, interval }));
     closeSheet();
     toast(t`${tn(count, 'skena', 'skenor')} tillagda`);

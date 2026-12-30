@@ -11,9 +11,9 @@ import { diffDays, fmtDay, fmtShort, fmtFull } from '../dates.js';
 import * as photos from '../photos.js';
 // Min resa, statistik, historik och anteckningar. Flikens interna id är logg för befintliga länkar.
 
-import { ctx, set, register } from '../core.js';
+import { ctx, set, register, actions } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
-import { todayStr, fmtDuration, fmtTime, parseDate, addDays } from '../dates.js';
+import { todayStr, fmtDuration, fmtTime, parseDate, validLocalTime, at } from '../dates.js';
 import * as wear from '../wear.js';
 import { t } from '../i18n.js';
 
@@ -336,9 +336,9 @@ export function onNoteInput(el) {
   updateNote({text:el.value});
 }
 
-function outSheet(o, i, day) {
+function outSheet(o, i, day, returnDay) {
   const today = todayStr();
-  openSheet(`
+  const panel = openSheet(`
     <h2 class="h2">${o ? t('Ändra tid ute') : t('Lägg till glömd tid ute')}</h2>
     <p class="soft">${t('Glömde du trycka när du tog ut skenan? Lägg till tiden här så blir bärtiden rätt.')}</p>
     <div class="field"><label for="o-day">${t('Dag')}</label><input class="input" type="date" id="o-day" max="${today}" value="${o ? todayStr(new Date(o.s)) : day || today}"></div>
@@ -346,27 +346,41 @@ function outSheet(o, i, day) {
       <div class="field"><label for="o-from">${t('Från')}</label><input class="input" type="time" id="o-from" value="${o ? fmtTime(o.s) : '12:00'}"></div>
       <div class="field"><label for="o-to">${t('Till')}</label><input class="input" type="time" id="o-to" value="${o?.e ? fmtTime(o.e) : '12:30'}"></div>
     </div>
+    <div class="field"><label for="o-end-day">${tr('Slutdatum', 'End date')}</label><input class="input" type="date" id="o-end-day" max="${today}" value="${o?.e ? todayStr(new Date(o.e)) : ''}"></div>
+    <p class="small soft" role="status" id="out-length"></p>
     <button class="btn block" data-act="out-save" data-i="${i ?? ''}">${t('Spara')}</button>
-    ${o ? `<button class="btn danger block" data-act="out-delete" data-i="${i}">${t('Ta bort')}</button>` : ''}`, { label: t('Tid ute') });
+    ${o ? `<button class="btn danger block" data-act="out-delete" data-i="${i}">${t('Ta bort')}</button>` : ''}`, { label: t('Tid ute'), onClose: returnDay ? () => actions['cal-day']({ d: returnDay }) : undefined });
+  if (returnDay) panel.dataset.returnDay = returnDay;
+  const preview = () => {
+    const entry = outEntry();
+    document.getElementById('out-length').textContent = entry
+      ? tr('Längd: ', 'Duration: ') + fmtDuration(entry.e - entry.s) : '';
+  };
+  document.getElementById('o-from').closest('.sheet').addEventListener('input', preview);
+  preview();
+}
+
+function outEntry() {
+  const value = id => document.getElementById(id).value;
+  const day = value('o-day');
+  const endDay = value('o-end-day') || day;
+  const from = value('o-from');
+  const to = value('o-to');
+  if (!validLocalTime(day, from) || !validLocalTime(endDay, to)) return null;
+  const s = +at(day, from);
+  const e = +at(endDay, to);
+  return e > s ? { s, e } : null;
 }
 
 register({
   'note-sore': ({ v }) => updateNote({ sore: Number(v) }),
   'note-fit': ({ v }) => updateNote({ fit: v }),
-  'out-add': ({ day }) => outSheet(null, undefined, day),
-  'out-edit': ({ i }) => outSheet(ctx.state.out[Number(i)], Number(i)),
+  'out-add': ({ day }, el) => outSheet(null, undefined, day, el?.closest('.sheet')?.dataset.returnDay),
+  'out-edit': ({ i }, el) => outSheet(ctx.state.out[Number(i)], Number(i), undefined, el?.closest('.sheet')?.dataset.returnDay),
   'out-save': ({ i }) => {
-    const day = document.getElementById('o-day').value;
-    const from = document.getElementById('o-from').value;
-    const to = document.getElementById('o-to').value;
-    if (!day || !from || !to) { toast(t('Fyll i dag och tider')); return; }
-    const [fh, fm] = from.split(':').map(Number);
-    const [th, tm] = to.split(':').map(Number);
-    const s = parseDate(day); s.setHours(fh, fm, 0, 0);
-    let e = parseDate(day); e.setHours(th, tm, 0, 0);
-    if (e <= s) { e = parseDate(addDays(day, 1)); e.setHours(th,tm,0,0); } // över midnatt
-    if (e.getTime() > Date.now()) { toast(t('Sluttiden kan inte vara senare än nu')); return; }
-    const entry = { s: s.getTime(), e: e.getTime() };
+    const entry = outEntry();
+    if (!entry) return toast(tr('Ange giltiga tider och ett slut efter starten. Välj slutdatum om pausen gick över midnatt.', 'Enter valid times and an end after the start. Choose an end date if the break crossed midnight.'));
+    if (entry.e > Date.now()) return toast(t('Sluttiden kan inte vara senare än nu'));
     if(ctx.state.out.some((o,j)=>(i===''||j!==Number(i)) && entry.s<(o.e??Infinity) && entry.e>o.s)){
       toast(tr('Tiden överlappar en annan paus.','This overlaps another break.'));
       return;
@@ -384,9 +398,13 @@ register({
     closeSheet();
     toast(t('Sparat'));
   },
-  'out-delete': async ({ i }) => {
-    closeSheet();
-    if (!(await confirmSheet({ title: t('Ta bort tiden?'), ok: t('Ta bort'), danger: true }))) return;
-    set((st) => ({ ...st, out: st.out.filter((_, j) => j !== Number(i)) }));
+  'out-delete': async ({ i }, el) => {
+    const returnDay = el.closest('.sheet')?.dataset.returnDay;
+    if (!(await confirmSheet({ title: t('Ta bort tiden?'), ok: t('Ta bort'), danger: true }))) {
+      outSheet(ctx.state.out[Number(i)], Number(i), undefined, returnDay);
+      return;
+    }
+    set(st => ({ ...st, out: st.out.filter((_, j) => j !== Number(i)) }));
+    if (returnDay) actions['cal-day']({ d: returnDay });
   },
 });

@@ -9,6 +9,8 @@ private struct Snapshot {
     var total: Int { Int(number("total")) }
     var start: Double { number("start") }
     var paused: Bool { start > 0 }
+    var treatmentPaused: Bool { data["treatmentPaused"] as? Bool ?? false }
+    var retainer: String? { data["retainer"] as? String }
     var goal: Double { number("goal") }
     var english: Bool { data["english"] as? Bool ?? (Locale.preferredLanguages.first?.hasPrefix("sv") != true) }
     func tr(_ sv: String, _ en: String) -> String { english ? en : sv }
@@ -30,6 +32,7 @@ private struct Snapshot {
         return f.date(from:value)
     }
     func change(_ now: Date) -> String {
+        if treatmentPaused { return tr("Behandlingen är pausad", "Treatment paused") }
         guard let next = date("next") else { return tr("Sista skenan","Final aligner") }
         let cal = Calendar.current
         let n = cal.dateComponents([.day], from:cal.startOfDay(for:now), to:next).day ?? 0
@@ -144,7 +147,13 @@ private struct Dashboard: View {
     var s: Snapshot { model.state }
     var body: some View {
         Group {
-            if s.index == 0 || s.goal <= 0 {
+            if let time = s.retainer {
+                VStack(spacing: 8) {
+                    Image(systemName: "moon").foregroundStyle(s.accent)
+                    Text(s.tr("Retainer i natt", "Retainer tonight"))
+                    Text(time).font(.title2.monospacedDigit())
+                }
+            } else if s.index == 0 || s.goal <= 0 {
                 VStack {
                     Image(systemName:"iphone").foregroundStyle(s.accent)
                     Text(s.tr("Öppna Brace Yourself på iPhone","Open Brace Yourself on iPhone"))
@@ -207,6 +216,7 @@ private struct Dashboard: View {
                 Text(s.tr("Min resa","My journey")).font(.headline).foregroundStyle(s.accent)
                 Text(s.aligner).font(.title3.bold())
                 ProgressView(value:Double(s.index),total:Double(max(s.index,s.total))).tint(s.accent)
+                if s.treatmentPaused { Text(s.tr("Behandlingen är pausad", "Treatment paused")).font(.caption) }
                 if let next = s.date("next") {
                     dateRow(s.tr("Nästa byte","Next change"),next)
                 }

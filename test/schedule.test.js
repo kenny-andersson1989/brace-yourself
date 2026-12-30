@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { schedule, changeTo, keepLonger, keepUntil, editChangeDate, pause, resume } from '../www/js/schedule.js';
+import { schedule, changeTo, keepLonger, keepUntil, editChangeDate, pause, resume, updatePhase } from '../www/js/schedule.js';
 import { defaults, setup } from '../www/js/store.js';
 import { calendarEvents } from '../www/js/device.js';
 import { dayEvents } from '../www/js/calendar.js';
@@ -157,4 +157,28 @@ test('historisk rättning håller senare registrerade ändringar intakta och kan
   const updated = editChangeDate(initial,7,'actual','2026-12-29',true,'2027-01-09');
   assert.equal(updated.changes[2], initial.changes[2]);
   assert.equal(schedule(updated,'2027-01-09').next.start,'2027-01-12');
+});
+
+
+test('en ny användningsperiod för samma skena överlever en datumrättning', () => {
+  const first = changeTo(switchPlan(), 7, DEC30);
+  const returned = changeTo(first, 6, '2027-01-01');
+  const current = changeTo(returned, 7, '2027-01-03');
+  const corrected = editChangeDate(current, 7, 'actual', '2027-01-02', true, '2027-01-04');
+  assert.deepEqual(corrected.changes.slice(0, -1), returned.changes);
+  assert.equal(dayEvents(corrected, schedule(corrected, '2027-01-04'), DEC30).change, 7);
+});
+
+test('en datumrättning kan inte behålla ett nästa byte som redan passerats', () => {
+  assert.equal(editChangeDate(switchPlan(), 7, 'register', '2027-01-08', false, '2027-01-08'), null);
+  const fixed = editChangeDate(switchPlan(), 7, 'register', '2027-01-08', true, '2027-01-08');
+  assert.equal(schedule(fixed, '2027-01-08').next.plannedStart, '2027-01-15');
+});
+
+test('ogiltigt skennummer och storleksändring av avslutad omgång avvisas', () => {
+  const state = switchPlan();
+  assert.equal(changeTo(state, 6.5, DEC30), state);
+  const later = changeTo({ ...state, phases: [...state.phases, { id: 'later', count: 8, interval: 7 }] }, 14, DEC30);
+  assert.equal(updatePhase(later, 0, { ...later.phases[0], count: 15 }), later);
+  assert.equal(updatePhase(later, 0, null), later);
 });

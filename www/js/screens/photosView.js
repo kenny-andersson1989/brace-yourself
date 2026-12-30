@@ -41,9 +41,18 @@ export function render() {
     <button class="btn block" data-act="capture">${icon('camera',18)} ${t('Ta foto')} · ${t('Skena')} ${s.curIdx+1}</button>`;
 }
 
+function libraryError(box, retry) {
+  if (!box?.isConnected) return;
+  box.innerHTML = `<div class="empty" role="status"><p>${tr('Fotobiblioteket gick inte att läsa.', 'Could not read the photo library.')}</p>
+    <button class="btn ghost">${tr('Försök igen', 'Try again')}</button></div>`;
+  box.querySelector('button').onclick = retry;
+}
+
 export async function mounted() {
   const box=document.getElementById('viewer');
-  const all=await photos.all();
+  let all;
+  try { all = await photos.all(); }
+  catch { libraryError(box, mounted); return; }
   if(!box?.isConnected)return;
   const list=all.filter(p=>p.angle===angle).sort((a,b)=>a.at-b.at);
   document.querySelector('[data-compare-tools]').classList.toggle('hidden',list.length<2);
@@ -147,7 +156,10 @@ function mountViewer(box,list){
 async function gallery(){
   const panel=openSheet(`<h2 class="h2">${tr('Galleri','Gallery')}</h2><div class="photos"></div>`);
   const grid=panel.querySelector('.photos');
-  const list = await photos.all();
+  let list;
+  try { list = await photos.all(); }
+  catch { libraryError(grid, gallery); return; }
+  if (!grid.isConnected) return;
   if (!list.length) {
     grid.outerHTML = `<section id="photo-grid" class="card tight" style="align-items:center;text-align:center;padding:28px 18px">
       <span class="badge">${icon('camera', 18)}</span>
@@ -156,7 +168,8 @@ async function gallery(){
   }
   grid.innerHTML = list.map((p) => `<button data-act="photo-open" data-id="${esc(p.id)}" aria-label="${t`Skena ${p.idx + 1}`}, ${esc(fmtDay(p.date))}"><img alt="" data-src="${esc(p.id)}"><span>${t`Skena ${p.idx + 1}`} · ${esc(angleLabel(p.angle))}</span></button>`).join('');
   for (const img of grid.querySelectorAll('img[data-src]')) {
-    img.src = await photos.url(img.dataset.src);
+    try { img.src = await photos.url(img.dataset.src); }
+    catch { img.alt = tr('Bilden kunde inte visas.', 'Unable to display photo.'); }
   }
 }
 

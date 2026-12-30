@@ -1625,3 +1625,8 @@ body:has(.sheet,.overlay) .crystal :is(.crystal-pulse,.crystal-glint,.crystal-fl
 #clinic-results { flex:none; overflow-wrap:anywhere }
 .sheet:has(#a-title) > .plain { align-self:flex-end; color:var(--accent); min-height:44px }
 .sheet:has(#a-title) .btn { height:auto; white-space:normal; padding-block:12px }
+
+/* Kontrastrik siffra på markeringen i de ljusa temana. */
+[data-mode=light]:is([data-theme=blue],[data-theme=red]) .aligner.current .n { background:var(--accent); color:var(--green-ink) }
+.timeline-link { align-self:center; min-height:44px; display:inline-flex; align-items:center; gap:4px; color:var(--accent) }
+[data-sheet-inert] { pointer-events:none }

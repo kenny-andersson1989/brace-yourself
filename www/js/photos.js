@@ -2,6 +2,7 @@
 
 const DB = 'braceyourself';
 const STORE = 'photos';
+export const RESTORE_MARKER = '!restore-marker';
 let dbp = null;
 
 function db() {
@@ -14,7 +15,7 @@ function db() {
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
-    });
+    }).catch(error => { dbp = null; throw error; });
   }
   return dbp;
 }
@@ -25,6 +26,7 @@ function tx(mode, fn) {
     const res = fn(t.objectStore(STORE));
     t.oncomplete = () => resolve(res?.result ?? res);
     t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error || new Error('Photo transaction aborted'));
   }));
 }
 
@@ -32,7 +34,7 @@ function tx(mode, fn) {
 let cache = null;
 export async function all() {
   if (!cache) {
-    const rows = await tx('readonly', (s) => s.getAll());
+    const rows = await exportAll();
     cache = rows.map(({ blob, ...meta }) => ({ ...meta, size: blob?.size || 0 }));
     cache.sort((a, b) => a.idx - b.idx || a.at - b.at);
   }
@@ -81,14 +83,21 @@ export async function latestFor(angle, idx) {
 
 // För säkerhetskopian.
 export async function exportAll() {
-  return tx('readonly', (s) => s.getAll());
+  const rows = await tx('readonly', (s) => s.getAll());
+  return rows.filter(row => row.id !== RESTORE_MARKER);
 }
 
-export async function importAll(rows) {
+export async function restoreMarker() {
+  const marker = await tx('readonly', s => s.get(RESTORE_MARKER));
+  return marker?.restoreId;
+}
+
+export async function importAll(rows, restoreId) {
   await tx('readwrite', (s) => {
     try {
       s.clear();
       for (const row of rows) s.add(row);
+      if (restoreId) s.add({ id: RESTORE_MARKER, restoreId });
     } catch (error) {
       s.transaction.abort();
       throw error;

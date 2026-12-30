@@ -2,7 +2,8 @@
 // Grundregel: en skena varar sitt intervall plus eventuella extra dagar. Behålls den längre,
 // eller är bytet försenat, flyttas alla senare skenor lika många dagar.
 
-import { addDays, diffDays, maxDate, todayStr } from './dates.js';
+import { addDays, diffDays, maxDate, todayStr, validDay } from './dates.js';
+import { uid, validPhase } from './store.js';
 
 // Alla skenor i ordning, över alla omgångar (huvudbehandling + eventuella extra omgångar).
 export function flatten(phases) {
@@ -22,9 +23,10 @@ export function schedule(state, today = todayStr()) {
   if (!list.length || !state.changes.length) return null;
 
   // Senaste startdatum för varje skena som faktiskt använts.
-  const changes = [...state.changes].sort(byChangeDate);
+  const changes = state.changes.filter(c => validChange(c, list.length)).sort(byChangeDate);
+  if (!changes.length) return null;
   const cur = changes[changes.length - 1];
-  const curIdx = Math.min(cur.idx, list.length - 1);
+  const curIdx = cur.idx;
   const started = {};
   for (const c of changes) started[c.idx] = c;
 
@@ -79,16 +81,18 @@ export function schedule(state, today = todayStr()) {
 
   return {
     list,
+    changes,
+    today,
     current: curItem,
     next: isLast ? null : list[curIdx + 1],
     curIdx,
     dayOf,
     curLength,
-    daysToChange: isLast ? diffDays(today, curItem.plannedEnd) : diffDays(today, curItem.end),
+    daysToChange: diffDays(today, curItem.plannedEnd),
     overdueDays,
     changeDue: !state.pause && !isLast && diffDays(curItem.end, today) >= 0,
     paused: state.pause ? { since: state.pause.since, days: pausedDays } : null,
-    finishDate: list[list.length - 1].end,
+    finishDate: isLast ? curItem.plannedEnd : plannedStart,
     finished,
     progress,
     total: list.length,
@@ -98,13 +102,26 @@ export function schedule(state, today = todayStr()) {
 // --- Åtgärder. Alla returnerar ett nytt state-objekt. ---
 
 const stamp = () => Date.now();
+const validChange = (c, total) => c && Number.isInteger(c.idx) && c.idx >= 0 && c.idx < total && validDay(c.date);
+
+export function canUpdatePhase(state, phaseIndex, phase) {
+  const previous = state.phases[phaseIndex];
+  if (!previous || (phase && !validPhase(state.phases.filter((_, i) => i !== phaseIndex), phase))) return false;
+  if (phase?.count === previous.count) return true;
+  const first = state.phases.slice(0, phaseIndex).reduce((sum, item) => sum + item.count, 0);
+  const oldEnd = first + previous.count;
+  const newEnd = first + (phase?.count || 0);
+  return !state.changes.some(c => c.idx >= Math.min(oldEnd, newEnd));
+}
 
 export function changeTo(state, idx, date = todayStr(), note) {
-  const changes = [...state.changes, { idx, date, at: stamp(), ...(note ? { note } : {}) }];
+  if (!validChange({ idx, date }, flatten(state.phases).length)) return state;
+  const changes = [...state.changes, { id: uid(), idx, date, at: stamp(), ...(note ? { note } : {}) }];
   return { ...state, changes };
 }
 
 export function updatePhase(state, phaseIndex, phase) {
+  if (!canUpdatePhase(state, phaseIndex, phase)) return state;
   const previous = state.phases[phaseIndex];
   const first = state.phases.slice(0, phaseIndex).reduce((sum, item) => sum + item.count, 0);
   const end = first + previous.count;
@@ -127,14 +144,13 @@ export function updatePhase(state, phaseIndex, phase) {
 export function editChangeDate(state, idx, kind, date, recalculate, today = todayStr()) {
   const before = schedule(state, today);
   const item = before?.list[idx];
-  if (!item || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
-      !Number.isFinite(+new Date(date)) || new Date(date).toISOString().slice(0, 10) !== date) return null;
+  if (!item || !validDay(date)) return null;
 
   const actual = kind !== 'planned';
   const register = kind === 'register';
   const plannedDates = { ...state.plannedDates };
   let changes = state.changes;
-  const history = [...changes].sort(byChangeDate);
+  const history = changes.filter(c => validChange(c, before.total)).sort(byChangeDate);
   const position = history.map(c => c.idx).lastIndexOf(idx);
   const record = history[position];
   if (actual) {
@@ -143,17 +159,23 @@ export function editChangeDate(state, idx, kind, date, recalculate, today = toda
       if (before.next?.idx !== idx || before.paused || date < before.current.start) return null;
     } else {
       if (!record) return null;
-      const earlier = history.slice(0, position).reverse().find(c => c.idx !== idx);
-      const later = history.slice(position + 1).find(c => c.idx !== idx);
+      const earlier = history.slice(0, position).reverse().find(c => c.idx !== idx || c.date !== record.date);
+      const later = history[position + 1];
       if ((earlier && date < earlier.date) || (later && date > later.date)) return null;
     }
-    const updated = { ...(register ? { idx, at: stamp() } : record), date };
+    const updated = { ...(register ? { id: uid(), idx, at: stamp() } : record), date };
     if (item.plannedStart && (register || item.status !== 'upcoming')) {
       updated.plannedDate = item.plannedStart;
       delete plannedDates[idx];
     }
-    changes = register ? changes.filter(c => c.idx !== idx).concat(updated) :
-      changes.flatMap(c => c === record ? [updated] : c.idx === idx ? [] : [c]);
+    const duplicates = new Set();
+    if (!register) {
+      for (let i = position - 1; i >= 0 && history[i].idx === idx && history[i].date === record.date; i--) {
+        duplicates.add(history[i]);
+      }
+    }
+    changes = register ? [...changes, updated] :
+      changes.flatMap(c => c === record ? [updated] : duplicates.has(c) ? [] : [c]);
   } else {
     const previous = before.list[idx - 1];
     const lower = previous?.status === 'upcoming' ? previous.plannedStart : previous?.plannedStart || previous?.start;
@@ -176,7 +198,9 @@ export function editChangeDate(state, idx, kind, date, recalculate, today = toda
   if (!before.list[nextIdx]) return updated;
   const pausedDays = current.paused?.days || 0;
   if (!recalculate) {
-    plannedDates[nextIdx] = addDays(before.list[nextIdx].plannedStart, -pausedDays);
+    const nextDate = before.list[nextIdx].plannedStart;
+    if (idx >= currentIdx && actual && nextDate <= current.current.start) return null;
+    plannedDates[nextIdx] = addDays(nextDate, -pausedDays);
   } else {
     for (const key of Object.keys(plannedDates)) {
       if (Number(key) >= nextIdx) delete plannedDates[key];

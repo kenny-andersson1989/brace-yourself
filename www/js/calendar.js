@@ -6,18 +6,29 @@ import * as wear from './wear.js';
 
 const H = 3600000;
 
+function lastMatching(items, predicate) {
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (predicate(items[i])) return items[i];
+  }
+}
+
+export function visitTime(visit) {
+  return Number.isFinite(visit.timestamp) && visit.time ? visit.timestamp : +at(visit.date, visit.time || '09:00');
+}
+
 export function nextVisit(state, now = Date.now()) {
   const today = todayStr(new Date(now));
   return state.appointments
-    .filter(a => a.date > today || (a.date === today && (!a.time || +at(a.date, a.time) + 60000 > now)))
-    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0];
+    .filter(a => a.time ? visitTime(a) + 60000 > now : a.date >= today)
+    .sort((a, b) => visitTime(a) - visitTime(b))[0];
 }
 
 // Hur det gick en dag. met = målet nått, missed = under målet, today = pågår, future, none = före spårningen.
 export function dayStatus(state, date, now = Date.now()) {
   const today = todayStr(new Date(now));
   if (date > today) return { status: 'future' };
-  if (state.retainer && date >= state.retainer.since) {
+  if ((state.retainer && date >= state.retainer.since) ||
+      state.retainerPeriods?.some(period => period.since <= date && date < period.until) || state.retainerNights?.[date]) {
     const night = !!(state.retainerNights || {})[date];
     return { status: night ? 'met' : date === today ? 'today' : 'missed', retainer: true };
   }
@@ -46,13 +57,16 @@ export function streak(state, now = Date.now()) {
 
 // Vad som händer en dag: byte till en skena, tandläkarbesök, vilken skena som används.
 export function dayEvents(state, sched, date) {
-  const ev = { change: null, appts: [], aligner: null, finish: false };
+  const ev = { change: null, plannedChange: false, appts: [], aligner: null, finish: false };
   if (sched) {
-    for (const it of sched.list) {
-      if (it.start === date && it.idx > 0) ev.change = it.idx;
-      if (it.start && it.start <= date && (!it.end || date < it.end)) ev.aligner = it;
+    const actual = lastMatching(sched.changes, change => change.date === date);
+    if (actual && (actual.idx > 0 || actual !== sched.changes[0])) ev.change = actual.idx;
+    if (!state.retainer && !sched.paused) {
+      const planned = sched.list.find(item => item.status === 'upcoming' && item.plannedStart === date);
+      if (ev.change == null && planned) { ev.change = planned.idx; ev.plannedChange = true; }
+      ev.finish = sched.finishDate === date;
     }
-    if (!state.retainer && sched.finishDate === date) ev.finish = true;
+    if (!state.retainer || date < state.retainer.since) ev.aligner = alignerOn(sched, date);
   }
   ev.appts = state.appointments.filter((a) => a.date === date);
   return ev;
@@ -82,6 +96,14 @@ export function monthSummary(state, y, m, now = Date.now()) {
 // Vilken skena varje dag tillhör, för färgbandet under dagarna i kalendern.
 export function alignerOn(sched, date) {
   if (!sched) return null;
+  const actual = lastMatching(sched.changes, change => change.date <= date);
+  const next = sched.changes.find(change => change.date > date);
+  if (actual && date <= sched.today) return { ...sched.list[actual.idx], start: actual.date, end: next?.date || sched.current.end };
+  if (date > sched.today && sched.paused) return null;
+  if (date > sched.today) {
+    const next = lastMatching(sched.list, item => item.status === 'upcoming' && item.plannedStart <= date);
+    if (next) return { ...next, start: next.plannedStart, end: sched.list[next.idx + 1]?.plannedStart || sched.finishDate };
+  }
   return sched.list.find((it) => it.start && it.start <= date && (!it.end || date < it.end)) || null;
 }
 

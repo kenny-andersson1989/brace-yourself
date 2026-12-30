@@ -15,7 +15,7 @@ import { editChangeDate, schedule } from './schedule.js';
 
 const tr=(sv,en)=>getLang()==='sv'?sv:en;
 const button=(act,title,extra='')=>`<button class="btn ghost small" data-act="${act}" ${extra}>${title}</button>`;
-const sheet=(title,body)=>openSheet(`<div class="between"><h2 class="h2">${title}</h2><button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>${body}`,{label:title});
+const sheet=(title,body,onClose)=>openSheet(`<div class="between"><h2 class="h2">${title}</h2><button class="iconbtn" data-act="close-sheet" aria-label="${t('Stäng')}">${icon('close')}</button></div>${body}`,{label:title,onClose});
 
 export function projection(st,finish) {
   const {left,over}=forecast(st,finish);
@@ -116,7 +116,7 @@ const plannedLabel = () => tr('Planerat bytesdatum','Planned switch date');
 const actualLabel = () => tr('Faktiskt bytesdatum','Actual switch date');
 const dateError = () => toast(tr('Välj ett datum som passar mellan de andra bytena.', 'Choose a date that fits between the other switches.'));
 
-function chooseChangeDates(idx, kind, date, save) {
+function chooseChangeDates(idx, kind, date, save, back) {
   const yes = editChangeDate(ctx.state, idx, kind, date, true);
   const no = editChangeDate(ctx.state, idx, kind, date, false);
   if (!yes && !no) return dateError();
@@ -125,6 +125,7 @@ function chooseChangeDates(idx, kind, date, save) {
     item.plannedStart !== before.list[item.idx].plannedStart) : [];
   const summary = affected.slice(0, 3).map(item =>
     `<div class="between small"><span>${t('Skena')} ${item.idx+1}</span><b>${esc(fmtDay(before.list[item.idx].plannedStart))} → ${esc(fmtDay(item.plannedStart))}</b></div>`).join('');
+  let approved = false;
   const panel = sheet(tr('Vill du flytta alla kommande byten utifrån det nya datumet?',
     'Do you want to move all upcoming switches based on the new date?'), `
     <p class="small soft">${t('Skena')} ${idx+1} · ${esc(fmtFull(date))}</p>
@@ -132,24 +133,27 @@ function chooseChangeDates(idx, kind, date, save) {
       ${affected.length > 3 ? `<span class="small muted">${tr('Fler kommande byten flyttas.', 'More upcoming switches will move.')}</span>` : ''}</section>` : ''}
     ${!no ? `<p class="small soft">${tr('Det här datumet krockar med nästa planerade byte.', 'This date conflicts with the next planned switch.')}</p>` : ''}
     <button class="btn block" data-recalculate="yes" ${yes?'':'disabled'}>${tr('Ja, räkna om kommande byten','Yes, recalculate upcoming switches')}</button>
-    <button class="btn ghost block" data-recalculate="no" ${no?'':'disabled'}>${tr('Nej, ändra bara det här datumet','No, change only this date')}</button>`);
+    <button class="btn ghost block" data-recalculate="no" ${no?'':'disabled'}>${tr('Nej, ändra bara det här datumet','No, change only this date')}</button>
+    <button class="plain" data-act="close-sheet">${tr('Tillbaka','Back')}</button>`, () => { if (!approved) back(); });
   for (const choice of panel.querySelectorAll('[data-recalculate]')) choice.onclick = () => {
     const updated = editChangeDate(ctx.state, idx, kind, date, choice.dataset.recalculate === 'yes');
-    if (updated) save(updated);
+    if (updated) { approved = true; save(updated); }
     else dateError();
   };
 }
 
-export function editTrayDates(idx) {
+export function editTrayDates(idx, values = {}) {
   const row = ctx.sched?.list[idx];
   if (!row) return;
   const title = t('Skena')+' '+(idx+1);
   const actual = row.actualStart;
+  const repeated = ctx.sched.changes.filter(change => change.idx === idx).length > 1;
   const panel = sheet(title, `<label class="field">${plannedLabel()}
-    <input class="input" type="date" data-change-date="planned" value="${esc(row.plannedStart || '')}"></label>
+    <input class="input" type="date" data-change-date="planned" value="${esc(values.planned ?? row.plannedStart ?? '')}"></label>
     <button class="btn ghost block" data-edit-date="planned">${tr('Spara planerat datum','Save planned date')}</button>
-    ${actual ? `<label class="field">${actualLabel()}
-    <input class="input" type="date" data-change-date="actual" max="${todayStr()}" value="${esc(actual)}"></label>
+    ${actual ? `${repeated ? `<p class="small soft">${tr('Du rättar den senaste gången skenan började användas.', 'You are editing the most recent start for this aligner.')}</p>` : ''}
+    <label class="field">${actualLabel()}
+    <input class="input" type="date" data-change-date="actual" max="${todayStr()}" value="${esc(values.actual ?? actual)}"></label>
     <button class="btn ghost block" data-edit-date="actual">${tr('Spara faktiskt datum','Save actual date')}</button>` : ''}`);
   for (const button of panel.querySelectorAll('[data-edit-date]')) button.onclick = () => {
     const kind = button.dataset.editDate;
@@ -157,20 +161,21 @@ export function editTrayDates(idx) {
     if (!input.value || !input.reportValidity()) return dateError();
     if (input.value === (kind === 'planned' ? row.plannedStart : actual) &&
       !(kind === 'actual' && ctx.state.changes.filter(change => change.idx === idx).length > 1)) return closeSheet();
+    const draft = Object.fromEntries([...panel.querySelectorAll('[data-change-date]')].map(field => [field.dataset.changeDate, field.value]));
     chooseChangeDates(idx, kind, input.value, updated => {
-      closeSheet();
       reversible(updated, () => `${title} · ${kind === 'planned' ? plannedLabel() : actualLabel()} ${fmtFull(input.value)}`);
-    });
+      closeSheet();
+    }, () => editTrayDates(idx, draft));
   };
 }
 
-export function checklist(idx) {
+export function checklist(idx, draft = {}) {
   const sched = ctx.sched;
   if(sched?.next?.idx!==idx || sched.paused || ctx.state.retainer)return;
   const fit=[['','—'],['bra',t('Sitter bra')],['tryck',t('Trycker')],['glapp',t('Glappar')]];
   const planned = sched.next.plannedStart;
   const el=sheet(tr('Bekräfta byte till skena ','Confirm switch to aligner ')+(idx+1),`
-    <label class="field">${actualLabel()}<input class="input" id="change-date" type="date" required max="${todayStr()}" value="${esc(planned)}"></label>
+    <label class="field">${actualLabel()}<input class="input" id="change-date" type="date" required max="${todayStr()}" value="${esc(draft.date ?? planned)}"></label>
     <p class="small muted">${tr('Ändra datumet om du bytte en annan dag.', 'Change the date if you switched on a different day.')}</p>
     <label class="field">${tr('Tidigare skenans passform','Previous aligner fit')}<select id="old-fit" class="input">${fit.map(([v,k])=>`<option value="${v}">${k}</option>`).join('')}</select></label>
     <label class="switch"><span>${tr('Nya skenan sitter i','New aligner is in')}</span><input type="checkbox" id="worn-new"></label>
@@ -180,9 +185,14 @@ export function checklist(idx) {
     ${button('keep',t('Behåll längre'))}`);
   const previous=ctx.sched.curIdx;
   const old=el.querySelector('#old-fit');
-  old.value=ctx.state.notes[previous]?.fit || '';
+  old.value = draft.oldFit ?? ctx.state.notes[previous]?.fit ?? '';
+  el.querySelector('#new-fit').value = draft.fit ?? '';
+  el.querySelector('#new-sore').value = draft.sore ?? '';
   const confirm=el.querySelector('[data-confirm]');
-  el.querySelector('#worn-new').onchange=e=>confirm.disabled=!e.target.checked;
+  const worn = el.querySelector('#worn-new');
+  worn.checked = !!draft.worn;
+  confirm.disabled = !worn.checked;
+  worn.onchange = () => { confirm.disabled = !worn.checked; };
   confirm.onclick=()=>{
     if(ctx.sched?.next?.idx!==idx||confirm.disabled)return;
     const date=el.querySelector('#change-date');
@@ -194,8 +204,8 @@ export function checklist(idx) {
       const st = putIn(updated);
       const notes = { ...st.notes, [previous]: { ...st.notes[previous], fit:oldFit },
         [idx]: { ...st.notes[idx], ...(fit ? {fit} : {}), ...(sore ? {sore:Number(sore)} : {}) } };
-      closeSheet();
       reversible({...st,notes},()=>t('Skena')+' '+(idx+1)+' ✓ · '+fmtFull(actual));
+      closeSheet();
       haptic('MEDIUM');
       photos.all().then(list=>{
         if(ctx.sched?.curIdx!==idx || list.some(p=>p.idx===idx && p.angle==='front') || document.querySelector('.sheet,.overlay'))return;
@@ -203,9 +213,10 @@ export function checklist(idx) {
           `<button class="btn" data-act="capture-new">${icon('camera')} ${t('Ta foto')}</button>${button('close-sheet',tr('Senare','Later'))}`);
       }).catch(()=>toast(tr('Fotobiblioteket är inte tillgängligt','Photo library unavailable')));
     }
-    if (actual !== planned) return chooseChangeDates(idx, 'register', actual, save);
+    if (actual !== planned) return chooseChangeDates(idx, 'register', actual, save,
+      () => checklist(idx, { date: actual, fit, sore, oldFit, worn: worn.checked }));
     const updated = editChangeDate(ctx.state, idx, 'register', actual, false);
-    if (updated) save(updated);
+    if (updated) { approved = true; save(updated); }
     else dateError();
   };
 }

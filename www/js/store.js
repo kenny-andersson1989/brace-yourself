@@ -1,7 +1,10 @@
 // Allt utom foton sparas som JSON i localStorage. Foton ligger i IndexedDB (photos.js).
 // Inget lämnar telefonen.
 
+import { validDay } from './dates.js';
+
 const KEY = 'braceyourself.v1';
+const RESTORE_KEY = KEY + '.restore';
 
 export const ANGLES = [
   { id: 'front', label: 'Framifrån' },
@@ -68,23 +71,60 @@ function merge(base, saved) {
 
 export const fromSaved = (saved) => merge(defaults(), saved || {});
 
-export function load() {
+export function loadProfile() {
   try {
     const raw = localStorage.getItem(KEY);
-    if (!raw) return defaults();
-    return fromSaved(JSON.parse(raw));
+    if (raw === null) return { state: defaults() };
+    const saved = JSON.parse(raw);
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved) || saved.v !== 1 || typeof saved.setupDone !== 'boolean' ||
+        (saved.setupDone && (!Array.isArray(saved.phases) || !Array.isArray(saved.changes) ||
+          !Array.isArray(saved.out) || !Array.isArray(saved.appointments)))) throw new Error('Invalid profile');
+    const state = fromSaved(saved);
+    if (state.setupDone) {
+      const total = state.phases.reduce((count, phase) => count + phase.count, 0);
+      if (!Number.isSafeInteger(total) || total < 1 || total > 10000) throw new Error('Invalid aligner count');
+      const valid = state.changes.filter(c => c && Number.isInteger(c.idx) && c.idx >= 0 && c.idx < total && validDay(c.date));
+      if (!valid.length) throw new Error('No readable change history');
+      if (valid.length !== state.changes.length) {
+        const accepted = new Set(valid);
+        state.unreadableChanges = [...(state.unreadableChanges || []), ...state.changes.filter(change => !accepted.has(change))];
+        state.changes = valid;
+      }
+    }
+    return { state };
   } catch (e) {
     console.error('Kunde inte läsa sparad data', e);
-    return defaults();
+    return { state: defaults(), error: e };
   }
 }
+
+export const load = () => loadProfile().state;
 
 export function save(state) {
   localStorage.setItem(KEY, JSON.stringify(state));
 }
 
+export function queueRestore(state, preserveOriginal = false) {
+  const original = preserveOriginal ? localStorage.getItem(KEY) : null;
+  if (original != null) localStorage.setItem(KEY + '.unreadable', original);
+  const id = uid();
+  localStorage.setItem(RESTORE_KEY, JSON.stringify({ id, state }));
+  return id;
+}
+
+export async function finishRestore(readMarker) {
+  const raw = localStorage.getItem(RESTORE_KEY);
+  if (!raw) return null;
+  const { id, state } = JSON.parse(raw);
+  const completed = id === await readMarker();
+  if (completed) save(state);
+  localStorage.removeItem(RESTORE_KEY);
+  return completed ? state : null;
+}
+
 export function clear() {
   localStorage.removeItem(KEY);
+  localStorage.removeItem(KEY + '.unreadable');
 }
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -104,6 +144,13 @@ export function setup(state, { total, interval, current, startedOn, wearGoal, ch
   };
 }
 
+export function validPhase(phases, { count, interval }) {
+  return Number.isInteger(count) && count >= 1 && count <= 1000 &&
+    Number.isInteger(interval) && interval >= 1 && interval <= 365 &&
+    phases.reduce((total, phase) => total + phase.count, count) <= 10000;
+}
+
 export function addPhase(state, { name, count, interval }) {
+  if (!validPhase(state.phases, { count, interval })) return state;
   return { ...state, phases: [...state.phases, { id: uid(), name, count, interval }] };
 }

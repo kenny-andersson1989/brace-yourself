@@ -55,16 +55,20 @@ private func daysUntil(_ s: String?, from now: Date) -> Int? {
 /// Stor rad och liten rad om nästa byte.
 private func changeText(_ p: BracePayload, _ now: Date) -> (String, String) {
     if let t = p.retainer { return ("Retainer", L("i natt kl \(t)", "tonight at \(t)")) }
+    if p.treatmentPaused == true { return (L("Pausad", "Paused"), L("behandling", "treatment")) }
     guard let n = daysUntil(p.next, from: now) else { return (L("Sista", "Last"), L("skenan", "aligner")) }
-    if n <= 0 { return (L("Byt idag", "Switch today"), L("till skena \(p.idx + 1)", "to aligner \(p.idx + 1)")) }
+    if n < 0 { return (L("Försenat byte", "Switch overdue"), L("till skena \(p.idx + 1)", "to aligner \(p.idx + 1)")) }
+    if n == 0 { return (L("Byt idag", "Switch today"), L("till skena \(p.idx + 1)", "to aligner \(p.idx + 1)")) }
     if n == 1 { return (L("Imorgon", "Tomorrow"), L("byt till skena \(p.idx + 1)", "switch to aligner \(p.idx + 1)")) }
     return (L("\(n) dagar", "\(n) days"), L("till skena \(p.idx + 1)", "to aligner \(p.idx + 1)"))
 }
 
 private func shortChange(_ p: BracePayload, _ now: Date) -> String {
     if p.retainer != nil { return L("Retainer i natt", "Retainer tonight") }
+    if p.treatmentPaused == true { return L("Behandlingen är pausad", "Treatment paused") }
     guard let n = daysUntil(p.next, from: now) else { return L("Sista skenan", "Last aligner") }
-    if n <= 0 { return L("Byt idag", "Switch today") }
+    if n < 0 { return L("Försenat byte", "Switch overdue") }
+    if n == 0 { return L("Byt idag", "Switch today") }
     if n == 1 { return L("Byt imorgon", "Switch tomorrow") }
     return L("Byt om \(n) d", "Switch in \(n) d")
 }

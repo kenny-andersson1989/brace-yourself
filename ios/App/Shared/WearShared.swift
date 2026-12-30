@@ -2,6 +2,7 @@
 // Här finns datan som webbappen skickar (BracePayload), den delade lagringen i App Group,
 // rutan för tid ute på låsskärmen (Live Activity) och knapparna för Siri, Genvägar och widgeten.
 import Foundation
+import Darwin
 import UserNotifications
 import WidgetKit
 import AppIntents
@@ -37,6 +38,7 @@ struct BracePayload: Codable {
     var pauseAt: Double? = nil
     var until: Double? = nil
     var cleanAtNight: Bool? = nil
+    var treatmentPaused: Bool? = nil
     var retainer: String? = nil // tid för retainern, i retainerfasen
     var lang: String? = nil     // "sv" eller "en", samma språk som appen
     var at: Double? = nil
@@ -65,18 +67,78 @@ enum BraceStore {
 
     static func nowMs() -> Double { Date().timeIntervalSince1970 * 1000 }
 
-    /// Något som gjorts utanför appen. Webbappen hämtar listan (WidgetData.take) och lägger in det.
-    static func pushEvent(_ e: [String: Any]) {
-        var list = (defaults?.array(forKey: "events") as? [[String: Any]]) ?? []
-        list.append(e)
-        defaults?.set(list, forKey: "events")
-        NotificationCenter.default.post(name: braceEventsNotification, object: nil)
+    private static let groupURL = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: braceAppGroup)
+    private static var eventsURL: URL? { groupURL?.appendingPathComponent("wear-events.plist") }
+
+    private static func withEventLock<T>(_ operation: () -> T) -> T? {
+        guard let url = groupURL?.appendingPathComponent("wear-events.lock") else { return nil }
+        let fd = open(url.path, O_CREAT | O_RDWR, mode_t(S_IRUSR | S_IWUSR))
+        guard fd >= 0 else { return nil }
+        defer { close(fd) }
+        guard flock(fd, LOCK_EX) == 0 else { return nil }
+        defer { flock(fd, LOCK_UN) }
+        return operation()
     }
 
-    static func takeEvents() -> [[String: Any]] {
-        let list = (defaults?.array(forKey: "events") as? [[String: Any]]) ?? []
-        defaults?.removeObject(forKey: "events")
-        return list
+    private static func readEvents() -> [[String: Any]] {
+        if let url = eventsURL, let data = try? Data(contentsOf: url),
+           let list = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [[String: Any]] {
+            return list
+        }
+        let legacy = defaults?.array(forKey: "events") as? [[String: Any]] ?? []
+        let migrated = legacy.map { event -> [String: Any] in
+            var event = event
+            event["id"] = event["id"] ?? UUID().uuidString
+            return event
+        }
+        if !migrated.isEmpty && writeEvents(migrated) { defaults?.removeObject(forKey: "events") }
+        return migrated
+    }
+
+    @discardableResult
+    private static func writeEvents(_ list: [[String: Any]]) -> Bool {
+        guard let url = eventsURL else { return false }
+        do {
+            let data = try PropertyListSerialization.data(fromPropertyList: list, format: .binary, options: 0)
+            try data.write(to: url, options: .atomic)
+            return true
+        } catch { return false }
+    }
+
+    private static func appendEvent(_ event: [String: Any]) -> Bool {
+        var list = readEvents()
+        var event = event
+        event["id"] = UUID().uuidString
+        list.append(event)
+        return writeEvents(list)
+    }
+
+    static func pushEvent(_ event: [String: Any]) {
+        if withEventLock({ appendEvent(event) }) == true {
+            NotificationCenter.default.post(name: braceEventsNotification, object: nil)
+        }
+    }
+
+    static func pendingEvents() -> [[String: Any]] { withEventLock { readEvents() } ?? [] }
+
+    static func acknowledgeEvents(_ ids: [String]) {
+        let ids = Set(ids)
+        _ = withEventLock { writeEvents(readEvents().filter { !ids.contains($0["id"] as? String ?? "") }) }
+    }
+
+    static func clearEvents() {
+        _ = withEventLock {
+            if writeEvents([]) { defaults?.removeObject(forKey: "events") }
+            defaults?.removeObject(forKey: "widget")
+        }
+    }
+
+    static func publishJSON(_ json: String) -> Bool {
+        withEventLock {
+            guard readEvents().isEmpty else { return false }
+            if json.isEmpty { defaults?.removeObject(forKey: "widget") } else { saveJSON(json) }
+            return true
+        } ?? false
     }
 
     // Samma reserverade id:n som i notify.js. Behåll övriga kalendernotiser.
@@ -98,7 +160,7 @@ enum BraceStore {
             let overlaps = pending.filter { request in
                 guard (101...160).contains(Int(request.identifier) ?? -1),
                       let trigger = request.trigger as? UNCalendarNotificationTrigger,
-                      let date = trigger.nextTriggerDate() else { return false }
+                      !trigger.repeats, let date = trigger.nextTriggerDate() else { return false }
                 return alerts.contains { abs($0.date.timeIntervalSince(date)) <= 600 }
             }
             center.removePendingNotificationRequests(withIdentifiers: overlaps.map(\.identifier))
@@ -123,14 +185,19 @@ enum BraceStore {
 
     /// En gammal låsskärmsknapp får aldrig påverka en senare paus.
     @MainActor static func extendPause(since: Double) async {
-        guard var p = load(), let start = p.out, abs(start - since) < 1, p.retainer == nil else { return }
-        let now = nowMs().rounded()
-        let until = max(now, p.until ?? now) + 300000
-        p.until = until
-        p.at = now
-        save(p)
+        let update: (BracePayload, Double, Double)? = withEventLock {
+            guard var p = load(), let start = p.out, abs(start - since) < 1, p.retainer == nil else { return nil }
+            let now = nowMs().rounded()
+            let until = max(now, p.until ?? now) + 300000
+            p.until = until
+            p.at = now
+            guard appendEvent(["t": "extend", "start": start, "at": now, "until": until]) else { return nil }
+            save(p)
+            return (p, start, until)
+        } ?? nil
+        guard let (p, start, until) = update else { return }
         scheduleBreak(p)
-        pushEvent(["t": "extend", "start": start, "at": now, "until": until])
+        NotificationCenter.default.post(name: braceEventsNotification, object: nil)
         WidgetCenter.shared.reloadAllTimelines()
         if #available(iOS 16.2, *) {
             for activity in Activity<WearActivityAttributes>.activities {
@@ -144,36 +211,42 @@ enum BraceStore {
 
     /// Tar ut (true) eller sätter i (false) skenan från widgeten, Siri eller snabbvalen.
     static func setOut(_ out: Bool) -> SetOutResult {
-        guard var p = load() else { return .notSetUp }
-        if out && p.retainer != nil { return .retainer }
-        if (p.out != nil) == out { return .already }
-        let now = nowMs().rounded()
-        if !out, let start = p.out, var summary = p.watch {
-            let midnight = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970 * 1000
-            if summary.day != midnight {
-                summary.day = midnight
-                summary.origin = midnight
-                summary.week = []
+        let (result, updated): (SetOutResult, BracePayload?) = withEventLock {
+            guard var p = load() else { return (.notSetUp, nil) }
+            if out && p.retainer != nil { return (.retainer, nil) }
+            if (p.out != nil) == out { return (.already, nil) }
+            let now = nowMs().rounded()
+            if !out, let start = p.out, var summary = p.watch {
+                let midnight = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970 * 1000
+                if summary.day != midnight {
+                    summary.day = midnight
+                    summary.origin = midnight
+                    summary.week = []
+                }
+                if now - start >= 60000 {
+                    summary.origin += max(0, now - max(start, midnight))
+                }
+                p.watch = summary
             }
-            if now - start >= 60000 {
-                summary.origin += max(0, now - max(start, midnight))
+            if !out, let balance = p.pauseLeft, let start = p.pauseAt {
+                p.pauseLeft = max(0,balance - max(0,now-start))
             }
-            p.watch = summary
+            p.pauseAt = now
+            let minutes = min(1440, max(1, p.pauseMinutes ?? 30))
+            p.until = out ? now + Double(minutes) * 60000 : nil
+            p.cleanAtNight = false
+            if out { p.out = now; p.inSince = nil } else { p.out = nil; p.inSince = now }
+            p.at = now
+            guard appendEvent(["t": out ? "out" : "in", "at": now, "minutes": minutes]) else { return (.notSetUp, nil) }
+            save(p)
+            return (.changed, p)
+        } ?? (.notSetUp, nil)
+        if let updated {
+            scheduleBreak(updated)
+            NotificationCenter.default.post(name: braceEventsNotification, object: nil)
+            WidgetCenter.shared.reloadAllTimelines()
         }
-        if !out, let balance = p.pauseLeft, let start = p.pauseAt {
-            p.pauseLeft = max(0,balance - max(0,now-start))
-        }
-        p.pauseAt = now
-        let minutes = min(1440, max(1, p.pauseMinutes ?? 30))
-        p.until = out ? now + Double(minutes) * 60000 : nil
-        p.cleanAtNight = false
-        if out { p.out = now; p.inSince = nil } else { p.out = nil; p.inSince = now }
-        p.at = now
-        save(p)
-        scheduleBreak(p)
-        pushEvent(["t": out ? "out" : "in", "at": now, "minutes": minutes])
-        WidgetCenter.shared.reloadAllTimelines()
-        return .changed
+        return result
     }
 }
 

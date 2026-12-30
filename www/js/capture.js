@@ -60,6 +60,7 @@ export function openCapture({idx,title,onDone}) {
   let starting=true;
   let ready=false;
   let tipsOpen=false;
+  let streamTimer;
   let preview = null; // { blob, url }
   const hardware = plugin('CameraControls');
 
@@ -200,15 +201,20 @@ export function openCapture({idx,title,onDone}) {
       if(id!==request)return;
     }
     starting=false;
+    if (stream) {
+      streamTimer = setTimeout(() => { if (!ready && id === request) { stopCamera(); refresh(); } }, 5000);
+    }
     refresh();
   }
 
   video.oncanplay=()=>{
-    ready=!!stream && video.readyState>=2;
+    ready=!!stream && video.readyState>=2 && video.videoWidth > 0;
+    if (ready) clearTimeout(streamTimer);
     syncShutter();
   };
 
   function stopCamera() {
+    clearTimeout(streamTimer);
     ready=false;
     stream?.getTracks().forEach(track=>track.stop());
     stream=null;

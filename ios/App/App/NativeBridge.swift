@@ -9,6 +9,7 @@ import EventKit
 import EventKitUI
 import MapKit
 import CoreLocation
+import UserNotifications
 
 // Tar emot det widgeten ska visa och lämnar tillbaka det som gjorts i widgeten, med Siri eller snabbvalen.
 @objc(WidgetDataPlugin)
@@ -22,6 +23,9 @@ public class WidgetDataPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "chooseIcon", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "set", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "take", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "acknowledge", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearEvents", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "scheduleReminders", returnType: CAPPluginReturnPromise),
     ]
     private var observer: NSObjectProtocol?
 
@@ -61,7 +65,7 @@ public class WidgetDataPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func set(_ call: CAPPluginCall) {
         let json = call.getString("json") ?? ""
-        if json.isEmpty { BraceStore.defaults?.removeObject(forKey: "widget") } else { BraceStore.saveJSON(json) }
+        guard BraceStore.publishJSON(json) else { call.reject("Pending device actions", "pending"); return }
         WidgetCenter.shared.reloadAllTimelines()
         DispatchQueue.main.async {
             PhoneLink.shared.publish()
@@ -72,7 +76,61 @@ public class WidgetDataPlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func take(_ call: CAPPluginCall) {
-        call.resolve(["events": BraceStore.takeEvents()])
+        call.resolve(["events": BraceStore.pendingEvents()])
+    }
+
+    @objc func acknowledge(_ call: CAPPluginCall) {
+        BraceStore.acknowledgeEvents(call.getArray("ids", String.self) ?? [])
+        call.resolve()
+    }
+
+    @objc func clearEvents(_ call: CAPPluginCall) {
+        BraceStore.clearEvents()
+        call.resolve()
+    }
+
+    @objc func scheduleReminders(_ call: CAPPluginCall) {
+        let reminders = call.getArray("notifications", JSObject.self) ?? []
+        Task {
+            let center = UNUserNotificationCenter.current()
+            do {
+                for reminder in reminders {
+                    guard let id = reminder["id"] as? Int, let schedule = reminder["schedule"] as? JSObject else {
+                        call.reject("Invalid reminder", "invalid"); return
+                    }
+                    let trigger: UNNotificationTrigger
+                    if let time = reminder["timestamp"] as? Double {
+                        let delay = time / 1000 - Date().timeIntervalSince1970
+                        if delay <= 0 { continue }
+                        trigger = UNTimeIntervalNotificationTrigger(timeInterval: delay, repeats: false)
+                    } else if let on = schedule["on"] as? JSObject {
+                        var date = DateComponents()
+                        date.year = on["year"] as? Int
+                        date.month = on["month"] as? Int
+                        date.day = on["day"] as? Int
+                        date.weekday = on["weekday"] as? Int
+                        date.hour = on["hour"] as? Int
+                        date.minute = on["minute"] as? Int
+                        date.second = on["second"] as? Int
+                        if let zone = on["timeZone"] as? String { date.timeZone = TimeZone(identifier: zone) }
+                        let calendarTrigger = UNCalendarNotificationTrigger(dateMatching: date, repeats: reminder["repeat"] as? Bool ?? false)
+                        guard calendarTrigger.nextTriggerDate() != nil else { continue }
+                        trigger = calendarTrigger
+                    } else {
+                        call.reject("Invalid schedule", "invalid"); return
+                    }
+                    let content = UNMutableNotificationContent()
+                    content.title = reminder["title"] as? String ?? ""
+                    content.body = reminder["body"] as? String ?? ""
+                    content.sound = .default
+                    if let extra = reminder["extra"] as? JSObject { content.userInfo["cap_extra"] = extra }
+                    try await center.add(UNNotificationRequest(identifier: String(id), content: content, trigger: trigger))
+                }
+                call.resolve()
+            } catch {
+                call.reject("Could not schedule reminder", "failed", error)
+            }
+        }
     }
 }
 
@@ -81,14 +139,12 @@ enum QuickActions {
     static func update() {
         guard let p = BraceStore.load() else { UIApplication.shared.shortcutItems = []; return }
         let out = p.out != nil
-        UIApplication.shared.shortcutItems = [
-            UIApplicationShortcutItem(type: out ? "in" : "out", localizedTitle: out ? "Sätt i skenan" : "Ta ut skenan",
-                                      localizedSubtitle: nil,
-                                      icon: UIApplicationShortcutIcon(systemImageName: out ? "checkmark.circle" : "timer"),
-                                      userInfo: nil),
-            UIApplicationShortcutItem(type: "photos", localizedTitle: "Ta foton", localizedSubtitle: nil,
-                                      icon: UIApplicationShortcutIcon(systemImageName: "camera"), userInfo: nil),
-        ]
+        let photo = UIApplicationShortcutItem(type: "photos", localizedTitle: L("Ta foton", "Take photos"),
+                                              localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: "camera"), userInfo: nil)
+        let wear = UIApplicationShortcutItem(type: out ? "in" : "out",
+                                            localizedTitle: out ? L("Sätt i skenan", "Put aligner in") : L("Ta ut skenan", "Take aligner out"),
+                                            localizedSubtitle: nil, icon: UIApplicationShortcutIcon(systemImageName: out ? "checkmark.circle" : "timer"), userInfo: nil)
+        UIApplication.shared.shortcutItems = p.retainer == nil ? [wear, photo] : [photo]
     }
 
     static func handle(_ item: UIApplicationShortcutItem) -> Bool {
@@ -104,8 +160,7 @@ enum QuickActions {
     }
 }
 
-// Bytesdagar och besök i en egen kalender som heter Brace Yourself. Vid varje ändring tas
-// de kommande händelserna bort och läggs in på nytt, så att kalendern följer med när schemat flyttas.
+// Bytesdagar och besök i en egen kalender som heter Brace Yourself.
 @objc(CalendarSyncPlugin)
 public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDelegate {
     public let identifier = "CalendarSyncPlugin"
@@ -178,6 +233,7 @@ public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDel
         event.startDate = Date(timeIntervalSince1970: start / 1000)
         event.endDate = Date(timeIntervalSince1970: end / 1000)
         event.isAllDay = call.getBool("allDay") ?? false
+        event.timeZone = call.getString("timeZone").flatMap(TimeZone.init(identifier:))
         event.location = call.getString("location")
         event.notes = call.getString("notes")
         editor.eventStore = store
@@ -199,25 +255,58 @@ public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDel
             DispatchQueue.main.async {
                 guard ok else { call.reject("Kalendern är inte tillåten.", "denied"); return }
                 guard let cal = self.calendar(create: true) else { call.reject("Kalendern gick inte att skapa.", "failed"); return }
-                let from = Date().addingTimeInterval(-2 * 86400)
-                let to = from.addingTimeInterval(3 * 365 * 86400)
-                let old = self.store.events(matching: self.store.predicateForEvents(withStart: from, end: to, calendars: [cal]))
+                let defaults = UserDefaults.standard
+                let eventKey = "\(self.key).events.\(cal.calendarIdentifier)"
+                let recorded = defaults.dictionary(forKey: eventKey) as? [String: String] ?? [:]
+                var updated: [String: EKEvent] = [:]
                 do {
-                    for e in old { try self.store.remove(e, span: .thisEvent, commit: false) }
                     for o in events {
-                        let ev = EKEvent(eventStore: self.store)
+                        guard let id = o["id"] as? String, let timestamp = self.num(o["start"]) else { continue }
+                        let start = Date(timeIntervalSince1970: timestamp / 1000)
+                        let title = o["title"] as? String ?? "Brace Yourself"
+                        let marker = URL(string: "braceyourself://calendar/\(id)")
+                        let existing = recorded[id].flatMap { self.store.event(withIdentifier: $0) }
+                        let nearby = self.store.events(matching: self.store.predicateForEvents(
+                            withStart: start.addingTimeInterval(-86400), end: start.addingTimeInterval(86400), calendars: [cal]))
+                        let previous = nearby.first { $0.url == marker || ($0.url == nil && $0.title == title &&
+                            abs($0.startDate.timeIntervalSince(start)) < 60 && ($0.notes ?? "") == (o["notes"] as? String ?? "")) }
+                        let ev = existing ?? previous ?? EKEvent(eventStore: self.store)
                         ev.calendar = cal
-                        ev.title = (o["title"] as? String) ?? "Brace Yourself"
-                        let start = Date(timeIntervalSince1970: (self.num(o["start"]) ?? Date().timeIntervalSince1970 * 1000) / 1000)
+                        ev.title = title
+                        ev.url = marker
                         ev.startDate = start
                         ev.endDate = Date(timeIntervalSince1970: (self.num(o["end"]) ?? start.timeIntervalSince1970 * 1000 + 3600000) / 1000)
                         ev.location = o["location"] as? String
                         ev.isAllDay = (o["allDay"] as? Bool) ?? false
-                        if let n = o["notes"] as? String, !n.isEmpty { ev.notes = n }
+                        ev.timeZone = (o["timeZone"] as? String).flatMap(TimeZone.init(identifier:))
+                        ev.notes = o["notes"] as? String
                         try self.store.save(ev, span: .thisEvent, commit: false)
+                        updated[id] = ev
+                    }
+                    if defaults.object(forKey: eventKey) == nil {
+                        // Older releases did not tag changes. Only remove recognizable app entries.
+                        let from = Date().addingTimeInterval(-2 * 86400)
+                        let until = from.addingTimeInterval(3 * 365 * 86400)
+                        let legacy = self.store.events(matching: self.store.predicateForEvents(withStart: from, end: until, calendars: [cal]))
+                        let used = Set(updated.values.compactMap { $0.eventIdentifier })
+                        for event in legacy where event.url == nil && !used.contains(event.eventIdentifier) {
+                            let notes = event.notes ?? ""
+                            let title = event.title ?? ""
+                            if ["Från Brace Yourself", "From Brace Yourself"].contains(notes) &&
+                                (title.hasPrefix("Byt till skena ") || title.hasPrefix("Switch to aligner ") ||
+                                 ["Sista skenan klar", "Last aligner done"].contains(title)) {
+                                try self.store.remove(event, span: .thisEvent, commit: false)
+                            }
+                        }
+                    }
+                    for (id, identifier) in recorded where updated[id] == nil {
+                        if let event = self.store.event(withIdentifier: identifier), event.calendar.calendarIdentifier == cal.calendarIdentifier {
+                            try self.store.remove(event, span: .thisEvent, commit: false)
+                        }
                     }
                     try self.store.commit()
-                    call.resolve(["count": events.count])
+                    defaults.set(updated.compactMapValues { $0.eventIdentifier }, forKey: eventKey)
+                    call.resolve(["count": updated.count])
                 } catch {
                     self.store.reset()
                     call.reject("Kalendern kunde inte uppdateras.", "failed")
@@ -227,11 +316,19 @@ public class CalendarSyncPlugin: CAPPlugin, CAPBridgedPlugin, EKEventEditViewDel
     }
 
     @objc func remove(_ call: CAPPluginCall) {
+        guard let id = UserDefaults.standard.string(forKey: key) else { call.resolve(); return }
         access { ok in
             DispatchQueue.main.async {
-                if ok, let cal = self.calendar(create: false) { try? self.store.removeCalendar(cal, commit: true) }
-                UserDefaults.standard.removeObject(forKey: self.key)
-                call.resolve()
+                guard ok else { call.reject("Calendar access", "denied"); return }
+                do {
+                    if let cal = self.calendar(create: false) { try self.store.removeCalendar(cal, commit: true) }
+                    UserDefaults.standard.removeObject(forKey: self.key)
+                    UserDefaults.standard.removeObject(forKey: "\(self.key).events.\(id)")
+                    call.resolve()
+                } catch {
+                    self.store.reset()
+                    call.reject("Could not remove calendar", "failed", error)
+                }
             }
         }
     }
@@ -465,10 +562,11 @@ final class PhoneLink: NSObject, WCSessionDelegate {
         WCSession.default.activate()
     }
     private func snapshot() -> [String:Any] {
-        guard let p = BraceStore.load(), p.retainer == nil else { return ["index":0] }
+        guard let p = BraceStore.load() else { return ["index":0] }
+        if let time = p.retainer { return ["index":p.idx, "retainer":time, "english":p.lang == "en"] }
         var result: [String:Any] = ["index":p.idx,"total":p.total,"start":p.out ?? 0.0,
             "english":p.lang == "en", "until":p.until ?? 0, "next":p.next ?? "",
-            "finish":p.finish ?? "", "minutes":p.pauseMinutes ?? 30]
+            "finish":p.finish ?? "", "minutes":p.pauseMinutes ?? 30, "treatmentPaused":p.treatmentPaused == true]
         if let w = p.watch {
             result["origin"] = w.origin
             result["day"] = w.day

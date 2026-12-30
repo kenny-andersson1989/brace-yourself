@@ -6,7 +6,8 @@ import { remaining, activeBreak, breakDeadline, breakFollowups, startBreak, pref
 import { plugin } from './native.js';
 import { schedule } from './schedule.js';
 import * as wear from './wear.js';
-import { todayStr, at, parseDate } from './dates.js';
+import { todayStr, at, parseDate, addDays } from './dates.js';
+import { visitTime } from './calendar.js';
 import { t, getLang } from './i18n.js';
 
 // Det widgeten, Live Activity och snabbvalen behöver. Läses av BracePayload i WearShared.swift.
@@ -31,8 +32,9 @@ export function payload(state, now = Date.now()) {
     v: 1,
     idx: s.curIdx + 1,
     total: s.total,
-    next: s.next ? s.next.start : null,
-    finish: s.finishDate,
+    next: !s.paused && !state.retainer ? s.next?.plannedStart ?? null : null,
+    finish: !s.paused && !state.retainer ? s.finishDate : null,
+    treatmentPaused: !!s.paused,
     changeTime: state.settings.changeTime,
     out: o ? o.s : null,
     inSince: o ? null : wear.inSince(state) || null,
@@ -82,6 +84,15 @@ export async function takeEvents() {
   } catch { return []; }
 }
 
+export async function acknowledgeEvents(ids) {
+  if (ids.length) await plugin('WidgetData')?.acknowledge?.({ ids });
+}
+
+export async function clearDeviceEvents() {
+  await plugin('WidgetData')?.clearEvents?.();
+  lastJson = undefined;
+}
+
 export function onEvents(cb) {
   plugin('WidgetData')?.addListener?.('events', () => cb());
 }
@@ -90,7 +101,10 @@ export function onEvents(cb) {
 export function applyEvents(state, events) {
   let st = state;
   let tab = null;
+  const accepted = new Set(state.deviceEventIds || []);
   for (const e of events) {
+    if (e.id && accepted.has(e.id)) continue;
+    if (e.id) accepted.add(e.id);
     if (e.t === 'out' && !st.retainer && !wear.currentOut(st)) {
       const now=Number(e.at)||Date.now();
       st=Number.isInteger(e.minutes)&&e.minutes>0&&e.minutes<=1440
@@ -104,6 +118,7 @@ export function applyEvents(state, events) {
     else if (e.t === 'in') st = wear.putIn(st, Number(e.at) || Date.now());
     else if (e.t === 'tab' && e.v) tab = String(e.v);
   }
+  if (accepted.size > (state.deviceEventIds?.length || 0)) st = { ...st, deviceEventIds: [...accepted].slice(-256) };
   return { state: st, tab };
 }
 
@@ -114,44 +129,59 @@ export function calendarEvents(state, now = Date.now()) {
   if (!s) return [];
   const ev = [];
   for (const it of s.list) {
-    if (it.status !== 'upcoming' || !it.start || it.start < today) continue;
-    const ms = at(it.start, state.settings.changeTime).getTime();
+    if (s.paused || state.retainer || it.status !== 'upcoming' || it.plannedStart < today) continue;
+    const ms = at(it.plannedStart, state.settings.changeTime).getTime();
     ev.push({ id: `byte-${it.idx}`, title: t`Byt till skena ${it.idx + 1}`, start: ms, end: ms + 15 * 60000, allDay: false, notes: t('Från Brace Yourself') });
   }
-  if (s.finishDate >= today && !state.retainer) {
+  if (s.finishDate >= today && !state.retainer && !s.paused) {
     const ms = at(s.finishDate, '09:00').getTime();
     ev.push({ id: 'klar', title: t('Sista skenan klar'), start: ms, end: ms + 3600000, allDay: true, notes: t('Från Brace Yourself') });
   }
   for (const a of state.appointments) {
-    if (a.date < today) continue;
+    if (a.time ? visitTime(a) + 3600000 < now : a.date < today) continue;
     ev.push(appointmentEvent(a));
   }
   return ev;
 }
 
 export function appointmentEvent(a) {
-  const start = at(a.date, a.time || '09:00').getTime();
-  return { id: `besok-${a.id}`, title: a.title || t('Tandläkarbesök'), start, end: start + 3600000,
+  const start = a.time ? visitTime(a) : +parseDate(a.date);
+  const end = a.time ? start + 3600000 : +parseDate(addDays(a.date, 1));
+  return { id: `besok-${a.id}`, title: a.title || t('Tandläkarbesök'), start, end,
+    ...(a.time && a.zone ? { timeZone: a.zone } : {}),
     allDay: !a.time, location: a.address || '', notes: [a.dentist, a.clinic, a.phone, a.note].filter(Boolean).join('\n') };
 }
 
 let lastCal = '';
-export async function syncCalendar(state, { force = false } = {}) {
+let calendarWrites = Promise.resolve();
+export function syncCalendar(state, { force = false } = {}) {
   const C = plugin('CalendarSync');
-  if (!C || !state.settings.calendar) return { ok: false };
+  if (!C || !state.settings.calendar) return Promise.resolve({ ok: false });
   const events = calendarEvents(state);
   const key = JSON.stringify(events);
-  if (!force && key === lastCal) return { ok: true };
-  try {
-    await C.sync({ events });
-    lastCal = key;
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, denied: /denied/i.test(String(e?.code || e?.message)) };
-  }
+  calendarWrites = calendarWrites.then(async () => {
+    if (!force && key === lastCal) return { ok: true };
+    try {
+      await C.sync({ events });
+      lastCal = key;
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, denied: /denied/i.test(String(e?.code || e?.message)) };
+    }
+  });
+  return calendarWrites;
 }
 
-export async function removeCalendar() {
-  lastCal = '';
-  try { await plugin('CalendarSync')?.remove(); } catch { /* finns ingen kalender */ }
+export function removeCalendar() {
+  const C = plugin('CalendarSync');
+  calendarWrites = calendarWrites.then(async () => {
+    lastCal = '';
+    try {
+      await C?.remove();
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, denied: /denied/i.test(String(e?.code || e?.message)) };
+    }
+  });
+  return calendarWrites;
 }

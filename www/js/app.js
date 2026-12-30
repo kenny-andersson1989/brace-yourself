@@ -3,12 +3,15 @@ import { weekly } from './studio.js';
 // Startpunkt: menyn, ritning av skärmar och gemensam hantering av klick och fält.
 
 import { ctx, set, go, actions, register, syncAll } from './core.js';
-import { takeEvents, applyEvents, onEvents } from './device.js';
-import { t } from './i18n.js';
+import { takeEvents, acknowledgeEvents, applyEvents, onEvents } from './device.js';
+import { t, tr } from './i18n.js';
+import { todayStr } from './dates.js';
 import { applyLook, onSystemModeChange } from './appearance.js';
-import { icon, closeSheet, sheetOpen } from './ui.js';
+import { icon, closeSheet, sheetOpen, toast } from './ui.js';
 import { onTap } from './notify.js';
 import { plugin, clearExports } from './native.js';
+import { finishRestore } from './store.js';
+import { restoreMarker } from './photos.js';
 import * as setupScreen from './screens/setup.js';
 import * as today from './screens/today.js';
 import * as planScreen from './screens/plan.js';
@@ -32,6 +35,16 @@ let lastTab = null;
 function render({ scrollTop = false } = {}) {
   const h=new Date().getHours();
   document.documentElement.dataset.daypart=h<6||h>=21?'night':h<11?'morning':h>=17?'evening':'day';
+  if (ctx.storageError || (ctx.state.setupDone && !ctx.sched)) {
+    document.body.classList.add('no-tabs');
+    tabs.innerHTML = '';
+    view.dataset.page = 'setup';
+    view.innerHTML = `<section class="card"><h1 class="h2">${tr('Behandlingsplanen kunde inte läsas', 'Could not read the treatment plan')}</h1>
+      <p class="soft">${tr('Försök läsa uppgifterna igen eller läs in en säkerhetskopia.', 'Try reading your data again or restore a backup.')}</p>
+      <button class="btn" data-act="retry-profile">${tr('Försök igen', 'Try again')}</button>
+      <label class="btn ghost">${tr('Läs in säkerhetskopia', 'Restore backup')}<input type="file" accept="application/json,.json" class="sr-only" data-restore></label></section>`;
+    return;
+  }
   const setup = !ctx.state.setupDone;
   document.body.classList.toggle('no-tabs', setup || !!document.querySelector('#overlay-root .overlay'));
   const tab = TABS.find((t) => t.id === ctx.tab) || TABS[0];
@@ -82,6 +95,7 @@ function renderTabs(tab, navigating) {
 
 register({
   tab: ({ tab }) => go(tab),
+  'retry-profile': () => location.reload(),
   'close-sheet': () => closeSheet(),
 });
 
@@ -89,12 +103,16 @@ document.addEventListener('click', (e) => {
   const el = e.target.closest('[data-act]');
   if (!el || el.disabled) return;
   const fn = actions[el.dataset.act];
-  if (fn) { e.preventDefault(); fn({ ...el.dataset }, el, e); }
+  if (!fn) return;
+  e.preventDefault();
+  try { Promise.resolve(fn({ ...el.dataset }, el, e)).catch(console.error); }
+  catch (error) { console.error(error); }
 });
 
 // Keep the sheet's glass background behind the iOS keyboard while its fields scroll above it.
 function updateKeyboardInset() {
   const viewport = window.visualViewport;
+  if (!viewport) return;
   const bottom = viewport.scale === 1 ? window.innerHeight - viewport.height - viewport.offsetTop : 0;
   document.documentElement.style.setProperty('--keyboard-inset', Math.max(0, bottom) + 'px');
 }
@@ -129,28 +147,37 @@ setInterval(()=>{if(ctx.tab==='idag'&&!document.hidden)today.tick();},1000);
 
 // Telefonens lokala tid kan ändras även medan appen är öppen.
 let offset = new Date().getTimezoneOffset();
+let localDay = todayStr();
 setInterval(() => {
   if (document.hidden || !ctx.state.setupDone) return;
-  if (new Date().getTimezoneOffset() !== offset) return resume();
+  if (new Date().getTimezoneOffset() !== offset || todayStr() !== localDay) return resume();
   if (ctx.tab === 'idag' && !sheetOpen() && !document.querySelector('#overlay-root .overlay')) render();
 }, 30000);
 
 // Hämtar det som gjorts i widgeten, med Siri eller snabbvalen medan appen var stängd.
-async function drain() {
-  const events = await takeEvents();
-  if (!events.length) return false;
-  const { state, tab } = applyEvents(ctx.state, events);
-  if (state !== ctx.state) set(state, { silent: true });
-  if (tab) ctx.tab = tab;
-  return true;
+let drainQueue = Promise.resolve();
+function drain() {
+  const drainEvents = async () => {
+    if (ctx.storageError || ctx.restoring || !ctx.state.setupDone || !ctx.sched) return;
+    const events = await takeEvents();
+    if (!events.length) return;
+    const { state, tab } = applyEvents(ctx.state, events);
+    if (state !== ctx.state) set(state, { silent: true });
+    if (tab) ctx.tab = tab;
+    await acknowledgeEvents(events.map(event => event.id).filter(Boolean));
+  };
+  const pending = drainQueue.then(drainEvents);
+  drainQueue = pending.catch(console.error);
+  return pending;
 }
 
 async function resume() {
-  await drain();
+  try { await drain(); } catch (error) { console.error(error); }
   offset = new Date().getTimezoneOffset();
+  localDay = todayStr();
   if (!ctx.state.setupDone) { render(); return; }
   if (!sheetOpen() && !document.querySelector('#overlay-root .overlay')) render();
-  syncAll();
+  syncAll({ recheckCalendar: true });
 }
 onEvents(() => resume());
 document.addEventListener('visibilitychange', () => { if (!document.hidden) resume(); });
@@ -167,7 +194,9 @@ onTap(tab=>{
   }
   if(tab.startsWith('visit:')){
     go('schema');
-    if(ctx.state.setupDone) actions.prepare({id:tab.slice(6)});
+    const id = tab.slice(6);
+    if (ctx.state.appointments.some(visit => visit.id === id)) actions.prepare({ id });
+    else toast(tr('Besöket finns inte längre.', 'This visit no longer exists.'));
     return;
   }
   go(tab);
@@ -176,11 +205,22 @@ onTap(tab=>{
 // Statusraden får en tonad bakgrund när innehållet skrollas under den.
 window.addEventListener('scroll', () => document.body.classList.toggle('scrolled', window.scrollY > 8), { passive: true });
 
-applyLook(ctx.state.settings);
-onSystemModeChange(() => applyLook(ctx.state.settings));
-render();
-clearExports();
-drain().then((changed) => { if (changed) render(); if (ctx.state.setupDone) syncAll(); });
+async function start() {
+  ctx.restoring = true;
+  try {
+    const restored = await finishRestore(restoreMarker);
+    if (restored) {
+      ctx.state = restored;
+      ctx.storageError = null;
+    }
+  } catch (error) { ctx.storageError = error; }
+  finally { ctx.restoring = false; }
+  applyLook(ctx.state.settings);
+  onSystemModeChange(() => applyLook(ctx.state.settings));
+  render();
+  clearExports();
+  resume().catch(console.error);
+  plugin('SplashScreen')?.hide?.();
+}
 
-// Ta bort Capacitors startskärm när första skärmen är ritad.
-plugin('SplashScreen')?.hide?.();
+start();

@@ -1,16 +1,16 @@
 import { tr } from '../changes.js';
 import { seal, unseal } from '../vault.js';
-import { ctx, set, go, register } from '../core.js';
+import { ctx, set, go, register, syncAll } from '../core.js';
 import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js';
 import { permission, requestPermission, reschedule } from '../notify.js';
 import { isNative, clearExports, shareFile, blobToBase64, plugin } from '../native.js';
 import { buildReport } from '../report.js';
 import * as photos from '../photos.js';
 import * as store from '../store.js';
-import { todayStr, fmtDuration } from '../dates.js';
+import { todayStr, fmtDuration, validDay } from '../dates.js';
 import { breakFollowups } from '../routine.js';
 import { resetForm } from './setup.js';
-import { syncCalendar, removeCalendar } from '../device.js';
+import { syncCalendar, removeCalendar, clearDeviceEvents } from '../device.js';
 import { t, tn } from '../i18n.js';
 import { THEMES, applyLook, preview } from '../appearance.js';
 
@@ -166,6 +166,7 @@ function phoneSettings(s) {
     ${toggle('s-calendar',tr('Synka med Kalender','Sync with Calendar'),s.calendar,'data-calendar',{
       note:tr('Skenbyten och tandläkarbesök','Aligner changes and appointments')
     })}
+    ${s.calendarRemovalPending ? link('retry-calendar-removal', 'trash', tr('Försök ta bort kalendern igen', 'Retry calendar removal')) : ''}
     ${link('iphone-tips','grid',t('Widget, Siri och låsskärmen'))}`);
 }
 
@@ -233,7 +234,7 @@ export function onSettingChange(el) {
   }
   if (calendar != null) {
     const on = el.checked;
-    set((st) => ({ ...st, settings: { ...st.settings, calendar: on } }));
+    set((st) => ({ ...st, settings: { ...st.settings, calendar: on, calendarRemovalPending: !on } }));
     if (on) {
       syncCalendar(ctx.state, { force: true }).then((r) => {
         if (r.ok) toast(t('Bytesdagar och tandläkarbesök finns nu i kalendern'));
@@ -243,8 +244,7 @@ export function onSettingChange(el) {
         }
       });
     } else {
-      removeCalendar();
-      toast(t('Kalendern Brace Yourself är borttagen'));
+      finishCalendarRemoval().catch(console.error);
     }
     return;
   }
@@ -253,23 +253,32 @@ export function onSettingChange(el) {
   }
 }
 
+async function finishCalendarRemoval() {
+  const result = await removeCalendar();
+  if (result.ok) {
+    set(st => ({ ...st, settings: { ...st.settings, calendarRemovalPending: false } }));
+    toast(t('Kalendern Brace Yourself är borttagen'));
+  } else {
+    toast(tr('Synken är avstängd. Kalendern finns kvar. Försök igen eller ta bort den i Kalender.', 'Sync is off. The calendar remains. Try again or remove it in Calendar.'));
+  }
+}
+
 export function validateBackup(data) {
   const x = data?.state;
-  const validDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v)
-    && Number.isFinite(Date.parse(v)) && new Date(v).toISOString().slice(0,10) === v;
   if (data?.app !== 'braceyourself' || data.version !== 1 || !x?.setupDone ||
       !Array.isArray(data.photos) || !Array.isArray(x.phases) || !x.phases.length ||
       !Array.isArray(x.changes) || !x.changes.length || !Array.isArray(x.out) ||
       !Array.isArray(x.appointments) || !(x.settings?.wearGoal > 0 && x.settings.wearGoal <= 24) ||
-      !x.phases.every(p => Number.isInteger(p.count) && p.count > 0 && p.count <= 1000 &&
-        Number.isInteger(p.interval) && p.interval > 0 && p.interval <= 365)) throw Error('format');
+      !x.phases.every(p => store.validPhase([], p))) throw Error('format');
   const count = x.phases.reduce((n,p) => n + p.count, 0);
   if (count > 10000 || !x.changes.every(c => Number.isInteger(c.idx) && c.idx >= 0 && c.idx < count && validDay(c.date)
       && (c.plannedDate == null || validDay(c.plannedDate))) ||
       (x.plannedDates != null && (typeof x.plannedDates !== 'object' || Array.isArray(x.plannedDates) ||
         !Object.entries(x.plannedDates).every(([i,date]) => /^(0|[1-9]\d*)$/.test(i) && Number(i) < count && validDay(date)))) ||
+      !x.appointments.every(visit => visit && typeof visit.id === 'string' && validDay(visit.date) &&
+        (!visit.time || /^([01]\d|2[0-3]):[0-5]\d$/.test(visit.time))) ||
       !x.out.every(o => Number.isFinite(o.s) && (o.e == null || Number.isFinite(o.e) && o.e >= o.s)) ||
-      !data.photos.every(p => typeof p.id === 'string' && p.id && Number.isInteger(p.idx) &&
+      !data.photos.every(p => typeof p.id === 'string' && p.id && p.id !== photos.RESTORE_MARKER && Number.isInteger(p.idx) &&
         typeof p.data === 'string' && p.data.startsWith('data:image/jpeg;base64,')) ||
       new Set(data.photos.map(p => p.id)).size !== data.photos.length) throw Error('data');
   for(let i=1;i<x.out.length;i++){
@@ -311,6 +320,7 @@ export async function onRestore(el) {
     const next = validateBackup(data);
     // Kalenderbehörighet och kalenderkoppling är lokala för denna enhet.
     next.settings.calendar = ctx.state.settings.calendar;
+    next.settings.calendarRemovalPending = ctx.state.settings.calendarRemovalPending;
     next.settings.deferNotifications = !!ctx.state.settings.deferNotifications;
     const ok = await confirmSheet({ title: t('Läsa in säkerhetskopian?'), text: t`Från ${data.savedAt?.slice(0, 10) || '?'}, med ${data.photos?.length || 0} foton. Allt som finns i appen nu ersätts.`, ok: t('Läs in'), danger: true });
     if (!ok) return;
@@ -320,14 +330,26 @@ export async function onRestore(el) {
       await photos.loadImage(url);
       rows.push({ ...p, blob });
     }
-    const previous = ctx.state;
-    store.save(next);
-    try { await photos.importAll(rows); }
-    catch (error) { store.save(previous); throw error; }
+    ctx.restoring = true;
+    try {
+      const restoreId = store.queueRestore(next, !!ctx.storageError);
+      try { await photos.importAll(rows, restoreId); }
+      finally {
+        const restored = await store.finishRestore(photos.restoreMarker).catch(error => {
+          ctx.storageError = error;
+          ctx.render();
+          throw error;
+        });
+        if (restored) {
+          ctx.state = restored;
+          ctx.storageError = null;
+        }
+      }
+    } finally { ctx.restoring = false; }
     applyLook(next.settings);
-    set(next);
     toast(t('Säkerhetskopian är inläst'));
     go('idag');
+    syncAll();
   } catch (e) {
     console.error(e);
     toast(t('Filen gick inte att läsa'));
@@ -335,6 +357,7 @@ export async function onRestore(el) {
 }
 
 register({
+  'retry-calendar-removal': finishCalendarRemoval,
   privacy: () => {
     const title=tr('Integritetspolicy','Privacy policy');
     const sections=[
@@ -408,7 +431,13 @@ register({
   reset: async () => {
     const ok = await confirmSheet({ title: t('Radera allt?'), text: t('Schema, bärtid, anteckningar och alla foton tas bort från telefonen. Det går inte att ångra.'), ok: t('Radera allt'), danger: true });
     if (!ok) return;
-    if (ctx.state.settings.calendar) await removeCalendar();
+    const calendar = await removeCalendar();
+    if (!calendar.ok && !await confirmSheet({
+      title: tr('Kalendern finns kvar', 'The calendar remains'),
+      text: tr('Vill du ändå radera uppgifterna i appen? Du kan ta bort kalendern i iPhones Kalender.', 'Delete the data in the app anyway? You can remove the calendar in iPhone Calendar.'),
+      ok: tr('Radera uppgifterna i appen', 'Delete app data'), danger: true,
+    })) return;
+    await clearDeviceEvents();
     await photos.clearAll();
     await clearExports();
     store.clear();

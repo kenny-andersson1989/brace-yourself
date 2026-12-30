@@ -2,13 +2,26 @@
 
 const pad = (n) => String(n).padStart(2, '0');
 
-export const toDateStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const toDateStr = (d) => `${String(d.getFullYear()).padStart(4, '0')}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export const todayStr = (now = new Date()) => toDateStr(now);
 
 export function parseDate(s) {
   const [y, m, d] = s.split('-').map(Number);
-  return new Date(y, m - 1, d);
+  const date = new Date(0);
+  date.setHours(0, 0, 0, 0);
+  date.setFullYear(y, m - 1, d);
+  return date;
+}
+
+export function validDay(date) {
+  return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+    Number.isFinite(Date.parse(date)) && new Date(date).toISOString().slice(0, 10) === date;
+}
+
+export function validLocalTime(date, time) {
+  return validDay(date) && /^([01]\d|2[0-3]):[0-5]\d$/.test(time) &&
+    toDateStr(at(date, time)) === date && fmtTime(at(date, time)) === time;
 }
 
 export function addDays(s, n) {

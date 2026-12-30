@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { plan, reschedule } from '../www/js/notify.js';
+import { plan, reschedule, reminderStatus } from '../www/js/notify.js';
 import { applyEvents } from '../www/js/device.js';
 import { defaults, setup } from '../www/js/store.js';
 import { todayStr, addDays, at } from '../www/js/dates.js';
@@ -38,7 +38,8 @@ test('rengöring morgon och kväll på de valda tiderna', () => {
   const st = base();
   st.settings.cleanTimes = ['06:45', '22:15'];
   const c = plan(st, new Date()).filter((n) => n.kind === 'clean');
-  assert.ok(c.length >= 18);
+  assert.equal(c.length, 2);
+  assert.ok(c.every(n => n.repeats === 'daily'));
   const times = new Set(c.map((n) => n.at.toTimeString().slice(0, 5)));
   assert.deepEqual([...times].sort(), ['06:45', '22:15']);
 });
@@ -114,11 +115,8 @@ test('lokal morgontid och samma pausslut efter ett tidszonsbyte', async t => {
       process.env.TZ = tz;
       await reschedule(st);
       const morning = scheduled.find(n => n.schedule.on?.hour === 7);
-      // At 07:00 in New York the morning reminder is already due; use tomorrow.
-      const day = [2027,1,1];
-      assert.deepEqual(morning.schedule.on, {
-        year:day[0], month:day[1], day:day[2], hour:7, minute:0, second:0,
-      });
+      assert.deepEqual(morning.schedule.on, { hour:7, minute:0, second:0 });
+      assert.equal(morning.repeat, true);
       const pause = scheduled.find(n => n.id > 9000);
       assert.equal(+pause.schedule.at, now + 30*60000);
       assert.equal(pause.schedule.on, undefined);
@@ -184,4 +182,30 @@ test('tuggkuddar är valfria och påminns en gång per dag efter det registrerad
   assert.deepEqual(chewies(), []);
   st.settings.remind.chewies = true;
   assert.deepEqual(chewies().map(n => n.at), [at('2027-01-05','13:00'),at('2027-01-06','08:00')]);
+});
+
+
+test('misslyckad synk rensar inte väntande påminnelser och går att göra om', async () => {
+  const calls = [];
+  let fail = true;
+  const LocalNotifications = {
+    checkPermissions: async () => ({ display: 'granted' }),
+    getPending: async () => ({ notifications: [{ id: 8 }] }),
+    schedule: async ({ notifications }) => {
+      calls.push(notifications.map(n => n.id));
+      if (fail) throw new Error('test failure');
+    },
+    cancel: async ({ notifications }) => calls.push(notifications),
+  };
+  globalThis.window = { Capacitor: { isNativePlatform: () => true, Plugins: { LocalNotifications } } };
+  try {
+    await reschedule(base());
+    assert.equal(reminderStatus(), 'failed');
+    assert.equal(calls.length, 1);
+    fail = false;
+    await reschedule(base());
+    assert.deepEqual(calls[0], calls[1]);
+    assert.deepEqual(calls[2], [{ id: 8 }]);
+    assert.equal(reminderStatus(), 'synced');
+  } finally { delete globalThis.window; }
 });

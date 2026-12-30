@@ -259,7 +259,7 @@ export default {
   'Byt nu': 'Switch now',
   'Behåll längre': 'Keep longer',
   'Tappad eller trasig': 'Lost or broken',
-  'Hoppa till skena': 'Jump to aligner',
+  'Byt till en annan skena': 'Switch to another aligner',
   'Inga inbokade besök. Lägg till kontroller hos tandläkaren så påminner appen dagen innan.': 'No appointments booked. Add your dentist check-ups and the app reminds you the day before.',
   'Tidigare besök ({0})': 'Past appointments ({0})',
   'Alla skenor': 'All aligners',

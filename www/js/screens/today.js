@@ -13,7 +13,7 @@ import { nextVisit } from '../calendar.js';
 import * as wear from '../wear.js';
 import { keepLonger, keepUntil, resume } from '../schedule.js';
 import { glassRing, mountRing, tickRing } from '../wearRing.js';
-import { plan, reschedule } from '../notify.js';
+import { plan, reschedule, reminderStatus } from '../notify.js';
 import { isNative, haptic } from '../native.js';
 import { t, tn } from '../i18n.js';
 
@@ -63,7 +63,7 @@ function upcoming(st, s, now) {
   if (change) {
     const evening = s.next.plannedStart === today && st.settings.changeTime >= '17:00' &&
       +at(today, st.settings.changeTime) > now;
-    caption = evening ? t`Byt till skena ${s.next.idx + 1} ikväll` : s.changeDue
+    caption = s.overdueDays ? tr(`Försenat byte till skena ${s.next.idx + 1}`, `Switch to aligner ${s.next.idx + 1} overdue`) : evening ? t`Byt till skena ${s.next.idx + 1} ikväll` : s.changeDue
       ? t`Dags att byta till skena ${s.next.idx + 1}` : t`Nästa byte ${relDays(s.daysToChange)}`;
   }
   return `<section class="overview-events" aria-label="${tr('Kommande','Upcoming')}">
@@ -147,6 +147,7 @@ function wearCard(st, s) {
     ${o?`<div class="between small"><div class="pause-forecast"><span data-projection class="soft">${b?.night?tr('Rengör skenan · ','Clean aligner · '):''}${b ? b.finish>now ? tr('Efter pausen · ','After break · ')+projection(st,b.finish) : t('Sätt i skenan igen.') : hint}</span>
       <small>${tr('Med +5 min','With +5 min')} · ${extension}</small></div>
       <button class="pill extend" data-act="extend-break">+5 min</button></div>`:''}
+    <button class="plain timeline-link" data-act="timeline">${tr('Dagens tidslinje','Today’s timeline')} ${icon('chevron',14)}</button>
     ${upcoming(st, s, now)}
     <button class="btn block" data-act="${o?'put-in':'take-out'}">${icon(o?'check':'timer',19)} ${o?t('Sätt i skenan'):t('Ta ut skenan')}</button>
   </section>`;
@@ -202,7 +203,7 @@ function retainer() {
       </div>
       <button class="btn block" data-act="retainer-night">${nights[today] ? t('Ångra för i natt') : t('Jag har retainern i natt')}</button>
     </section>
-    <section class="card tight"><p class="small muted">${t`Retainerfas sedan ${esc(fmtLong(st.retainer.since))}. Ändra tiden under Inställningar.`}</p></section>`;
+    <section class="card tight"><p class="small muted">${t`Retainerfas sedan ${esc(fmtLong(st.retainer.since))}. Ändra tiden under Inställningar.`}</p><button class="btn ghost" data-act="end-retainer">${tr('Återgå till skenbehandling','Return to aligner treatment')}</button></section>`;
 }
 
 export function mounted({first}={}) {
@@ -261,12 +262,15 @@ register({
   },
   'clean-tips': () => cleanSheet(),
   upcoming: () => {
+    const status = reminderStatus();
     // Det som upprepas (rengöring, tid ute) visas bara två gånger var, så att resten syns.
     const seen = {};
     const list = plan(ctx.state).filter((n) => !['clean', 'out', 'chewies', 'retainer'].includes(n.kind) || (seen[n.kind] = (seen[n.kind] || 0) + 1) <= 2).slice(0, 12);
     openSheet(`
       <h2 class="h2">${t('Kommande påminnelser')}</h2>
       ${!isNative() ? `<p class="small" style="color:var(--warn)">${t('Påminnelser skickas bara i iPhone-appen.')}</p>` : ''}
+      ${status === 'denied' ? `<p class="small soft">${tr('Notiser är avstängda i iPhones inställningar.', 'Notifications are turned off in iPhone Settings.')}</p>` : ''}
+      ${status === 'failed' ? `<p class="small soft">${tr('Påminnelserna kunde inte uppdateras. Appen försöker igen när du öppnar den.', 'Could not update reminders. The app will retry when you open it.')}</p>` : ''}
       ${list.length ? `<div class="list">${list.map((n) => `<div><span class="num small muted" style="width:92px;flex-shrink:0">${esc(fmtDay(todayStr(n.at)))}<br>${fmtTime(n.at.getTime())}</span><span><span class="title" style="display:block;font-size:14px">${esc(n.title)}</span><span class="small muted">${esc(n.body)}</span></span></div>`).join('')}</div>` : `<p class="muted">${t('Inga påminnelser är inlagda.')}</p>`}
       <button class="btn ghost block" data-act="go-settings">${t('Ändra påminnelser')}</button>`, { label: t('Kommande påminnelser') });
   },
@@ -276,9 +280,18 @@ register({
     document.getElementById('reminders')?.scrollIntoView({block:'start'});
   },
   'start-retainer': async () => {
-    const ok = await confirmSheet({ title: t('Starta retainerfasen?'), text: t('Appen påminner dig varje kväll om att sätta i retainern. Schemat för skenorna finns kvar.'), ok: t('Starta') });
+    const early = !ctx.sched?.finished;
+    const ok = await confirmSheet({ title: early ? tr('Starta retainerfasen i förtid?', 'Start the retainer phase early?') : t('Starta retainerfasen?'),
+      text: early ? tr('Starta tidigt om din tandläkare har rekommenderat det. Bytespåminnelser pausas.', 'Start early if your dentist recommended it. Switch reminders are paused.')
+        : t('Appen påminner dig varje kväll om att sätta i retainern. Schemat för skenorna finns kvar.'), ok: t('Starta') });
     if (!ok) return;
     set((st) => ({ ...st, retainer: { since: todayStr(), time: '21:30' }, retainerNights: st.retainerNights || {} }));
+  },
+  'end-retainer': async () => {
+    if (!(await confirmSheet({ title: tr('Återgå till skenbehandling?', 'Return to aligner treatment?'),
+      text: tr('Ditt skenschema visas igen. Registrerade retainernätter sparas.', 'Your aligner schedule returns. Logged retainer nights are kept.'),
+      ok: tr('Återgå', 'Return') }))) return;
+    set(st => ({ ...st, retainer: null, retainerPeriods: [...(st.retainerPeriods || []), { since: st.retainer.since, until: todayStr() }] }));
   },
   'retainer-night': () => {
     const today = todayStr();

@@ -82,3 +82,21 @@ test('enskild kalenderexport och synk använder samma klinikuppgifter även för
   assert.equal(event.notes, 'Anna Lind\nTandvård\n01234\nHämta skenor');
   assert.deepEqual(calendarEvents({ ...base(), appointments: [visit] }).find(e => e.id === 'besok-v'), event);
 });
+
+
+test('köade åtgärder har beständig identitet och spelas inte upp igen', () => {
+  const state = base();
+  const now = Date.now();
+  const events = [{ id: 'one', t: 'out', at: now }, { id: 'two', t: 'in', at: now + 120000 }];
+  const first = applyEvents(state, events).state;
+  assert.equal(first.out.length, 1);
+  assert.deepEqual(first.deviceEventIds, ['one', 'two']);
+  assert.equal(applyEvents(first, events).state, first);
+});
+
+test('kalendern och widgeten visar inga nya bytesdatum under behandlingspaus', () => {
+  const st = { ...base(), pause: { since: todayStr() }, appointments: [{ id: 'one', date: todayStr() }] };
+  assert.deepEqual(calendarEvents(st).map(event => event.id), ['besok-one']);
+  assert.equal(payload(st).next, null);
+  assert.equal(payload(st).treatmentPaused, true);
+});

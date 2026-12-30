@@ -68,6 +68,8 @@ export function toast(msg, undo) {
 // --- Ark nerifrån. html kan innehålla knappar med data-act; de hanteras av appens vanliga klickhanterare. ---
 export function openSheet(html, { label = t('Dialog'), onClose } = {}) {
   const root = document.getElementById('sheet-root');
+  if (!root.firstElementChild) sheetTrigger = document.activeElement;
+  setBackgroundInert(true);
   root.innerHTML = `<div class="sheet-wrap" data-sheet-bg><div class="sheet" role="dialog" aria-modal="true" tabindex="-1" aria-label="${esc(label)}"><div class="grab"></div>${html}</div></div>`;
   const wrap = root.firstElementChild;
   wrap.addEventListener('click', (e) => { if (e.target === wrap) closeSheet(); });
@@ -75,11 +77,33 @@ export function openSheet(html, { label = t('Dialog'), onClose } = {}) {
   // Arket får fokus, inte första fältet: på iPhone skulle tangentbordet annars dyka upp direkt.
   const sheet = wrap.querySelector('.sheet');
   syncBackground();
-  setTimeout(() => sheet.focus({ preventScroll: true }), 50);
+  sheet.focus({ preventScroll: true });
+  sheet.addEventListener('keydown', event => {
+    if (event.key !== 'Tab') return;
+    const items = [...sheet.querySelectorAll('button, input, select, textarea, a[href], [tabindex="0"]')]
+      .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+    if (!items.length) { event.preventDefault(); return; }
+    const first = items[0], last = items.at(-1), active = document.activeElement;
+    if (event.shiftKey ? active === first || active === sheet : active === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  });
   dragToClose(sheet);
   return sheet;
 }
 let sheetClose = null;
+let sheetTrigger = null;
+
+function setBackgroundInert(hidden) {
+  for (const id of ['view', 'tabs', 'overlay-root']) {
+    const element = document.getElementById(id);
+    element.inert = hidden;
+    element.toggleAttribute('data-sheet-inert', hidden);
+    if (hidden) element.setAttribute('aria-hidden', 'true');
+    else element.removeAttribute('aria-hidden');
+  }
+}
 
 // Dra arket nedåt för att stänga det, som på iPhone. Bara när arket är skrollat högst upp.
 function dragToClose(sheet) {
@@ -97,13 +121,17 @@ function dragToClose(sheet) {
     if (y0 == null) return;
     y0 = null;
     sheet.style.transition = 'transform .2s';
-    if (dy > 110) { sheet.style.transform = 'translateY(100%)'; setTimeout(closeSheet, 180); }
+    if (dy > 110) { sheet.style.transform = 'translateY(100%)'; setTimeout(() => { if (sheet.isConnected) closeSheet(); }, 180); }
     else sheet.style.transform = '';
   });
 }
 export function closeSheet() {
   document.getElementById('sheet-root').innerHTML = '';
   const f = sheetClose; sheetClose = null;
+  const trigger = sheetTrigger; sheetTrigger = null;
+  setBackgroundInert(false);
+  if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+  else document.getElementById('view').focus({ preventScroll: true });
   f?.();
   syncBackground();
 }
