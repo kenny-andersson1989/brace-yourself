@@ -36,10 +36,8 @@ export function render() {
   if (!s) return '';
   return `
     <header class="top-bar overview-top">
-      <div class="current-aligner">
-        <h1>${t('Skena')} ${s.curIdx+1}</h1>
-        ${s.paused || s.finished || !s.next ? treatmentStatus(s) : ''}
-      </div>
+      <h1 class="sr-only">${t('Överblick')}</h1>
+      ${s.paused || s.finished || !s.next ? treatmentStatus(s) : ''}
       <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button>
     </header>
     ${wearCard(st, s)}`;
@@ -147,7 +145,6 @@ function wearCard(st, s) {
     ${o?`<div class="between small"><div class="pause-forecast"><span data-projection class="soft">${b?.night?tr('Rengör skenan · ','Clean aligner · '):''}${b ? b.finish>now ? tr('Efter pausen · ','After break · ')+projection(st,b.finish) : t('Sätt i skenan igen.') : hint}</span>
       <small>${tr('Med +5 min','With +5 min')} · ${extension}</small></div>
       <button class="pill extend" data-act="extend-break">+5 min</button></div>`:''}
-    <button class="plain timeline-link" data-act="timeline">${tr('Dagens tidslinje','Today’s timeline')} ${icon('chevron',14)}</button>
     ${upcoming(st, s, now)}
     <button class="btn block" data-act="${o?'put-in':'take-out'}">${icon(o?'check':'timer',19)} ${o?t('Sätt i skenan'):t('Ta ut skenan')}</button>
   </section>`;

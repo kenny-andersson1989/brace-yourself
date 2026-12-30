@@ -49,13 +49,11 @@ function supplyRow(s, supply) {
   if (ctx.state.retainer) return '';
   const label = !supply ? tr('Skenor hemma: ej angivet', 'Aligners at home: not set')
     : supply.first > supply.last || s.finished ? tr('Inga kommande skenor hemma', 'No upcoming aligners at home')
-    : tr('Hemma: skena ', 'At home: aligner ') + supply.first + (supply.first < supply.last ? '–' + supply.last : '');
+    : tr('Hemma: ', 'At home: ') + supply.first + (supply.first < supply.last ? '–' + supply.last : '');
   const low = supply && !s.finished && supply.last < s.total && supply.left <= ctx.state.settings.reorderAt;
   return `<div class="supply-row small">
     ${icon('home', 16)}
-    <div><span>${label}</span>
-      ${low ? `<p class="supply-hint soft">${supply.left} ${tr('kommande skenor kvar hemma · Kontakta tandläkare om fler skenor', 'upcoming aligners left at home · Contact your dentist for more aligners')}</p>` : ''}
-    </div>
+    <span>${label}${low ? `<span class="soft"> · ${supply.left} ${tr('extra · Ring tandläkaren', 'spare · Call dentist')}</span>` : ''}</span>
     <button class="plain" data-act="supply-edit">${supply ? tr('Ändra', 'Edit') : tr('Ange', 'Set')}</button>
   </div>`;
 }
@@ -73,9 +71,7 @@ export function render() {
   const progress=Math.floor(100*s.progress);
   const days=Math.max(0,diffDays(todayStr(),s.finishDate));
   const context = journeyContext(s, days);
-  return `<header class="top-bar">
-      <div class="current-aligner"><h1>${t('Skena')} ${s.curIdx + 1}</h1></div>
-    </header>
+  return `<h1 class="sr-only">${t('Min resa')}</h1>
     <div class="journey-model">
       ${trayView(idx+1,aligner(),s.progress)}
       <div class="tray-bar"><div class="seg" role="group" aria-label="${tr('Käke','Jaw')}">
@@ -88,6 +84,9 @@ export function render() {
       <div class="route"><i style="width:${progress}%"></i></div><b class="num">${progress}%</b>
     </div>
     <section class="journey-steps">
+      ${s.next && !s.paused && !ctx.state.retainer ? `<div class="upcoming-row journey-next">
+        ${icon('tooth', 16)}<span>${t('Nästa byte')}</span><b>${esc(fmtDay(s.next.plannedStart))}</b>
+      </div>` : ''}
       ${supplyRow(s, supply)}
       ${s.total>size?`<div class="between">
         <button class="iconbtn" data-act="trip-date" data-i="${start-1}" ${start===0?'disabled':''} aria-label="${tr('Föregående skenor','Previous aligners')}">‹</button>

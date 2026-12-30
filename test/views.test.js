@@ -25,9 +25,9 @@ test('Överblick öppnar tidslinjen via ringen och Min resa saknar veckokort äv
   assert.match(html,/class="dial-link" data-act="timeline"/);
   assert.doesNotMatch(html,/week-day|pause-options|correct-return/);
   assert.doesNotMatch(journey.render(),/week-strip|Senaste veckan/);
-  assert.doesNotMatch(html,/day-strip|Överblick<\/h1>|<h2>Kommande|stroke-dasharray="1 9/);
+  assert.doesNotMatch(html,/day-strip|timeline-link|<h2>Kommande|stroke-dasharray="1 9/);
   assert.match(html,/class="dial-link"[^]*class="dial-budget"[^]*data-act="take-out"/);
-  assert.match(html,/Skena 33<\/h1>/);
+  assert.doesNotMatch(html,/Skena 33<\/h1>/);
   assert.doesNotMatch(html,/Skena 33 \/ 70/);
   assert.doesNotMatch(html,/data-act="appt-edit"/);
   assert.doesNotMatch(html, /data-act="(?:routines|journal|journey|shortcuts)"/);
@@ -42,7 +42,7 @@ test('en lång behandling visar aktuell grupp och en separat kalender', () => {
   const month = calendar.render();
   assert.match(month, /<h1><button class="plain" data-act="year"/);
   assert.doesNotMatch(month, /calendar-preview|data-act="agenda"/);
-  assert.match(html, /<header class="top-bar">/);
+  assert.doesNotMatch(html, /<header class="top-bar">/);
   assert.doesNotMatch(html, /data-act="history"|>Anteckna/);
   assert.doesNotMatch(month, /data-act="journey"|clear-aligner.png/);
 });
@@ -89,11 +89,13 @@ test('Min resa markerar anteckningar på rätt skena och anpassar antalet rader'
   } finally {delete globalThis.matchMedia;}
 });
 
-test('kalendern visar tanden och skennumret även när bytesdagen har ett besök', () => {
+test('kalendern visar datumet i tanden samt skennummer och besök vid ett byte idag', () => {
   treatment();
   ctx.state.appointments = [{id:'one',date:todayStr(),time:'14:30'}];
   const html = calendar.render();
-  assert.ok(html.includes(icon('tooth', 15, 2) + '<b class="tray-number">33</b><span class="visit-icon">'+icon('dentist',16)+'</span>'));
+  assert.ok(html.includes(`aria-current="date">
+      <span class="cal-digit cal-tooth">${icon('tooth',26,1.5)}<span>${Number(todayStr().slice(-2))}</span></span>`));
+  assert.ok(html.includes('<b class="tray-number">33</b><span class="visit-icon">'+icon('dentist',16)+'</span>'));
   assert.match(html,/Byte till skena 33, Tandläkarbesök/);
 });
 
@@ -177,14 +179,15 @@ test('Vald skena visar sina egna markeringar och byter till käken med besvär',
 });
 
 
-test('Min resa visar aktuell skena i rubriken och öppnar skenor från listan', async()=>{
+test('Min resa visar nästa byte ovanför skenor hemma och öppnar skenor från listan', async()=>{
   const {actions}=await import('../www/js/core.js');
   treatment();
   journey.leave();
   try {
     const initial=journey.render();
-    assert.match(initial,/<div class="current-aligner"><h1>Skena 33<\/h1>/);
-    assert.doesNotMatch(initial,/Nästa byte|Faktiskt bytesdatum|Ändra datum/);
+    assert.match(initial,/class="upcoming-row journey-next"/);
+    assert.match(initial,/Nästa byte[^]*class="supply-row/);
+    assert.doesNotMatch(initial,/Skena 33<\/h1>|Faktiskt bytesdatum|Ändra datum/);
     assert.match(initial,/data-act="tray-details" aria-haspopup="dialog"/);
     actions['trip-date']({i:'34'});
     const future=journey.render();
@@ -198,7 +201,7 @@ test('översikten visar en rad med nästa schemalagda byte under ringen',()=>{
   treatment();
   ctx.state.extra[32]=2;
   const html=today.render();
-  assert.match(html,/Skena 33<\/h1>/);
+  assert.doesNotMatch(html,/Skena 33<\/h1>/);
   const date = fmtDay(addDays(todayStr(),9));
   assert.ok(html.includes(`${icon('tooth',18)}<span>Nästa byte om 9 dagar</span>`));
   assert.match(html,/class="dial-link"[^]*class="overview-events"[^]*Nästa byte[^]*data-act="take-out"/);

@@ -21,19 +21,25 @@ const assert = require('node:assert/strict');
         go('logg');
       });
 
-      const heading = page.locator('#view .current-aligner h1');
-      assert.equal(await heading.textContent(), 'Skena 8');
-      assert.equal(await page.locator('#view').getByText('Nästa byte', { exact: true }).count(), 0);
-      const journeyPosition = await heading.evaluate(el => [el.offsetLeft, el.offsetTop, getComputedStyle(el).fontSize]);
+      assert.equal(await page.locator('#view h1').textContent(), 'Min resa');
+      assert.equal(await page.locator('.journey-next + .supply-row').count(), 1);
       await page.locator('[data-tab="idag"]').click();
-      assert.equal(await heading.textContent(), 'Skena 8');
-      assert.deepEqual(await heading.evaluate(el => [el.offsetLeft, el.offsetTop, getComputedStyle(el).fontSize]), journeyPosition);
+      assert.equal(await page.locator('#view h1').textContent(), 'Överblick');
+      assert.equal(await page.locator('[data-act="timeline"]').count(), 1);
+      await page.locator('.dial-link').click();
+      assert.ok(await page.locator('.sheet').isVisible());
+      await page.keyboard.press('Escape');
+      await page.locator('[data-tab="schema"]').click();
+      const tooth = page.locator('.cal-day[aria-current="date"] .cal-tooth');
+      assert.equal(await tooth.locator('svg').count(), 1);
+      assert.equal(await tooth.locator('span').textContent(), String(new Date().getDate()));
+      assert.equal(await tooth.evaluate(el => getComputedStyle(el).outlineStyle), 'solid');
       await page.locator('[data-tab="logg"]').click();
 
       const jawBelowModel = await page.locator('.journey-model').evaluate(container => {
         const model = container.querySelector('.tray-stage').getBoundingClientRect();
         const jaw = container.querySelector('.tray-bar').getBoundingClientRect();
-        return model.height >= 150 && Math.abs(model.bottom - jaw.top) <= 1;
+        return model.height >= 135 && Math.abs(model.bottom - jaw.top) <= 1;
       });
       assert.ok(jawBelowModel);
       await page.locator('[data-jaw="lower"]').click();
@@ -44,8 +50,12 @@ const assert = require('node:assert/strict');
       await supply.getByRole('button', { name: 'Ange' }).click();
       await page.locator('#supply-last').selectOption('8');
       await page.locator('[data-supply-save]').click();
-      assert.match(await supply.textContent(), /Hemma: skena 8/);
-      assert.match(await supply.locator('.supply-hint').textContent(), /0 kommande skenor kvar hemma · Kontakta tandläkare/);
+      assert.match(await supply.textContent(), /Hemma: 8 · 0 extra · Ring tandläkaren/);
+      assert.ok(await supply.locator(':scope > span').evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return new Set([...range.getClientRects()].map(rect => rect.top)).size === 1;
+      }));
       assert.equal(await supply.locator('> svg').count(), 1);
       const current = page.locator('.trip-grid [aria-current="step"]');
       assert.equal(await current.textContent(), '8');

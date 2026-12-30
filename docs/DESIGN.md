@@ -9,7 +9,7 @@
 ## Bygg vidare på befintligt gränssnitt
 - Navigation: Överblick, Kalender, Foton, Min resa, Inställningar. Bevara befintliga interna flik-ID:n, navigation och fokus.
 - Återanvänd `www/js/ui.js` för ikon, sheet, toast och bekräftelse; CSS-klasser som `.card`, `.btn`, `.btn.ghost`, `.chip`, `.row` och `.seg`. Lägg inte till ny komponent eller global styling om en lokal ändring räcker.
-- Visa viktig information tydligt och utan onödig upprepning. I Min resa är vald skena inte nödvändigtvis den aktuella. Placera rubriken för aktuell skena på samma plats som i Överblick. När någon väljer en skena, markera valet i listan och öppna detaljer med rätt datumfält.
+- Visa viktig information tydligt och utan onödig upprepning. I Min resa är vald skena inte nödvändigtvis den aktuella. Visa nästa byte vid informationen om skenor hemma. När någon väljer en skena, markera valet i listan och öppna detaljer med rätt datumfält.
 - Primära handlingar ska vara tydliga och tillgängliga. Bevara paushjulet, haptik, återkoppling och möjligheten att sätta i/ta ut skenan utanför appen.
 
 ## Rörelse, layout och tillgänglighet

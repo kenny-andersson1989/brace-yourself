@@ -257,10 +257,10 @@ function calendarCard(st, s) {
     const event = change ? (ev.plannedChange && d < today ? tr(`Försenat byte till skena ${ev.change + 1}`, `Switch to aligner ${ev.change + 1} overdue`) : t`Byte till skena ${ev.change + 1}`) : ev.finish ? t('Sista skenan klar') : '';
     const visit = ev.appts.length ? t('Tandläkarbesök') : '';
     const label = [fmtLong(d), event, visit, statusLabel(ds)].filter(Boolean).join(', ');
-    const symbol = change ? icon('tooth', 15, 2) : ev.finish ? icon('check',16) : '';
+    const symbol = !change && ev.finish ? icon('check',16) : '';
     const weekend = [0,6].includes(parseDate(d).getDay());
     return `<div class="cal-cell"><button class="${cls} ${change?'swap-date':''} ${weekend?'weekend':''}" data-act="cal-day" data-d="${d}" aria-label="${esc(label)}" ${d===today?'aria-current="date"':''}>
-      <span class="cal-digit">${parseDate(d).getDate()}</span>
+      <span class="cal-digit${change ? ' cal-tooth' : ''}">${change ? icon('tooth', 26, 1.5) : ''}<span>${parseDate(d).getDate()}</span></span>
       <span class="cal-mark" aria-hidden="true">${symbol}${change ? `<b class="tray-number">${ev.change + 1}</b>` : ''}${visit?`<span class="visit-icon">${icon('dentist',16)}</span>`:''}</span>
     </button></div>`;
   }).join('');
