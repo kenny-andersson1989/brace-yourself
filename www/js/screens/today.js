@@ -34,13 +34,7 @@ export function render() {
   if (st.retainer) return retainer();
   const s = ctx.sched;
   if (!s) return '';
-  return `
-    <header class="top-bar overview-top">
-      <h1 class="sr-only">${t('Överblick')}</h1>
-      ${s.paused || s.finished || !s.next ? treatmentStatus(s) : ''}
-      <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button>
-    </header>
-    ${wearCard(st, s)}`;
+  return wearCard(st, s);
 }
 
 register({
@@ -133,15 +127,25 @@ function wearCard(st, s) {
   const extendedEnd = Math.max(now,b?.finish||0)+300000;
   const extension = !due && firstDay ? tr('Paus till ','Break until ')+fmtTime(extendedEnd) : o ? goalText(st,extendedEnd,now) : '';
   const hint = !due && firstDay ? tr('Första dagen · ','First day · ')+fmtDuration(remaining(st,now).left)+tr(' paustid kvar',' break time left') : !due ? tr('Ingen paustid kvar','No break time left') : due>=parseDate(addDays(today,1)).getTime() ? tr('Målet är nått','Goal reached') : tr('Sätt tillbaka senast ','Put back by ')+fmtTime(due);
+  const showStatus = s.paused || s.finished || !s.next;
+  const header = `<header class="top-bar overview-top${showStatus ? '' : ' overview-top-floating'}">
+      <h1 class="sr-only">${t('Överblick')}</h1>
+      ${showStatus ? treatmentStatus(s) : ''}
+      <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button>
+    </header>`;
   return `<section class="dial-card ${o?'outside':''}">
-    <button class="dial-link" data-act="timeline" title="${t('Visa dagens tidslinje')}">
-      ${glassRing({at:now,worn:d.worn,goal,clock:{since:st.wearSince,out:st.out.map(p=>[p.s,p.e??null])},start:o?.s||0,finish:b?.finish||0,interval:st.settings.outMinutes*60000})}
-      <span class="dial-text"><span class="date-kicker">${b?(now>=b.finish?t('Pausen är slut'):tr('Paus kvar','Break remaining')):o?t('Skenan är ute'):t('Bärtid idag')}</span>
-      <strong class="num" ${b?'data-finish="'+b.finish+'"':o?'data-elapsed="'+o.s+'"':''}>${b?countdown(b.finish,now):o?clock(now-o.s):fmtDuration(d.worn,{short:true})}</strong>
-      <span class="small soft">${b?tr('Paus till ','Break until ')+fmtTime(b.finish):o?t`sedan ${fmtTime(o.s)}`:tr('av ','of ')+fmtDuration(goal)}</span>
-      ${b?`<span class="dial-eta">${tr('Ute sedan ','Out since ')+fmtTime(o.s)}</span>`:''}
-      ${o?'':`<span class="dial-budget">${tr('Paustid kvar idag','Break time left today')}: <span class="num">${fmtDuration(remaining(st,now).left)}</span></span>`}</span>
-    </button>
+    ${showStatus ? header : ''}
+    <div class="overview-dial">
+      ${!showStatus ? header : ''}
+      <button class="dial-link" data-act="timeline" title="${t('Visa dagens tidslinje')}">
+        ${glassRing({at:now,worn:d.worn,goal,clock:{since:st.wearSince,out:st.out.map(p=>[p.s,p.e??null])},start:o?.s||0,finish:b?.finish||0,interval:st.settings.outMinutes*60000})}
+        <span class="dial-text"><span class="date-kicker">${b?(now>=b.finish?t('Pausen är slut'):tr('Paus kvar','Break remaining')):o?t('Skenan är ute'):t('Bärtid idag')}</span>
+        <strong class="num" ${b?'data-finish="'+b.finish+'"':o?'data-elapsed="'+o.s+'"':''}>${b?countdown(b.finish,now):o?clock(now-o.s):fmtDuration(d.worn,{short:true})}</strong>
+        <span class="small soft">${b?tr('Paus till ','Break until ')+fmtTime(b.finish):o?t`sedan ${fmtTime(o.s)}`:tr('av ','of ')+fmtDuration(goal)}</span>
+        ${b?`<span class="dial-eta">${tr('Ute sedan ','Out since ')+fmtTime(o.s)}</span>`:''}
+        ${o?'':`<span class="dial-budget">${tr('Paustid kvar idag','Break time left today')}: <span class="num">${fmtDuration(remaining(st,now).left)}</span></span>`}</span>
+      </button>
+    </div>
     ${o?`<div class="between small"><div class="pause-forecast"><span data-projection class="soft">${b?.night?tr('Rengör skenan · ','Clean aligner · '):''}${b ? b.finish>now ? tr('Efter pausen · ','After break · ')+projection(st,b.finish) : t('Sätt i skenan igen.') : hint}</span>
       <small>${tr('Med +5 min','With +5 min')} · ${extension}</small></div>
       <button class="pill extend" data-act="extend-break">+5 min</button></div>`:''}
