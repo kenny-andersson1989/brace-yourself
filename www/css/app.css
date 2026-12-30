@@ -795,6 +795,7 @@ body:has(#view[data-page]) { min-height:100dvh }
 :is(.upcoming-row,.pause-link) :is(svg,b) { flex:none; white-space:nowrap }
 .upcoming-row span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
 .aligner-change span { white-space:normal }
+.aligner-change.highlight { padding-inline:10px; border-radius:12px; background:var(--teal); font-weight:600 }
 :is(.upcoming-row,.pause-link) b { display:flex; align-items:center; gap:7px; font-weight:500; color:var(--text) }
 :is(.upcoming-row,.pause-link) b::before {
   content:''; width:3px; height:3px; border-radius:50%; background:var(--muted); opacity:.8
@@ -1000,6 +1001,8 @@ input[type=time].pref-value { width:104px; -webkit-appearance:none; appearance:n
 .journey-dates { display:grid; gap:4px; text-align:left }
 .journey-date-row { display:flex; align-items:baseline; justify-content:space-between; gap:8px; line-height:1.35 }
 .journey-date-row b { color:var(--accent); font-weight:600; text-align:right; flex-shrink:0 }
+.journey-edit-date { display:flex; align-items:center; gap:6px; align-self:flex-start; min-height:44px; color:var(--accent); font-size:12px }
+.sheet [data-recalculate] { padding:8px 12px; height:auto; min-height:48px; white-space:normal; text-align:center }
 .journey-context { font-size:clamp(11px,3.2vw,13px); line-height:1.35; min-height:1.35em }
 .edit-plan { display:flex; align-items:center; justify-content:center; gap:7px; color:var(--accent); font-size:14px; min-height:42px }
 .journey-image { background:radial-gradient(closest-side,var(--glow),transparent); }

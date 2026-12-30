@@ -1,7 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { schedule, changeTo, keepLonger, keepUntil } from '../www/js/schedule.js';
+import { schedule, changeTo, keepLonger, keepUntil, editChangeDate, pause, resume } from '../www/js/schedule.js';
 import { defaults, setup } from '../www/js/store.js';
+import { calendarEvents } from '../www/js/device.js';
+import { dayEvents } from '../www/js/calendar.js';
+import { plan } from '../www/js/notify.js';
+import { at, todayStr } from '../www/js/dates.js';
 
 const base = () => setup(defaults(), { total: 32, interval: 7, current: 14, startedOn: '2026-12-13', wearGoal: 22, changeTime: '20:00' });
 
@@ -91,4 +95,66 @@ test('sista bytet och sista periodens slut ligger ett intervall isär', () => {
   assert.equal(result.next.start,'2026-12-11');
   assert.equal(result.list[19].start,'2027-04-30');
   assert.equal(result.finishDate,'2027-05-10');
+});
+
+const switchPlan = () => setup(defaults(), { total: 14, interval: 7, current: 7, startedOn: '2026-12-23', wearGoal: 22, changeTime: '20:00' });
+const DEC30 = '2026-12-30';
+
+test('rättat faktiskt byte ersätter dubbletter och räknar bara om kommande datum när användaren väljer det', () => {
+  const initial = switchPlan();
+  const st = changeTo(changeTo(initial, 7, DEC30), 7, DEC30, 'Besöksanteckning');
+  for (const [recalculate, next] of [[true,'2027-01-05'],[false,'2027-01-06']]) {
+    const updated = editChangeDate(st, 7, 'actual', '2026-12-29', recalculate, DEC30);
+    assert.deepEqual(updated.changes.filter(c => c.idx !== 7), initial.changes);
+    assert.deepEqual(updated.changes.filter(c => c.idx === 7), [{ ...st.changes.at(-1), date:'2026-12-29' }]);
+    const result = schedule(updated, DEC30);
+    assert.equal(result.curIdx, 7);
+    assert.equal(result.current.actualStart, '2026-12-29');
+    assert.equal(result.next.start, next);
+    assert.equal(dayEvents(updated, result, DEC30).change, null);
+    assert.equal(dayEvents(updated, result, '2026-12-29').change, 7);
+    const now = at(DEC30,'12:00');
+    assert.equal(todayStr(plan(updated,now).find(n => n.kind === 'change').at), next);
+    assert.equal(todayStr(new Date(calendarEvents(updated,+now).find(n => n.id === 'byte-8').start)), next);
+  }
+});
+
+test('tidigt registrerat byte behåller planerat datum och kan behålla det ursprungliga schemat', () => {
+  const st = switchPlan();
+  assert.equal(schedule(st,'2026-12-29').next.plannedStart, DEC30);
+  assert.equal(editChangeDate(st,7,'register',DEC30,true,'2026-12-29'), null);
+  const updated = editChangeDate(st,7,'register','2026-12-29',false,'2026-12-29');
+  const result = schedule(updated,'2026-12-29');
+  assert.equal(result.current.plannedStart,DEC30);
+  assert.equal(result.current.actualStart,'2026-12-29');
+  assert.equal(result.next.start,'2027-01-06');
+});
+
+test('redigering av en framtida skena kan flytta resten eller behålla efterföljande datum', () => {
+  const st = switchPlan();
+  const no = editChangeDate(st,8,'planned','2027-01-08',false,DEC30);
+  const yes = editChangeDate(st,8,'planned','2027-01-08',true,DEC30);
+  assert.deepEqual(schedule(no,DEC30).list.slice(7,11).map(it=>it.start),
+    [DEC30,'2027-01-08','2027-01-13','2027-01-20']);
+  assert.deepEqual(schedule(yes,DEC30).list.slice(7,11).map(it=>it.start),
+    [DEC30,'2027-01-08','2027-01-15','2027-01-22']);
+  assert.equal(editChangeDate(st,8,'planned','2027-01-14',false,DEC30),null);
+  assert.equal(editChangeDate(st,8,'planned','2027-01-14',true,DEC30)?.plannedDates[8],'2027-01-14');
+});
+
+test('planerade datum följer paus och behåll längre, även efter redigering', () => {
+  const initial = editChangeDate(switchPlan(),7,'planned','2027-01-01',false,DEC30);
+  const paused = pause(initial,DEC30);
+  assert.equal(schedule(paused,'2027-01-02').next.start,'2027-01-04');
+  const resumed = resume(paused,'2027-01-02');
+  assert.equal(schedule(resumed,'2027-01-02').next.start,'2027-01-04');
+  assert.equal(schedule(keepLonger(resumed,6,2),'2027-01-02').next.start,'2027-01-06');
+});
+
+test('historisk rättning håller senare registrerade ändringar intakta och kan räkna om från vald skena', () => {
+  const initial = changeTo(changeTo(switchPlan(),7,DEC30),8,'2027-01-07');
+  assert.equal(editChangeDate(initial,7,'actual','2027-01-08',true,'2027-01-09'), null);
+  const updated = editChangeDate(initial,7,'actual','2026-12-29',true,'2027-01-09');
+  assert.equal(updated.changes[2], initial.changes[2]);
+  assert.equal(schedule(updated,'2027-01-09').next.start,'2027-01-12');
 });

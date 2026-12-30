@@ -10,7 +10,7 @@ import { esc, icon, openSheet, closeSheet, toast, confirmSheet } from '../ui.js'
 import { todayStr, fmtShort, fmtDay, fmtFull, fmtLong, relDays, diffDays, fmtDuration, fmtTime, parseDate, addDays, monthName, weekdayNames } from '../dates.js';
 import { dayStatus, dayEvents, monthGrid, monthOf, nextVisit } from '../calendar.js';
 import { getLang } from '../i18n.js';
-import { changeTo, keepUntil, pause } from '../schedule.js';
+import { changeTo, keepUntil, pause, updatePhase } from '../schedule.js';
 import { addPhase, uid } from '../store.js';
 import { appointmentEvent, syncCalendar } from '../device.js';
 import { haptic, plugin } from '../native.js';
@@ -530,11 +530,14 @@ register({
     const name = document.getElementById('pe-name').value.trim();
     const count = Number(document.getElementById('pe-count').value);
     const interval = Number(document.getElementById('pe-int').value);
-    if (!(count >= 1 && interval >= 1)) { toast(t('Kontrollera siffrorna')); return; }
+    if (!(Number.isInteger(count) && count >= 1 && Number.isInteger(interval) && interval >= 1)) { toast(t('Kontrollera siffrorna')); return; }
     const before = ctx.state.phases.slice(0, Number(i)).reduce((n, p) => n + p.count, 0);
     const curIdx = ctx.sched?.curIdx ?? 0;
     if (before + count <= curIdx) { toast(t`Du använder redan skena ${curIdx + 1}`); return; }
-    set((st) => ({ ...st, phases: st.phases.map((p, j) => (j === Number(i) ? { ...p, name: name === t('Behandling') ? p.name : name || p.name, count, interval } : p)) }));
+    set((st) => {
+      const p = st.phases[Number(i)];
+      return updatePhase(st, Number(i), { ...p, name: name === t('Behandling') ? p.name : name || p.name, count, interval });
+    });
     closeSheet();
     toast(t('Sparat'));
   },
@@ -543,7 +546,7 @@ register({
     const before = ctx.state.phases.slice(0, Number(i)).reduce((n, p) => n + p.count, 0);
     if ((ctx.sched?.curIdx ?? 0) >= before) { toast(t('Du använder redan en skena i den här omgången')); return; }
     if (!(await confirmSheet({ title: t('Ta bort omgången?'), ok: t('Ta bort'), danger: true }))) return;
-    set((st) => ({ ...st, phases: st.phases.filter((_, j) => j !== Number(i)) }));
+    set((st) => updatePhase(st, Number(i), null));
   },
   'appt-new': ({ date }, el) => apptSheet(date ? { date } : {}, returnDay(el)),
   'jump-month':({y,m})=>{closeSheet();view={y:Number(y),m:Number(m)};ctx.tab='schema';ctx.render({scrollTop:true});},

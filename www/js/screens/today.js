@@ -57,11 +57,19 @@ function upcoming(st, s, now) {
   const visit = nextVisit(st, now);
   const change = s?.next && !s.paused && !s.finished;
   if (!visit && !change) return '';
-  const tomorrow = addDays(todayStr(new Date(now)), 1);
+  const today = todayStr(new Date(now));
+  const tomorrow = addDays(today, 1);
+  let caption;
+  if (change) {
+    const evening = s.next.plannedStart === today && st.settings.changeTime >= '17:00' &&
+      +at(today, st.settings.changeTime) > now;
+    caption = evening ? t`Byt till skena ${s.next.idx + 1} ikväll` : s.changeDue
+      ? t`Dags att byta till skena ${s.next.idx + 1}` : t`Nästa byte ${relDays(s.daysToChange)}`;
+  }
   return `<section class="overview-events" aria-label="${tr('Kommande','Upcoming')}">
-    ${change ? `<button class="upcoming-row aligner-change ${s.changeDue ? 'highlight' : ''}" data-act="${s.changeDue ? 'status-options' : 'go'}" data-tab="schema">
-      ${icon('tooth', 18)}<span>${esc(t`Nästa byte ${relDays(s.daysToChange)}`)}</span>
-      <b>${esc(fmtDay(s.next.start))}</b></button>` : ''}
+    ${change ? `<button class="upcoming-row aligner-change ${s.changeDue ? 'highlight' : ''}" data-act="status-options">
+      ${icon('tooth', 18)}<span>${esc(caption)}</span>
+      <b>${esc(fmtDay(s.next.plannedStart))}</b></button>` : ''}
     ${visit ? `<button class="upcoming-row" data-act="${visit.date <= tomorrow ? 'prepare' : 'appt-edit'}" data-id="${esc(visit.id)}">
       ${icon('calendar', 18)}<span>${esc(visit.title || t('Tandläkarbesök'))}</span>
       <b>${esc(fmtDay(visit.date))}${visit.time ? ' · ' + esc(visit.time) : ''}</b></button>` : ''}

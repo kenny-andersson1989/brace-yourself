@@ -16,7 +16,8 @@ export function defaults() {
     v: 1,
     setupDone: false,
     phases: [],            // [{ id, name, count, interval }]
-    changes: [],           // [{ idx, date, at, note? }] faktiska byten
+    changes: [],           // [{ idx, date, at, plannedDate?, note? }] faktiska byten
+    plannedDates: {},      // { [idx]: datum } för planerade startdatum som styr återstående schema
     extra: {},             // { [idx]: extra dagar (+/-) }
     out: [],               // [{ s, e }] när skenan var ute
     wearSince: null,       // ms, när bärtiden började räknas
@@ -95,6 +96,7 @@ export function setup(state, { total, interval, current, startedOn, wearGoal, ch
     setupDone: true,
     phases: [{ id: uid(), name: 'Behandling', count: total, interval }],
     changes: [{ idx: current - 1, date: startedOn, at: Date.now() }],
+    plannedDates: {},
     extra: {},
     // Vi utgår från att skenan suttit i sedan midnatt. Glömd tid ute kan läggas till i Loggen.
     wearSince: state.wearSince || new Date(new Date().setHours(0, 0, 0, 0)).getTime(),

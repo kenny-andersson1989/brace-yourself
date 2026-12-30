@@ -187,7 +187,8 @@ test('Min resa visar nästa faktiska byte och datum för en annan vald skena uta
     assert.doesNotMatch(initial,/Nu · Skena 33 av 70|journey-end/);
     actions.journal({i:'34'});
     const future=journey.render();
-    assert.match(future,/Planerat byte/);
+    assert.match(future,/Planerat bytesdatum/);
+    assert.match(future,/data-act="edit-tray-dates" data-i="34"/);
     assert.match(future,/journey-context">[0-9]+ dagar kvar av behandlingen/);
     assert.equal(ctx.sched.curIdx,32);
     actions.journal({i:'31'});
@@ -227,14 +228,17 @@ test('översikten visar en rad med nästa schemalagda byte under ringen',()=>{
   assert.doesNotMatch(html,/class="pause-link"/);
 });
 
-test('dagens byte har lokaliserat datum och öppnar bytesflödet',()=>{
+test('dagens byte visar ikväll före bytestiden, uppmanar därefter och öppnar bytesflödet', (test) => {
+  test.mock.timers.enable({apis:['Date'], now:new Date(2026, 11, 30, 12)});
   treatment();
   ctx.state.changes[0].date=addDays(todayStr(),-7);
   setLang('en');
   try {
     const html=today.render();
     assert.match(html,/aligner-change highlight" data-act="status-options"/);
-    assert.ok(html.includes(`<span>Next switch today</span>\n      <b>${fmtDay(todayStr())}</b>`));
+    assert.ok(html.includes(`<span>Switch to aligner 34 tonight</span>\n      <b>${fmtDay(todayStr())}</b>`));
+    test.mock.timers.tick(9 * 3600000);
+    assert.match(today.render(), /Time to switch to aligner 34/);
   } finally {setLang('sv');}
 });
 

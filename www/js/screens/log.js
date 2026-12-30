@@ -3,7 +3,7 @@ import { jaws, zones, jawName, zoneName, entries, allMarks, describe, kinds, kin
 import { trayView, mountTray } from '../trayView.js';
 import { allowsMotion } from '../motion.js';
 import { aligner } from './setup.js';
-import { celebrateProgress } from '../studio.js';
+import { celebrateProgress, editTrayDates } from '../studio.js';
 import { tr } from '../changes.js';
 import { insights } from '../insights.js';
 import { streak } from '../calendar.js';
@@ -48,10 +48,12 @@ function journeyDates(s,idx){
   if(idx!==s.curIdx){
     const item=s.list[idx];
     if(!item.start)return row(tr('Datum för vald skena saknas','No date for selected aligner'),null);
-    return row(item.status==='done'?tr('Startade','Started'):tr('Planerat byte','Planned switch'),fmtDay(item.start));
+    return row(item.status==='done'?tr('Faktiskt bytesdatum','Actual switch date'):tr('Planerat bytesdatum','Planned switch date'),
+      fmtDay(item.status==='upcoming' ? item.plannedStart : item.start));
   }
-  if(s.next)return row(t('Nästa byte'),fmtDay(s.next.start));
-  return row(t('Sista skenan klar'),s.finished?null:fmtDay(s.current.plannedEnd));
+  return row(tr('Faktiskt bytesdatum','Actual switch date'),fmtDay(s.current.actualStart)) +
+    (s.next ? row(t('Nästa byte'),fmtDay(s.next.plannedStart)) :
+      row(t('Sista skenan klar'),s.finished?null:fmtDay(s.current.plannedEnd)));
 }
 function journeyContext(s,idx,days){
   return s.paused?tr('Pausad','Paused'):s.finished?t('Sista skenan klar'):
@@ -80,6 +82,7 @@ export function render() {
       <span class="small soft journey-context">${esc(journeyContext(s,idx,days))}</span>
       <div class="route"><i style="width:${progress}%"></i></div>
       <div class="journey-dates small" aria-live="polite">${journeyDates(s,idx)}</div>
+      <button class="plain journey-edit-date" data-act="edit-tray-dates" data-i="${idx}">${icon('pencil',14)} ${tr('Ändra datum','Edit dates')} · ${t('Skena')} ${idx+1}</button>
     </section>
     <section class="journey-steps">
       ${!ctx.state.retainer?`<div class="supply-row small"><span>${icon('home',16)} ${supply?(supply.first<=supply.last&&!s.finished?tr('Hemma: skena ','At home: aligner ')+supply.first+(supply.first<supply.last?'–'+supply.last:''):tr('Inga kommande skenor hemma','No upcoming aligners at home')):tr('Skenor hemma: ej angivet','Aligners at home: not set')}</span><button class="plain" data-act="supply-edit">${supply?tr('Ändra','Edit'):tr('Ange','Set')}</button></div>
@@ -229,6 +232,7 @@ register({
   },
   'supply-edit':editSupply,
   'trip-date':({i})=>selectTray(Number(i)),
+  'edit-tray-dates':({i})=>editTrayDates(Number(i)),
   'tray-jaw':data=>{jaw=data.jaw;ctx.render();},
   'tray-note':()=>openJournal(selected??ctx.sched.curIdx),
   'tray-mark':data=>{

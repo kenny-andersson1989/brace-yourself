@@ -264,7 +264,10 @@ export function validateBackup(data) {
       !x.phases.every(p => Number.isInteger(p.count) && p.count > 0 && p.count <= 1000 &&
         Number.isInteger(p.interval) && p.interval > 0 && p.interval <= 365)) throw Error('format');
   const count = x.phases.reduce((n,p) => n + p.count, 0);
-  if (count > 10000 || !x.changes.every(c => Number.isInteger(c.idx) && c.idx >= 0 && c.idx < count && validDay(c.date)) ||
+  if (count > 10000 || !x.changes.every(c => Number.isInteger(c.idx) && c.idx >= 0 && c.idx < count && validDay(c.date)
+      && (c.plannedDate == null || validDay(c.plannedDate))) ||
+      (x.plannedDates != null && (typeof x.plannedDates !== 'object' || Array.isArray(x.plannedDates) ||
+        !Object.entries(x.plannedDates).every(([i,date]) => /^(0|[1-9]\d*)$/.test(i) && Number(i) < count && validDay(date)))) ||
       !x.out.every(o => Number.isFinite(o.s) && (o.e == null || Number.isFinite(o.e) && o.e >= o.s)) ||
       !data.photos.every(p => typeof p.id === 'string' && p.id && Number.isInteger(p.idx) &&
         typeof p.data === 'string' && p.data.startsWith('data:image/jpeg;base64,')) ||
