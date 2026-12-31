@@ -128,15 +128,18 @@ function wearCard(st, s) {
   const extension = !due && firstDay ? tr('Paus till ','Break until ')+fmtTime(extendedEnd) : o ? goalText(st,extendedEnd,now) : '';
   const hint = !due && firstDay ? tr('Första dagen · ','First day · ')+fmtDuration(remaining(st,now).left)+tr(' paustid kvar',' break time left') : !due ? tr('Ingen paustid kvar','No break time left') : due>=parseDate(addDays(today,1)).getTime() ? tr('Målet är nått','Goal reached') : tr('Sätt tillbaka senast ','Put back by ')+fmtTime(due);
   const showStatus = s.paused || s.finished || !s.next;
-  const header = `<header class="top-bar overview-top${showStatus ? '' : ' overview-top-floating'}">
-      <h1 class="sr-only">${t('Överblick')}</h1>
-      ${showStatus ? treatmentStatus(s) : ''}
-      <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button>
-    </header>`;
+  const day = s.dayOf <= s.curLength ? t`Dag ${s.dayOf} av ${s.curLength}` : tr('Dag ', 'Day ') + s.dayOf;
   return `<section class="dial-card ${o?'outside':''}">
-    ${showStatus ? header : ''}
+    <header class="top-bar overview-top">
+      <h1 class="date-kicker">${esc(fmtLong(today))}</h1>
+      <div class="current-aligner">
+        <b>${t`Skena ${s.curIdx + 1}`}</b>
+        <span>${day}</span>
+      </div>
+      <button class="iconbtn" data-act="upcoming" aria-label="${t('Kommande påminnelser')}">${icon('bell', 20)}</button>
+    </header>
+    ${showStatus ? treatmentStatus(s) : ''}
     <div class="overview-dial">
-      ${!showStatus ? header : ''}
       <button class="dial-link" data-act="timeline" title="${t('Visa dagens tidslinje')}">
         ${glassRing({at:now,worn:d.worn,goal,clock:{since:st.wearSince,out:st.out.map(p=>[p.s,p.e??null])},start:o?.s||0,finish:b?.finish||0,interval:st.settings.outMinutes*60000})}
         <span class="dial-text"><span class="date-kicker">${b?(now>=b.finish?t('Pausen är slut'):tr('Paus kvar','Break remaining')):o?t('Skenan är ute'):t('Bärtid idag')}</span>

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { defaults, setup } from '../www/js/store.js';
-import { todayStr, addDays, fmtDay } from '../www/js/dates.js';
+import { todayStr, addDays, fmtDay, fmtLong } from '../www/js/dates.js';
 import { setLang } from '../www/js/i18n.js';
 
 globalThis.localStorage = { getItem: () => null };
@@ -197,6 +197,14 @@ test('Min resa visar nästa byte ovanför skenor hemma och öppnar skenor från 
   } finally {journey.leave();}
 });
 
+test('översikten visar dagens datum, aktuell skena och dag före påminnelserna',()=>{
+  treatment();
+  ctx.state.changes[0].date=addDays(todayStr(),-4);
+  const html=today.render();
+  assert.ok(html.includes(`<h1 class="date-kicker">${fmtLong(todayStr())}</h1>`));
+  assert.match(html,/current-aligner[^]*Skena 33[^]*Dag 5 av 7[^]*data-act="upcoming"/);
+});
+
 test('översikten visar en rad med nästa schemalagda byte under ringen',()=>{
   treatment();
   ctx.state.extra[32]=2;
@@ -207,7 +215,8 @@ test('översikten visar en rad med nästa schemalagda byte under ringen',()=>{
   assert.match(html,/class="dial-link"[^]*class="overview-events"[^]*Nästa byte[^]*data-act="take-out"/);
   assert.ok(html.includes(`<b>${date}</b>`));
   assert.match(html,/class="small soft">av 22 t<\/span>/);
-  assert.doesNotMatch(html,/data-wear-pct|Mål kl|Dag 1 av 7/);
+  assert.doesNotMatch(html,/data-wear-pct|Mål kl/);
+  assert.match(html,/Dag 1 av 9/);
   assert.equal((html.match(/Nästa byte/g)||[]).length,1);
   assert.equal((html.match(/dial-budget/g)||[]).length,1);
   assert.doesNotMatch(html,/class="pause-link"/);
