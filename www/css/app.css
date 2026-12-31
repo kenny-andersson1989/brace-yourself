@@ -696,7 +696,7 @@ body:has(#view[data-page]) { min-height:100dvh }
 .journey-image { flex:1; position:relative; min-height:84px; background:radial-gradient(closest-side,var(--glow),transparent) }
 .journey-image img { position:absolute; inset:0; height:100%; max-height:260px; margin:auto }
 #view[data-page=logg] { padding-block-start:var(--safe-top); justify-content:flex-end }
-.journey-model { display:flex; flex-direction:column; gap:0; min-width:0 }
+.journey-model { margin-block:auto; display:flex; flex-direction:column; gap:0; min-width:0 }
 .journey-model > .journey-image { flex:none; height:clamp(135px,28dvh,280px); min-height:0; width:90%; align-self:center }
 .journey-progress { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
 .journey-progress .route { flex:1; min-width:36px; margin:0 }
